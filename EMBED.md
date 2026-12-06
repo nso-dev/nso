@@ -18,7 +18,7 @@ Reference integrations:
 - `systems/n64/sm64/*` (`src/systems/n64.h`: Super Mario 64 / sm64ex) — canonical **in-process embedded** N64 decomp/PC-port adapter (GLX pbuffer, dual-DSO, wrapped platform APIs, build-specific suspend snapshots)
 - `systems/n64/starfox/*` — in-process recomp module with native versioned snapshot wrapping
 - `systems/n64/aerogauge/*` / AeroGauge N64Recomp module — in-process recomp, no safe live-session suspend slots
-- `systems/nes/smb`, `systems/snes/smw`, `systems/nes/mm3` — other in-process module patterns
+- `systems/nes/smbr`, `systems/snes/smw`, `systems/nes/mm3` — other in-process module patterns
 - Ocarina of Time / SoH, Perfect Dark entries in `src/systems/n64.h` — **custom external-menu child** patterns (`externalMenu`, optional `externalSlots`)
 
 ---
@@ -405,7 +405,6 @@ An integration is **not complete** until all applicable checks pass.
 
 ## 13. Known current gaps and migration notes
 
-- **Current implementation caveat:** some existing integrations may persist native data in user-global locations (e.g. SM64 uses configured `n64.sm64_dir` for EEPROM/config read/write behavior in upstream design, with only partial write suppression). Such behavior is **legacy/non-conforming** to §7 and **MUST** be migrated when those integrations are updated.
 - **Platform caveat:** generic child embedding/menu launcher is Linux/X11-specific in key behaviors; other platforms may fall back to ordinary process lifecycle.
 - **Suspend snapshots:** raw-memory snapshotting is highly port-specific and fragile; prefer native serialization/versioned formats. Build/layout drift must invalidate old states safely.
 

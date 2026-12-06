@@ -4,6 +4,14 @@ All notable changes to NSO. Newest first. Versions follow the Git tags.
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-05
+
+- **Super Mario Bros (SMBR) builds from the user's ROM.** The NES PC Ports
+  entry compiles the ROM-baked module locally and installs it at
+  systems/nes/smbr/libsmbrmod.so. make release creates a separate,
+  SHA-256-pinned source-only asset for the vVERSION release; the ROM and
+  prebuilt ROM-containing module are not shipped.
+
 - **Suspend Menu: Close Game.** A Close Game item sits under To Game
   Selection in the in-game Suspend Menu (emulated systems and PC
   ports). It quits the running game back to NSO, using the same close
@@ -217,7 +225,28 @@ All notable changes to NSO. Newest first. Versions follow the Git tags.
   (NSO_RUNAHEAD).
 - "Show controls in game" is on by default (a saved choice is kept).
 
-### 0.2.1 (not tagged yet)
+### ROM catalog and grid updates
+
+
+"Download all box arts" scrapes only titles that have a ROM in `roms/`
+(ports and recomps such as Dr. Mario, Faxanadu, Fire 'n Ice, Madoola no
+Tsubasa, Metroid, and The Legend of Zelda are included only when a matching
+ROM is present). Name matching prefers a retail dump over a beta, and treats
+combined tags like "(Japan, USA)" as USA. The NES catalog includes the
+complete name list from the Nintendo Wiki (merged with the existing
+entries, no duplicates); Statistics lists those titles with no ROM under
+Not available. Hide unplayable is on by default for a fresh config
+(an existing saved off is kept). Choosing a filter in the hold-Y menu keeps the menu open and updates the list; B still closes it. Games on the grid come from ROM folders on disk (and catalog native/recomp ports), not from the built-in name list: versions are only the files inside a game folder, labels are taken from the file tags (for example `Abadox (USA)`), and a saved choice is the exact file name. If that file is missing, NSO falls back to USA, then World, Europe, Japan, with hacks last, without editing the config. The name list is still used for display names, cover lookup, and Statistics “Not available”. Opening the status / scraper menu no longer freezes on a large catalog (the “Not available” match no longer re-scans the whole list for every title). Mednafen launches with `-osd.message_display_time 0` and `-osd.state_display_time 0` for every module, so a first-run or release cfg does not show “State rewind functionality enabled.” The grid’s selected-cover grow/shrink is 2× faster. The selected cover has a very subtle soft shadow around it that follows the grow animation. The same shadow is drawn under every bottom button-legend bar. Hiding a game from the info menu flips its cover out sideways (about 0.35s) with the pluck sound at the start of the flip; the remaining covers then close the gap. For NES, the auto-pick and the
+Select games picker default prefer a 512x731 portrait among the same-game
+candidates (closest size if none match exactly; a single image is used as-is),
+looking past dated or hack names so an official 512x731 is not missed.
+The release binary now also embeds the UI sound effects (the same files
+under `assets/sounds/` that the dev build loads from disk), so a tarball
+install plays them without a sounds directory. The Emulated tab no longer
+has a "Select games" action or an "Image scraping" heading; Up/Down move
+only the game list on the right, and A starts "Download all box arts". S only opens the status menu; B closes it. The Emulated tab is labeled Scraper. On the Scraper tab, X (keyboard or gamepad) starts Download all box arts, and that tab's legend includes the action with the official Nerd Font nf-md-alpha_x_circle glyph (U+F0C31). Other tabs keep the previous legend. The X and Y legend glyphs are rasterized at the same on-screen size as A/B and drawn 1:1 (bilinear), so they are no longer scaled from the 36px atlas.
+
+## [0.2.1] - 2026-11-28
 
 Fixes for the first end-user test of 0.2.0. This is still an emulated-games
 release. The package is now a tarball: `nso`, a bundled `mednafen` next to it,
@@ -258,26 +287,6 @@ hot-plug reads /proc/bus/input/devices at most about once a second (sooner if
 inotify sees a change under /dev/input), instead of every frame.
 Selecting Two Players or Play online in the sidebar shows a short
 "Coming soon" toast (the same style as the missing-Mednafen notice).
-
-### Unreleased (after 0.2.1)
-
-"Download all box arts" scrapes only titles that have a ROM in `roms/`
-(ports and recomps such as Dr. Mario, Faxanadu, Fire 'n Ice, Madoola no
-Tsubasa, Metroid, and The Legend of Zelda are included only when a matching
-ROM is present). Name matching prefers a retail dump over a beta, and treats
-combined tags like "(Japan, USA)" as USA. The NES catalog includes the
-complete name list from the Nintendo Wiki (merged with the existing
-entries, no duplicates); Statistics lists those titles with no ROM under
-Not available. Hide unplayable is on by default for a fresh config
-(an existing saved off is kept). Choosing a filter in the hold-Y menu keeps the menu open and updates the list; B still closes it. Games on the grid come from ROM folders on disk (and catalog native/recomp ports), not from the built-in name list: versions are only the files inside a game folder, labels are taken from the file tags (for example `Abadox (USA)`), and a saved choice is the exact file name. If that file is missing, NSO falls back to USA, then World, Europe, Japan, with hacks last, without editing the config. The name list is still used for display names, cover lookup, and Statistics “Not available”. Opening the status / scraper menu no longer freezes on a large catalog (the “Not available” match no longer re-scans the whole list for every title). Mednafen launches with `-osd.message_display_time 0` and `-osd.state_display_time 0` for every module, so a first-run or release cfg does not show “State rewind functionality enabled.” The grid’s selected-cover grow/shrink is 2× faster. The selected cover has a very subtle soft shadow around it that follows the grow animation. The same shadow is drawn under every bottom button-legend bar. Hiding a game from the info menu flips its cover out sideways (about 0.35s) with the pluck sound at the start of the flip; the remaining covers then close the gap. For NES, the auto-pick and the
-Select games picker default prefer a 512x731 portrait among the same-game
-candidates (closest size if none match exactly; a single image is used as-is),
-looking past dated or hack names so an official 512x731 is not missed.
-The release binary now also embeds the UI sound effects (the same files
-under `assets/sounds/` that the dev build loads from disk), so a tarball
-install plays them without a sounds directory. The Emulated tab no longer
-has a "Select games" action or an "Image scraping" heading; Up/Down move
-only the game list on the right, and A starts "Download all box arts". S only opens the status menu; B closes it. The Emulated tab is labeled Scraper. On the Scraper tab, X (keyboard or gamepad) starts Download all box arts, and that tab's legend includes the action with the official Nerd Font nf-md-alpha_x_circle glyph (U+F0C31). Other tabs keep the previous legend. The X and Y legend glyphs are rasterized at the same on-screen size as A/B and drawn 1:1 (bilinear), so they are no longer scaled from the 36px atlas.
 
 ## [0.2.0] - 2026-11-27
 

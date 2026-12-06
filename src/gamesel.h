@@ -108,10 +108,6 @@ bool Gs_NeedsMet(const GamePipeline *p, bool (*exists)(const char *rel, void *u)
 /* One in-process module per system (the ones already in use), plus spawned ports.
  * Adapters stay in systems/<system>/<game>; the port trees are never edited. */
 const GamePipeline gs_pipelines[] = {
-    { "nes", "Super Mario Bros", "smb",
-      "https://codeberg.org/dannysp/SMB-Vanilla.git", "repos/nes/smbvanilla", "43777eb",
-      "make -C systems/nes/smb install",
-      "systems/nes/smb/libnsosmb.so", "nes.smb_rom", "$ROM", NULL },
     { "snes", "Super Mario World", "smw",
       "https://github.com/snesrev/smw.git", "repos/snes/smw", NULL,
       "{ [ -f repos/snes/smw/smw.sfc ] || cp \"$ROM\" repos/snes/smw/smw.sfc; }"

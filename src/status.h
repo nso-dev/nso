@@ -36,7 +36,7 @@ typedef struct { const char *dir; StatusType type; } StatusDir;
  * source or a decompilation; recomp = static recompilation (N64Recomp and
  * friends). */
 static const StatusDir status_dirs[] = {
-    { "systems/nes/smb", ST_NATIVE },
+    { "systems/nes/smbr", ST_NATIVE },
     { "repos/nes/openmadoola", ST_NATIVE },
     { "repos/nes/opendana", ST_NATIVE },
     { "systems/nes/mm3", ST_RECOMP },

@@ -1809,7 +1809,7 @@ static void Live_BeginPark(void)
         snprintf(live.menuDir, sizeof(live.menuDir), "%s", Embed_StateDir());
         live.pid = gamePid;
         live.slots = g && g->externalSlots;
-    } else if (!live.embedded && NsoProcOk(gamePid) && g && !g->embedRomKey) {
+    } else if (!live.embedded && NsoProcOk(gamePid) && g && !g->embeddedModule) {
         /* Running child with no End menu overlay: still park it as an external. */
         live.external = true;
         live.pid = gamePid;
@@ -2721,7 +2721,7 @@ static bool menuBarFontLoaded;
  * release build (NSO_RELEASE) does this: a dev tree never overwrites itself.
  * NSO_UPDATE_API overrides the API URL (file:// mock for tests). ---- */
 #ifndef NSO_VERSION
-#define NSO_VERSION "0.2.1"
+#define NSO_VERSION "0.2.2"
 #endif
 static bool nsoQuit = false;
 typedef enum { UPD_IDLE = 0, UPD_CHECKING, UPD_AVAILABLE, UPD_INSTALLING } UpdState;
@@ -6694,17 +6694,16 @@ static void Covers_SyncToGames(const GameEntry *games, int count, int shown)
     coverSlotN = count;
 }
 
-/* ---- PC ports NSO gets ready by itself (portget.h): in the background (the PC Ports tab's A, or
- * choosing "PC port" in the info menu) NSO downloads the port's official release from its own
- * project (sha256 checked, unpacked as it is) and NSO's compatibility module for it (the asset next
- * to the NSO tarball), then the game just plays. NSO_PORTS_URL overrides the ".../releases/download/"
- * prefix of NSO's asset (a file:// tree for tests). ---- */
+/* ---- PC ports NSO gets ready in the background (the PC Ports tab's A or "PC port" in the
+ * info menu). Binary ports download their checked release and adapter; build ports download checked
+ * source and compile locally against the user's verified ROM. NSO_PORTS_URL overrides the release
+ * asset prefix. ---- */
 typedef enum { PG_IDLE = 0, PG_BUSY, PG_FAIL } PgState;
 #define PG_MAX 8
 static PgState pgState[PG_MAX];
 static NsoProc pgProc[PG_MAX];
 #ifndef NSO_VERSION
-#define NSO_VERSION "0.2.1"
+#define NSO_VERSION "0.2.2"
 #endif
 static const char *PortGet_Script =
     "set -e\n"
@@ -6733,14 +6732,14 @@ static const char *PortGet_Script =
     "  mv -f \"$f\" \"$dest/$file\"\n"
     "fi\n";
 
-/* A "build" port (SM64, Star Fox 64): its recipe (systems/<system>/<id>/nso-build.sh in stage, written from
+/* A "build" port (SM64, Star Fox 64, Mario Kart 64, SMBR): its recipe (systems/<system>/<id>/nso-build.sh in stage, written from
  * portsrc.h) names the tools it needs first (missing ones -> missing.txt, exit 21); then the official
  * source at its pin (sha256 checked) is built with NSO's module sources against the user's ROM (a
  * symlink, only read). Only the recipe's $outs stay in dest (the module last, so a half install is
  * never "ready"); the source, the build and the stage are deleted. Output -> dest/build.log, kept on
  * failure. */
 static const char *PortGet_BuildScript =
-    "dest=$1; gurl=$2; gsha=$3; rom=$4; stage=$5; recipe=$6\n"
+    "dest=$1; source=$2; gsha=$3; rom=$4; stage=$5; recipe=$6; raylib=$7\n"
     "log=\"$dest/build.log\"; miss=\"$dest/missing.txt\"\n"
     "mkdir -p \"$dest\" || exit 1\n"
     "rm -f \"$miss\"\n"
@@ -6762,7 +6761,7 @@ static const char *PortGet_BuildScript =
     "  tar --no-same-owner -xzf \"$tmp/a.tar.gz\" -C \"$3\" --strip-components=1\n"
     "  rm -f \"$tmp/a.tar.gz\"\n"
     "}\n"
-    "for c in curl tar sha256sum; do have \"$c\"; done\n"
+    "if [ -d \"$source\" ]; then :; else for c in curl tar sha256sum; do have \"$c\"; done; fi\n"
     ". \"$stage/$recipe\" || exit 1\n"
     "nso_need\n"
     "if [ -n \"$need\" ]; then\n"
@@ -6771,8 +6770,8 @@ static const char *PortGet_BuildScript =
     "  exit 21\n"
     "fi\n"
     "set -e\n"
-    "fetch \"$gurl\" \"$gsha\" \"$tmp/src\"\n"
     "mkdir \"$tmp/nso\" \"$tmp/out\"\n"
+    "if command -v nso_source >/dev/null 2>&1; then nso_source; else fetch \"$source\" \"$gsha\" \"$tmp/src\"; fi\n"
     "/bin/cp -R \"$stage/.\" \"$tmp/nso/\"\n"
     "jobs=${NSO_BUILD_JOBS:-$(nproc 2>/dev/null || echo 2)}\n"
     "nso_build\n"
@@ -6825,22 +6824,33 @@ static void PortGet_Start(const PortAsset *a)
 {
 #ifndef _WIN32
     int i = PortGet_Index(a);
-    char url[1024], dest[2112], prefix[700];
+    char url[4096], dest[2112], prefix[700];
     const char *env = getenv("NSO_PORTS_URL");
     char *argv[11];
     if (i < 0 || i >= PG_MAX || pgState[i] == PG_BUSY || PortGet_Ready(a)) return;
     if (a->build) {
-        char rom[2048], stage[2200];
-        char *bargv[11];
+        char rom[2048], stage[2200], localSource[2200], sourceFile[2400];
+        char *bargv[12];
         const PortSrc *src = PortSrc_For(a->id);
+        const char *source = a->gameUrl;
         if (!src || !PortGet_RomSeen(a, rom, sizeof(rom))) return;
+        if (a->sourceDir && a->sourceDir[0]) {
+            snprintf(localSource, sizeof(localSource), "%s/%s", GetBaseDirectory(), a->sourceDir);
+            snprintf(sourceFile, sizeof(sourceFile), "%s/nobuild.c", localSource);
+            if (DirectoryExists(localSource) && FileExists(sourceFile)) source = localSource;
+        }
+        if (source && !strstr(source, "://") && source[0] != '/') {
+            snprintf(prefix, sizeof(prefix), "%s", env && env[0] ? env : UPDATE_URL_PREFIX "releases/download/");
+            snprintf(url, sizeof(url), "%sv%s/%s", prefix, NSO_VERSION, source);
+            source = url;
+        }
         snprintf(dest, sizeof(dest), "%s", GetDataPath(a->dir));
         snprintf(stage, sizeof(stage), "%s/.nso-compat", dest);
         EnsureDirectoryTree(dest);
         if (!PortGet_WriteStage(src, stage)) { pgState[i] = PG_FAIL; return; }
         bargv[0] = "sh"; bargv[1] = "-c"; bargv[2] = (char *)PortGet_BuildScript; bargv[3] = "nso-port-build";
-        bargv[4] = dest; bargv[5] = (char *)a->gameUrl; bargv[6] = (char *)a->gameSha256; bargv[7] = rom;
-        bargv[8] = stage; bargv[9] = (char *)src->recipe; bargv[10] = NULL;
+        bargv[4] = dest; bargv[5] = (char *)source; bargv[6] = (char *)a->gameSha256; bargv[7] = rom;
+        bargv[8] = stage; bargv[9] = (char *)src->recipe; bargv[10] = (char *)RAYLIB_VERSION; bargv[11] = NULL;
         pgProc[i] = NsoSpawnArgv(NULL, bargv);
         pgState[i] = NsoProcOk(pgProc[i]) ? PG_BUSY : PG_FAIL;
         return;
@@ -7005,6 +7015,11 @@ static bool PortGet_RomSeen(const PortAsset *a, char *dst, size_t n)
     double now = GetTime();
     if (!seen[i] || now - at[i] > 2.0 || now < at[i]) {
         ok[i] = PortGet_Rom(a, NULL, path[i], sizeof(path[i]));
+        if (!ok[i] && a->sourceDir && a->sourceDir[0]) {
+            char root[2112];
+            snprintf(root, sizeof(root), "%s/%s", GetBaseDirectory(), a->sourceDir);
+            ok[i] = PortGet_FindRom(a, root, path[i], sizeof(path[i]));
+        }
         at[i] = now;
         seen[i] = true;
     }
@@ -7675,7 +7690,7 @@ static bool GameHasExternalMenu(const GameEntry *game)
 #ifndef _WIN32
     /* Module games already use embed.h directly; every child game can use the
      * generic X11 bridge unless it has its own external-menu implementation. */
-    return game && (game->externalMenu || !game->embedRomKey);
+    return game && (game->externalMenu || !game->embeddedModule);
 #else
     (void)game;
     return false;
@@ -7685,7 +7700,7 @@ static bool GameHasExternalMenu(const GameEntry *game)
 static bool GameUsesMenuLauncher(const GameEntry *game)
 {
 #ifndef _WIN32
-    return game && !game->externalMenu && !game->embedRomKey;
+    return game && !game->externalMenu && !game->embeddedModule;
 #else
     (void)game;
     return false;
@@ -7879,7 +7894,7 @@ static void PadPort_Apply(const GameEntry *game, const char *gameDir) {
     const char *slash, *name = NULL;
     int mode = 0;   /* 1 NES config.ini, 2 snesrecomp keybinds.ini, 3 zelda3 / sm ini */
     size_t n = 0;
-    if (game->mednafen || game->embedRomKey || !game->dir || !game->binary) return;
+    if (game->mednafen || game->embeddedModule || !game->dir || !game->binary) return;
     slash = strrchr(game->binary, '/');
     snprintf(base, sizeof(base), "%s", slash ? slash + 1 : game->binary);
     if (nesPad.custom && strstr(game->dir, "repos/nes/") && strstr(game->dir, "-recomp")) { mode = 1; name = "config.ini"; }
@@ -8194,27 +8209,34 @@ NsoProc LaunchGame(const GameEntry *game) {
     return proc;
 }
 
-/* Embedded card: module = dir/binary, game data (SMB: the ROM, SMW: the port's
- * directory) = config/nso.cfg <embedRomKey> (NSO-relative or absolute; never
- * copied). */
+/* Embedded card: module = dir/binary. If embedRomKey is set, module data
+ * comes from that config path. Self-contained modules use stateDir as data_path. */
 static bool StartEmbeddedGame(const GameEntry *game) {
-    char cfg[2112], text[4096], rom[1024], module[2304], romPath[2048];
-    size_t n = 0;
-    Lang_ConfigPath(cfg, sizeof(cfg));
-    FILE *f = fopen(cfg, "r");
-    if (f) { n = fread(text, 1, sizeof(text) - 1, f); fclose(f); }
-    text[n] = '\0';
-    const PortAsset *pa = PortGet_ForModule(game->dir, game->binary);
-    if (!Cfg_Get(text, game->embedRomKey, rom, sizeof(rom))) rom[0] = '\0';
-    if (pa && pa->build) {   /* built here: the game (and its assets) is in the library; data = its save folder */
-        if (rom[0]) snprintf(romPath, sizeof(romPath), "%s", rom[0] == '/' ? rom : GetDataPath(rom));
-        else snprintf(romPath, sizeof(romPath), "%s", GetDataPath(pa->dataDir));
-        EnsureDirectoryTree(romPath);
-    } else if (pa) {   /* found by its SHA-1, only read */
-        if (!PortGet_Rom(pa, rom, romPath, sizeof(romPath))) { stateLoadPath[0] = '\0'; return false; }
+    char module[2304], dataPath[2048];
+    if (game->embedRomKey && game->embedRomKey[0]) {
+        char cfg[2112], text[4096], rom[1024];
+        size_t n = 0;
+        Lang_ConfigPath(cfg, sizeof(cfg));
+        FILE *f = fopen(cfg, "r");
+        if (f) { n = fread(text, 1, sizeof(text) - 1, f); fclose(f); }
+        text[n] = '\0';
+        const PortAsset *pa = PortGet_ForModule(game->dir, game->binary);
+        if (!Cfg_Get(text, game->embedRomKey, rom, sizeof(rom))) rom[0] = '\0';
+        if (pa && pa->build) {   /* built here: the game (and its assets) is in the library; data = its save folder */
+            if (rom[0]) snprintf(dataPath, sizeof(dataPath), "%s", rom[0] == '/' ? rom : GetDataPath(rom));
+            else snprintf(dataPath, sizeof(dataPath), "%s", GetDataPath(pa->dataDir));
+            EnsureDirectoryTree(dataPath);
+        } else if (pa) {   /* found by its SHA-1, only read */
+            if (!PortGet_Rom(pa, rom, dataPath, sizeof(dataPath))) { stateLoadPath[0] = '\0'; return false; }
+        } else {
+            if (!rom[0]) { stateLoadPath[0] = '\0'; return false; }
+            snprintf(dataPath, sizeof(dataPath), "%s", rom[0] == '/' ? rom : GetDataPath(rom));
+        }
     } else {
-        if (!rom[0]) { stateLoadPath[0] = '\0'; return false; }
-        snprintf(romPath, sizeof(romPath), "%s", rom[0] == '/' ? rom : GetDataPath(rom));
+        if (!game->embeddedModule) { stateLoadPath[0] = '\0'; return false; }
+        snprintf(dataPath, sizeof(dataPath), "%s",
+                 GetDataPath(game->stateDir ? game->stateDir : game->dir));
+        EnsureDirectoryTree(dataPath);
     }
     snprintf(module, sizeof(module), "%s/%s", GetDataPath(game->dir), game->binary);
     Embed_Stop();   /* relaunched before the back transition ended */
@@ -8228,7 +8250,7 @@ static bool StartEmbeddedGame(const GameEntry *game) {
     N64Pad_SetEnabled(sysSettings[currentSystem].rumble);
     NsoSetEnv("AERO_RUMBLE", sysSettings[currentSystem].rumble ? "1" : "0");
     Embed_SetRewindTap(SysIsN64(currentSystem));   /* N64 PC ports: a snapshot a second, tapped back (not one per frame) */
-    bool ok = Embed_Start(module, romPath, game->stateDir ? GetDataPath(game->stateDir) : NULL, stateLoadPath);
+    bool ok = Embed_Start(module, dataPath, game->stateDir ? GetDataPath(game->stateDir) : NULL, stateLoadPath);
     stateLoadPath[0] = '\0';
 #ifndef _WIN32
     /* Rewind / fast forward (rewind.h local mode): the screen Mednafen games have */
@@ -8462,7 +8484,7 @@ static void GameEnter_StartGame(void)
     Embed_ExitOverlaySet(1.0f);
     if (live.window) Embed_UnmapWindow(live.window);
     if (live.parked) Live_CloseHidden();
-    if (launched->embedRomKey) {
+    if (launched->embeddedModule) {
         if (StartEmbeddedGame(launched)) {
             currentState = EMBED;
             FrontendArts_Unload(launchingGameIdx);
@@ -9670,7 +9692,7 @@ int main(int argc, char **argv) {
 #ifdef NSO_RELEASE
     AssetPack_Install();
 #endif
-    SetConfigFlags(FLAG_MSAA_4X_HINT);
+    if (!getenv("NSO_PERF_NOMSAA")) SetConfigFlags(FLAG_MSAA_4X_HINT);   /* tools/perfgate off-screen: software GL */
     InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "NSO");
     Window_EnsureOnScreen();
     SetGamepadMappings(NSO_PAD_MAPPINGS);
@@ -9967,6 +9989,20 @@ int main(int argc, char **argv) {
             if (idx >= 0 && idx < SYSTEM_COUNT) currentSystem = idx;
             Sfx_Play(SFX_CLICK);
             StartEnterMosaic();
+        }
+
+        /* Debug: NSO_AUTOLAUNCH=<seconds> (with NSO_AUTOSELECT) opens the grid's first game that long
+         * after start, as A does (tools/perfgate: no key presses on the user's display). */
+        static bool autoLaunched = false;
+        const char *autoLaunch = getenv("NSO_AUTOLAUNCH");
+        if (autoLaunch && !autoLaunched && currentState == MOSAIC && GetTime() > atof(autoLaunch)
+            && ActiveGameCount() > 0 && GameIsLaunchable(&ActiveGames()[0])) {
+            autoLaunched = true;
+            GameIdx = 0;
+            isLaunching = true;
+            launchingGameIdx = GameIdx;
+            currentState = LAUNCHING;
+            GameEnter_Begin();
         }
 
         if (waitingForGame && NsoProcOk(gamePid)) {

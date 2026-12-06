@@ -9,7 +9,6 @@ systems/*/*/*.cfg.json
 systems/*/*/imgui.ini
 # Dev links from systems/n64/<port> to that port's build in repos/n64 (the release copies the runtime there)
 /systems/n64/soh
-/systems/n64/2s2h
 /systems/n64/perfect_dark
 /systems/n64/battleship
 /systems/n64/1080-recomp
@@ -23,8 +22,6 @@ systems/*/*/imgui.ini
 /systems/n64/gdiffuser
 /systems/n64/ddr64
 /systems/n64/waverace64-recomp
-/systems/nes/smb/run/
-/systems/nes/smb/smb-vanilla-linux-x64_0.1.0/
 
 # Mednafen source tree (own git repository; NES/SNES run through it)
 /mednafen/

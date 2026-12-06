@@ -72,7 +72,7 @@ NSO uses that default at runtime and does not rewrite your config.
 
 ## What's new (Novidades)
 
-Version 0.2.1 supports emulated games only (NES, SNES, Mega Drive). The full feature list is in
+Version 0.2.2 adds the SMBR NES PC port alongside emulated NES, SNES, and Mega Drive games. The full feature list is in
 [CHANGELOG.md](CHANGELOG.md). The screenshots below are NSO's own interface
 on a clean install, without ROMs or covers (missing covers show a "?").
 
@@ -97,21 +97,16 @@ ports (decompilations) NSO can build, with each one's state and box art
 (up/down to browse); it is hidden on systems with none (Mega Drive). Tabs: PC
 Ports, Emulated, Statistics (Y cycles them).
 
-**Super Mario Bros PC port (NES):** in the PC Ports tab, A on SMB Vanilla gets
-it ready: in the background NSO downloads the official SMB Vanilla 0.1.0 Linux
-release from its own project (codeberg.org/dannysp/SMB-Vanilla; checked by
-sha256, unpacked unchanged) and NSO's small compatibility module for it (from
-the NSO release), both into `systems/nes/smb/`; nothing to install by hand. NSO never
-ships the port itself. The release needs SDL3 on the system (`libsdl3-0` /
-`SDL3` / `sdl3`), as its own README says. In the game's info menu (X) the row
-**Play as: ‹ PC port / Emulated ›** switches between the port and Mednafen;
-the choice is kept like the version choice (`config/versions-nes.txt`), and
-choosing PC port also gets it ready. The port plays your own ROM: NSO finds the
-Super Mario Bros (World/USA) dump in `roms/NES/` by its SHA-1 (only read, never
-copied). It runs inside NSO's window with the same Suspend Menu (End / Guide or
-ZL+ZR), suspend points, CRT Geometry, captions, and the Switch-style rewind /
-fast-forward screen as emulated NES games (tap ZL / ZR or Backspace / Insert;
-600 frames of history kept by NSO). SMB1 only.
+**Super Mario Bros (SMBR, NES):** in the PC Ports tab, A on SMBR builds the
+in-process game module on the user's machine from a verified Super Mario Bros
+(World/USA) ROM in roms/NES/ (40976 bytes, SHA-1 checked). The NSO release
+attaches nso-smbr-source.tar.gz, which contains source code only. NSO compiles
+systems/nes/smbr/libsmbrmod.so locally and embeds the user's ROM in that file;
+the game no longer needs the ROM path after the build. The release does not
+ship a ROM or prebuilt ROM-containing module, and the game build needs a C23
+compiler. NSO runs the module in its window with the Suspend Menu (End / Guide
+or ZL+ZR), suspend points, CRT Geometry, captions, and the rewind / fast-forward
+screen (600 frames of history). SMB1 only.
 
 **Super Mario 64 PC port (N64):** put your own Super Mario 64 (USA) `.z64` in
 `roms/N64/` (found by SHA-1, only read), then in the N64 PC Ports tab A on
@@ -229,14 +224,19 @@ make test
 ./nso
 ```
 
-`make release` produces `dist/nso-<version>-linux-x86_64.tar.gz` with `nso`,
-the bundled `mednafen`, the bundled `mupen64plus/` folder (`make mupen64plus`
-builds its trees first), and `nso-norumble.so`. NSO's fonts, main-menu system
-cards, UI art, UI sounds and the CRT Geometry shader are embedded in `nso`, and Raylib is
-linked statically. Scrapable game box arts are not embedded; users scrape
-covers themselves. glibc, OpenGL and X11 remain dynamic (Mednafen also keeps
-SDL2, ALSA, libFLAC and zlib dynamic). The ordinary `make` / `./nso` developer
-build is unchanged and still loads those assets from the tree.
+make release produces dist/nso-<version>-linux-x86_64.tar.gz with nso,
+the bundled mednafen, the bundled mupen64plus/ folder (make mupen64plus
+builds its trees first), and nso-norumble.so. It also produces
+dist/ports/nso-smbr-source.tar.gz and its .sha256 file; attach both source
+asset files to the same v<version> release. The archive contains no ROMs or
+build products. On first use, NSO downloads the checked source asset and builds
+systems/nes/smbr/libsmbrmod.so from the user's ROM in roms/NES/. NSO's fonts,
+main-menu system cards, UI art, UI sounds and the CRT Geometry shader are
+embedded in nso, and Raylib is linked statically. Scrapable game box arts
+are not embedded; users scrape covers themselves. glibc, OpenGL and X11 remain
+dynamic (Mednafen also keeps SDL2, ALSA, libFLAC and zlib dynamic). The ordinary
+make / ./nso developer build is unchanged and still loads those assets from
+the tree.
 
 `./nso` works from any directory: data paths are resolved next to the binary
 (override with `NSO_BASE_DIR=/path/to/nso`). NSO creates `config/` on the first
@@ -436,10 +436,11 @@ the Recompilation / Native source port statistics (build with
 
 NSO never downloads ROMs. When a port needs one the status shows
 "ROM needed: <file>"; copy your own dump to the path shown (for example
-`repos/nes/smbvanilla/smb.nes`, `repos/snes/smw/smw.sfc`,
-`repos/n64/sm64ex/baserom.us.z64`) and run the download again to build it.
-Fire 'n Ice (OpenDana) takes the European *Solomon's Key 2* ROM dropped directly
-in `repos/nes/opendana/`; it is imported on first launch.
+`roms/NES/`, `repos/snes/smw/smw.sfc`, or `repos/n64/sm64ex/baserom.us.z64`).
+SMBR reads its verified ROM from `roms/NES/`; in a developer checkout it also
+finds a ROM in `repos/nes/smbr/`. Fire 'n Ice (OpenDana) takes the European
+*Solomon's Key 2* ROM dropped directly in `repos/nes/opendana/`; it is imported
+on first launch.
 
 ### System images
 
@@ -461,7 +462,7 @@ The launcher can clone, build, and launch the following source ports (see
 
 **SNES:** smw, zelda3, sm
 
-**NES:** SMB Vanilla, OpenMadoola, OpenDana
+**NES:** SMBR, OpenMadoola, OpenDana
 
 **N64:** sm64ex, Ship of Harkinian, 2 Ship 2 Harkinian, Perfect Dark, SpaghettiKart
 

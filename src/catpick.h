@@ -11,7 +11,7 @@ static inline int CatPick_IsPort(const GameEntry *g)
 {
     if (!g) return 0;
     if (g->mednafen && g->mednafen[0]) return 0;
-    if (g->embedRomKey && g->embedRomKey[0]) return 1;
+    if (g->embeddedModule) return 1;
     if (g->dir && g->dir[0] && g->binary && g->binary[0]) return 1;
     return 0;
 }

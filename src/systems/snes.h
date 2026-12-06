@@ -37,6 +37,7 @@ GameEntry snes_games[] = {
         .binary = "build/libsmwmod.so",
         .stateDir = "saves/snes/smw",
         .orient = SLOT_ORIENT_INHERIT,
+        .embeddedModule = true,
         .embedRomKey = "snes.smw_dir",   /* the port's dir: smw_assets.dat, saves/ */
     },
     {
@@ -109,6 +110,7 @@ GameEntry snes_games[] = {
         .binary = "build/libstarfoxmod.so",
         .stateDir = "saves/snes/starfox",
         .orient = SLOT_ORIENT_INHERIT,
+        .embeddedModule = true,
         .embedRomKey = "snes.starfox_rom",
     },
     {

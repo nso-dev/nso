@@ -35,9 +35,7 @@ typedef struct {
     const char *stateDir; /* NULL = no save states; else NSO-relative dir */
     int orient;           /* SLOT_ORIENT_INHERIT, SLOT_ORIENT_USA, or SLOT_ORIENT_JAPAN */
     const struct NsoRomImport *romImport; /* NULL = none; auto-import in launch.h */
-    const char *embedRomKey; /* NULL = spawn binary; else dir/binary is an in-process
-                                module (embed.h), its game data path (ROM file
-                                or port dir) from this config key */
+    const char *embedRomKey; /* Optional config key supplying an embedded module's runtime data path. */
     const char *appDir;   /* NULL = none; else NSO-relative dir passed as APP_FOLDER_PATH
                              (N64Recomp ports keep config, saves and the stored ROM there) */
     const char *args;     /* NULL = none; extra command-line arguments, space-separated
@@ -57,6 +55,7 @@ typedef struct {
                            (NSO_CRTGEOM_SHADER / _PARAMS) and draws the frame NSO captures for its menu plain */
     const char *group;    /* NULL = group by title; else force the group title (version.h) */
     const char *version;  /* NULL = label from the file; else force the version label */
+    bool embeddedModule;  /* true when dir/binary is an NSO in-process module */
 } GameEntry;
 
 void Nso_PlatformInit(PlatformEntry *p);

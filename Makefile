@@ -15,6 +15,8 @@ HDRS += systems/n64/spaghettikart/Makefile systems/n64/spaghettikart/spaghettimo
 HDRS += systems/n64/spaghettikart/nsoheap.cpp systems/n64/spaghettikart/nsoheap.h systems/n64/spaghettikart/heap.syms
 HDRS += systems/n64/spaghettikart/nso_noextern.h
 HDRS += systems/n64/spaghettikart/nso-build.sh
+HDRS += systems/n64/2s2h/Makefile systems/n64/2s2h/nso-build.sh systems/nsorw.cpp systems/nsorw.h
+HDRS += systems/nes/smbr/nso-build.sh
 
 ifeq ($(OS),Windows_NT)
 WINCC := $(CC)
@@ -49,25 +51,28 @@ nso: $(SRC) $(HDRS) $(RAYLIB_DYNLIST)
 # Self-contained binary: NSO UI assets (fonts, system cards, icons, UI
 # sounds) are embedded; scrapable game box arts/covers are not. raylib is
 # linked statically. glibc, OpenGL and X11 stay dynamic. Dev `nso` is unchanged.
-RELEASE_ASSETS := 	assets/fonts/NotoSansCJKkr-Regular.otf 	assets/fonts/SymbolsNerdFont-Regular.ttf 	assets/fonts/LICENSE-NotoSansCJK.txt 	assets/fonts/LICENSE-NerdFonts.txt 	assets/images/n64_controller.png 	assets/images/ui/download.png 	assets/images/ui/gamecube-lines.png 	assets/images/ui/gear.png 	assets/images/ui/gear1.png 	assets/images/ui/pad-gamecube.png 	assets/images/ui/pad-n64.png 	assets/images/ui/pad-nes.png 	assets/images/ui/pad-snes.png 	assets/images/systems/nes/nes.png 	assets/images/systems/snes/snes.png 	assets/images/systems/n64/n64.png 	assets/images/systems/gamecube/gamecube.png 	assets/images/systems/megadrive/megadrive.png 	assets/data/snes-titles.txt 	assets/data/gamecube-titles.txt 	assets/data/megadrive-titles.txt 	assets/sounds/navigate.ogg 	assets/sounds/click.ogg 	assets/sounds/pluck.ogg 	assets/sounds/coin.ogg 	assets/sounds/audio.ogg 	assets/sounds/snes_open.wav 	assets/sounds/nes_open.wav 	shaders/crtgeom.glsl
+RELEASE_OPTIONAL_ASSETS := assets/images/n64_controller.png
+RELEASE_ASSETS := 	assets/fonts/NotoSansCJKkr-Regular.otf 	assets/fonts/SymbolsNerdFont-Regular.ttf 	assets/fonts/LICENSE-NotoSansCJK.txt 	assets/fonts/LICENSE-NerdFonts.txt 		assets/images/ui/download.png 	assets/images/ui/gamecube-lines.png 	assets/images/ui/gear.png 	assets/images/ui/gear1.png 	assets/images/ui/pad-gamecube.png 	assets/images/ui/pad-n64.png 	assets/images/ui/pad-nes.png 	assets/images/ui/pad-snes.png 	assets/images/systems/nes/nes.png 	assets/images/systems/snes/snes.png 	assets/images/systems/n64/n64.png 	assets/images/systems/gamecube/gamecube.png 	assets/images/systems/megadrive/megadrive.png 	assets/data/snes-titles.txt 	assets/data/gamecube-titles.txt 	assets/data/megadrive-titles.txt 	assets/sounds/navigate.ogg 	assets/sounds/click.ogg 	assets/sounds/pluck.ogg 	assets/sounds/coin.ogg 	assets/sounds/audio.ogg 	assets/sounds/snes_open.wav 	assets/sounds/nes_open.wav 	shaders/crtgeom.glsl
 
 RELEASE_LIBS := -L/usr/local/lib -Wl,-Bstatic $(RAYLIB_WHOLE) -Wl,-Bdynamic $(RAYLIB_EXPORT) -lGL -lX11 -lXtst -lXext -lm -ldl -lpthread
 
-build-release/assets.pack: Makefile tools/pack-assets.py $(RELEASE_ASSETS)
+build-release/assets.pack: Makefile tools/pack-assets.py $(RELEASE_ASSETS) $(wildcard $(RELEASE_OPTIONAL_ASSETS))
 	mkdir -p build-release
-	python3 tools/pack-assets.py $@ $(RELEASE_ASSETS)
+	python3 tools/pack-assets.py $@ $(RELEASE_ASSETS) $(wildcard $(RELEASE_OPTIONAL_ASSETS))
 
 build-release/assets-pack.o: tools/assets-pack.S build-release/assets.pack
 	$(CC) -c -o $@ tools/assets-pack.S
 
-VERSION ?= 0.2.1
+VERSION ?= 0.2.2
 RELEASE_NAME := nso-$(VERSION)-linux-x86_64
+SMBR_SOURCE_ASSET := dist/ports/nso-smbr-source.tar.gz
+SMBR_SOURCE_FILES := LICENSE core/apu.c core/ppu.c core/sha1.c core/smb.c core/smb.h core/smb_code.c core/smb_const.h core/state.c include/nsomod.h module/export.map module/nsomod.c module/raylib.h nobuild.c tools/romsha.c
 
-release: dist/$(RELEASE_NAME).tar.gz
+release: port-assets dist/$(RELEASE_NAME).tar.gz
 
-dist/nso: $(SRC) $(HDRS) src/assetpack.c src/assetpack.h build-release/assets-pack.o $(RAYLIB_DYNLIST)
+dist/nso: $(SRC) $(HDRS) src/assetpack.c src/assetpack.h build-release/assets-pack.o $(RAYLIB_DYNLIST) $(SMBR_SOURCE_ASSET) $(SMBR_SOURCE_ASSET).sha256
 	mkdir -p dist
-	$(CC) $(CFLAGS) -DNSO_RELEASE -DNSO_VERSION=\"$(VERSION)\" -pthread -o dist/nso $(SRC) src/assetpack.c 		build-release/assets-pack.o $(RELEASE_LIBS)
+	$(CC) $(CFLAGS) -DNSO_RELEASE -DNSO_VERSION=\"$(VERSION)\" -DNSO_SMBR_SOURCE_SHA256=\"$(shell sha256sum $(SMBR_SOURCE_ASSET) | cut -d' ' -f1)\" -pthread -o dist/nso $(SRC) src/assetpack.c 		build-release/assets-pack.o $(RELEASE_LIBS)
 
 # mupen64plus (the N64 ROMs), third-party, GPL-2.0-or-later: mupen64plus-core, -ui-console,
 # -audio-sdl, -input-sdl and -rsp-hle (github.com/mupen64plus) and the GLideN64 video plugin
@@ -108,35 +113,33 @@ dist/$(RELEASE_NAME).tar.gz: dist/nso nso-norumble.so README.md CHANGELOG.md bui
 	tar -C dist -czf $@ $(RELEASE_NAME)
 	@echo "Wrote $@"
 
-# PC ports NSO gets ready by itself (src/portget.h). NSO never ships a port: the user's NSO downloads
-# the port's official release from its own project, plus this asset, attached to the NSO release
-# (vVERSION) next to the NSO tarball. It holds only NSO's own compatibility module (systems/<system>/<id>).
-# SM64 and Star Fox 64 have no asset: NSO's module sources are built into nso (src/portsrc.h) and
-# the user's NSO builds them with the port's official source (sm64ex, Starship) against the user's
-# own ROM (portget.h "build" ports).
-PORT_ASSETS := dist/ports/nso-compat-smb-linux-x86_64.tar.gz
+# PC Ports build from the user's ROM (src/portget.h). The SMBR source asset is source-only:
+# the ROM is never included. Attach both it and the main NSO tarball to the vVERSION release;
+# NSO downloads the verified archive and compiles systems/nes/smbr/libsmbrmod.so on the user's PC.
+# The archive is an allowlist so ignored ROMs, .git data and build products cannot enter the release.
+PORT_ASSETS := $(SMBR_SOURCE_ASSET) $(SMBR_SOURCE_ASSET).sha256
 port-assets: $(PORT_ASSETS)
 
-dist/ports/nso-compat-smb-linux-x86_64.tar.gz: systems/nes/smb/Makefile systems/nes/smb/smbcompat.c systems/nsomod.h
-	$(MAKE) -C systems/nes/smb clean
-	$(MAKE) -C systems/nes/smb
-	rm -rf dist/ports/smb && mkdir -p dist/ports/smb
-	cp -f systems/nes/smb/build/libnsosmb.so dist/ports/smb/
-	tar -C dist/ports -czf $@ smb
-	cd dist/ports && sha256sum $(notdir $@) > $(notdir $@).sha256
+$(SMBR_SOURCE_ASSET): $(addprefix repos/nes/smbr/,$(SMBR_SOURCE_FILES))
+	@test -f repos/nes/smbr/nobuild.c || { echo "make port-assets: missing repos/nes/smbr"; exit 1; }
+	mkdir -p dist/ports
+	tar -C repos/nes -czf $@ $(addprefix smbr/,$(SMBR_SOURCE_FILES))
+	@echo "Wrote $@"
+
+$(SMBR_SOURCE_ASSET).sha256: $(SMBR_SOURCE_ASSET)
+	sha256sum $< > $@
 	@echo "Wrote $@"
 
 # Preloaded into external games when Rumble is off (src/norumble.c).
 nso-norumble.so: src/norumble.c
 	$(CC) $(CFLAGS) -shared -fPIC -o $@ $<
 
-# In-process modules: SMB Vanilla's compatibility module (systems/nes/smb), Mega Man 3
+# In-process modules: SMBR is built from the user's ROM through PC Ports; Mega Man 3
 # (repos/nes/mm3-recomp), SMW, Star Fox SNES recomp, sm64ex, and AeroGauge
 # (repos/n64/aerogauge-recomp, which carries its NSO adapter), and Star Fox 64
 # (Starship, systems/n64/starship). Mario Kart 64 (systems/n64/spaghettikart) is built only by its
 # nso-build.sh (PC Ports tab), which patches a clean pinned source first.
 embed:
-	$(MAKE) -C systems/nes/smb
 	$(MAKE) -C systems/nes/mm3
 	$(MAKE) -C systems/snes/smw
 	cmake -S repos/snes/starfox-recomp -B repos/snes/starfox-recomp/build -DCMAKE_BUILD_TYPE=Release

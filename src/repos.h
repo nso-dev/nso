@@ -161,10 +161,8 @@ const RepoEntry nso_repos[] = {
       MSTAN_DEPS,
       MSTAN_BUILD("--regen --no-package", "StarFoxSNESRecomp") },
 
-    { "nes", "SMB Vanilla", "https://codeberg.org/dannysp/SMB-Vanilla.git",
-      "repos/nes/smbvanilla", "build/src/platform/smbvanilla", "smb.nes",
-      NES_MESON_DEPS,
-      "if [ -f build/meson-info/meson-info.json ]; then meson setup --reconfigure build; else meson setup build; fi && meson compile -C build" },
+    { "nes", "Super Mario Bros (SMBR)", "https://github.com/nso-dev/smbr.git",
+      "systems/nes/smbr", "libsmbrmod.so", NULL, "cc", "" },
     { "nes", "OpenMadoola", "https://github.com/nfroggy/openmadoola.git",
       "repos/nes/openmadoola", "build/openmadoola", "madoola.nes",
       NES_CMAKE_SDL3,

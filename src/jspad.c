@@ -4,6 +4,7 @@
 
 #if defined(__linux__)
 #include <dirent.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <linux/joystick.h>
 #include <stdio.h>
@@ -19,7 +20,7 @@
 #define JS_NEAR 12000
 
 typedef struct {
-    int fd;
+    int fd, js;   /* js: the N of /dev/input/jsN */
     char id[40];
     int buttons, axes;
     unsigned char btn[JS_BTN];
@@ -64,18 +65,24 @@ void JsPad_Close(void)
     havePress = false;
 }
 
+/* Opens the pads not open yet; the open ones stay open (closing a Bluetooth pad's node can take
+ * tens of milliseconds, and the caller asks every 2 seconds); a pad that went away is dropped by
+ * JsPad_Update. */
 bool JsPad_Open(void)
 {
-    JsPad_Close();
     for (int js = 0; js < 32 && devCount < JSP_MAX; js++) {
         char path[64];
         JsDev *d = &devs[devCount];
         int fd;
+        bool open_ = false;
+        for (int i = 0; i < devCount && !open_; i++) open_ = devs[i].js == js;
+        if (open_) continue;
         snprintf(path, sizeof(path), "/dev/input/js%d", js);
         fd = open(path, O_RDONLY | O_NONBLOCK);
         if (fd < 0) continue;
         memset(d, 0, sizeof(*d));
         d->fd = fd;
+        d->js = js;
         if (!DevId(fd, js, d->id, sizeof(d->id), &d->axes, &d->buttons)) { close(fd); continue; }
         devCount++;
     }
@@ -87,7 +94,8 @@ void JsPad_Update(void)
     for (int i = 0; i < devCount; i++) {
         JsDev *d = &devs[i];
         struct js_event e;
-        while (read(d->fd, &e, sizeof(e)) == (ssize_t)sizeof(e)) {
+        ssize_t got;
+        while ((got = read(d->fd, &e, sizeof(e))) == (ssize_t)sizeof(e)) {
             bool init = (e.type & JS_EVENT_INIT) != 0;
             if ((e.type & ~JS_EVENT_INIT) == JS_EVENT_BUTTON && e.number < JS_BTN) {
                 d->btn[e.number] = e.value ? 1 : 0;
@@ -104,6 +112,14 @@ void JsPad_Update(void)
                     d->engaged[k] = false;
                 }
             }
+        }
+        if (got < 0 && errno != EAGAIN && errno != EINTR) {   /* unplugged: drop it */
+            close(d->fd);
+            if (havePress && pressDev == i) havePress = false;
+            else if (havePress && pressDev > i) pressDev--;
+            memmove(&devs[i], &devs[i + 1], (size_t)(devCount - i - 1) * sizeof(devs[0]));
+            devCount--;
+            i--;
         }
     }
 }

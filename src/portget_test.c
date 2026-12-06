@@ -26,16 +26,17 @@ int main(void)
     Hex(big, sizeof(big), hex);
     CHECK(strcmp(hex, "291e9a6c66994949b57ba5e650361e98fc36b1ba") == 0);
 
-    const PortAsset *a = PortGet_ForRepoDir("repos/nes/smbvanilla");
-    CHECK(a && strcmp(a->id, "smb") == 0);
+    const PortAsset *a = PortGet_ForRepoDir("systems/nes/smbr");
+    CHECK(a && strcmp(a->id, "smbr") == 0);
     CHECK(PortGet_ForRepoDir("repos/nes/openmadoola") == NULL);
-    CHECK(PortGet_ForModule("systems/nes/smb", "libnsosmb.so") == a);
-    CHECK(PortGet_ForModule("systems/nes/smb", "build/libsmbmod.so") == NULL);
-    CHECK(a && strncmp(a->gameUrl, "https://codeberg.org/dannysp/SMB-Vanilla/releases/download/", 59) == 0 && strlen(a->gameSha256) == 64);
+    CHECK(PortGet_ForModule("systems/nes/smbr", "libsmbrmod.so") == a);
+    CHECK(PortGet_ForModule("systems/nes/smbr", "build/libsmbrmod.so") == NULL);
+    CHECK(a && strcmp(a->gameUrl, "nso-smbr-source.tar.gz") == 0);
+    CHECK(a && a->build == 1 && a->sourceDir && strcmp(a->sourceDir, "repos/nes/smbr") == 0);
     CHECK(PortGet_ForModule("systems/nes/mm3", "build/libmm3mod.so") == NULL);
-    CHECK(PortGet_Url("https://github.com/Vulto/nso/releases/download/", "0.2.1", a, url, sizeof(url)));
-    CHECK(strcmp(url, "https://github.com/Vulto/nso/releases/download/v0.2.1/nso-compat-smb-linux-x86_64.tar.gz") == 0);
-    CHECK(a && !a->build);
+    CHECK(PortGet_Url("https://github.com/Vulto/nso/releases/download/", "0.2.2", a, url, sizeof(url)));
+    CHECK(strcmp(url, "https://github.com/Vulto/nso/releases/download/v0.2.2/nso-compat-smbr-linux-x86_64.tar.gz") == 0);
+    CHECK(a && a->build);
 
     /* SM64: built here from sm64ex's own source at the pin, against the user's US .z64 */
     const PortAsset *m = PortGet_ForRepoDir("repos/n64/sm64ex");
@@ -74,7 +75,7 @@ int main(void)
     snprintf(f2, sizeof(f2), "%s/right.nes", sub);
     FILE *f = fopen(f1, "wb"); fwrite("abd", 1, 3, f); fclose(f);
     f = fopen(f2, "wb"); fwrite("abc", 1, 3, f); fclose(f);
-    PortAsset t = { "x", "t", "d", "m", "u", "s", "b", root, 3, "a9993e364706816aba3e25717850c26c9cd0d89d", 0, NULL };
+    PortAsset t = { "x", "t", "d", "m", "u", "s", "b", root, 3, "a9993e364706816aba3e25717850c26c9cd0d89d", 0, NULL, NULL };
     CHECK(PortGet_RomOk(&t, f2));
     CHECK(!PortGet_RomOk(&t, f1));
     CHECK(PortGet_FindRom(&t, root, found, sizeof(found)) && strcmp(found, f2) == 0);

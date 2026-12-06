@@ -1,16 +1,10 @@
-/* portget.h - PC ports NSO gets ready by itself (the Scraper's PC Ports tab, A).
+/* portget.h - PC ports NSO gets ready from the Scraper's PC Ports tab.
  *
- * A port listed here is played inside NSO's window (embed.h). NSO never ships the port: getting
- * it ready downloads, in the background, (1) the port's official release from its own project
- * (gameUrl, checked against gameSha256, unpacked as it is into `dir`) and (2) NSO's compatibility
- * module for it (`file` in `dir`), a separate asset of each NSO release
- * ("nso-compat-<id>-linux-x86_64.tar.gz", `make port-assets`). The module runs the official
- * binary. The user's own ROM is found by its SHA-1 under roms/<System>/ and only read, never copied.
- * A "build" port (build = 1: SM64, Star Fox 64, Mario Kart 64) has no official binary: getting it
- * ready downloads the port's source at a pinned nso-dev tag or commit (gameUrl / gameSha256), checks the
- * tools it needs, builds it with NSO's own module sources and recipe (built into nso, portsrc.h)
- * against the user's ROM, keeps only what the game needs (file and gameBin, plus e.g. Star Fox 64's
- * asset archives, in dir) and deletes the source and the build.
+ * A port listed here is played inside NSO's window (embed.h). Binary ports download their checked
+ * game release and NSO adapter. Build ports download a checked, source-only archive, then compile
+ * locally against the user's verified ROM using an embedded recipe. The temporary source and build
+ * are deleted after the outputs are installed under dir. The ROM is never copied into the NSO release.
+ * The SMBR module embeds the user's ROM, so it no longer needs the original ROM path after building.
  * Pure C (file reads only); unit-tested in portget_test.c. */
 #ifndef NSO_PORTGET_H
 #define NSO_PORTGET_H
@@ -24,14 +18,15 @@ typedef struct {
     const char *id;        /* asset name part */
     const char *dir;       /* NSO-relative install dir: systems/<system>/<id> */
     const char *file;      /* NSO's compatibility module in dir (= GameEntry dir/binary) */
-    const char *gameUrl;   /* the official release tarball, from the port's own project */
+    const char *gameUrl;   /* checked game release or NSO source archive URL */
     const char *gameSha256;/* lowercase hex of that tarball */
     const char *gameBin;   /* its program, relative to dir once unpacked */
     const char *romDir;    /* NSO-relative folder searched for the ROM */
     long romSize;          /* bytes */
     const char *romSha1;   /* lowercase hex of the whole file; several dumps: comma-separated */
-    int build;             /* 1: built here from gameUrl (the official source); gameBin = its 2nd file */
+    int build;             /* 1: built here from the checked source archive; gameBin is an output */
     const char *dataDir;   /* build ports: the game's own save folder (NSO-relative), the module's data */
+    const char *sourceDir; /* optional local source checkout used before downloading the release source */
 } PortAsset;
 
 extern const PortAsset port_assets[];
@@ -62,14 +57,17 @@ bool PortGet_FindRom(const PortAsset *a, const char *root, char *dst, size_t n);
 #include <string.h>
 #include <sys/stat.h>
 
+#ifndef NSO_SMBR_SOURCE_SHA256
+#define NSO_SMBR_SOURCE_SHA256 ""
+#endif
+
 const PortAsset port_assets[] = {
-    /* SMB Vanilla 0.1.0 (Danny Spencer), run by systems/nes/smb's libnsosmb.so (SMB1 only); the
-     * No-Intro "Super Mario Bros. (World)" dump with its header */
-    { "repos/nes/smbvanilla", "smb", "systems/nes/smb", "libnsosmb.so",
-      "https://codeberg.org/dannysp/SMB-Vanilla/releases/download/v0.1.0/smb-vanilla-linux-x64_0.1.0.tar.gz",
-      "f049617a31d111c24c25e6012e018f50445d57b4518411d2142ab5ee4ca5a6ef",
-      "smb-vanilla-linux-x64_0.1.0/smbvanilla",
-      "roms/NES", 40976, "ea343f4e445a9050d4b4fbac2c77d0693b1d0922", 0, NULL },
+    /* SMBR source asset is attached to each NSO release. Its module is built locally from the user's
+     * verified Super Mario Bros ROM, then contains that ROM and no longer depends on its path. */
+    { "systems/nes/smbr", "smbr", "systems/nes/smbr", "libsmbrmod.so",
+      "nso-smbr-source.tar.gz", NSO_SMBR_SOURCE_SHA256,
+      "libsmbrmod.so", "roms/NES", 40976, "ea343f4e445a9050d4b4fbac2c77d0693b1d0922",
+      1, "saves/nes/smbr", "repos/nes/smbr" },
     /* Super Mario 64: sm64ex (nso-dev tag nso-20261201, same tree as sm64pc d7ca2c0), built here
      * with systems/n64/sm64 (libsm64mod.so, NSO's module, and libsm64game.so, the game with its assets
      * from the user's ROM); the US cart, .z64 */
@@ -77,7 +75,7 @@ const PortAsset port_assets[] = {
       "https://github.com/nso-dev/sm64ex/archive/refs/tags/nso-20261201.tar.gz",
       "aa96b3bcd5a4fffddeb053859f78f26b93bca7bef4fb9afeaef83029f4baefb8",
       "libsm64game.so",
-      "roms/N64", 8388608, "9bef1128717f958171a4afac3ed78ee2bb4e86ce", 1, "saves/n64/sm64ex" },
+      "roms/N64", 8388608, "9bef1128717f958171a4afac3ed78ee2bb4e86ce", 1, "saves/n64/sm64ex", NULL },
     /* Star Fox 64: Starship (nso-dev tag nso-20261201) with libultraship at tag nso-20261201c (nso-starship)
      * and Torch at the upstream pin, built here with systems/n64/starship (libstarshipmod.so, NSO's
      * module, and libsf64game.so, the game) plus sf64.o2r made from the user's ROM and starship.o2r;
@@ -87,7 +85,7 @@ const PortAsset port_assets[] = {
       "5d8f940605fc3749173d67d04ab90c46760c694c8442ff67d423e8cb1c8eed8f",
       "libsf64game.so",
       "roms/N64", 12582912,
-      "d8b1088520f7c5f81433292a9258c1184afa1457,09f0d105f476b00efa5303a3ebc42e60a7753b7a", 1, "saves/n64/starship" },
+      "d8b1088520f7c5f81433292a9258c1184afa1457,09f0d105f476b00efa5303a3ebc42e60a7753b7a", 1, "saves/n64/starship", NULL },
     /* Mario Kart 64: SpaghettiKart (nso-dev tag nso-mk64-m2c, 67a9da26) with libultraship at tag nso-mk64-m2c (4a4aac50)
      * and Torch at the upstream pin, built here with systems/n64/spaghettikart (libspaghettikartmod.so,
      * NSO's module, and libmk64game.so, the game) plus mk64.o2r made from the user's ROM and
@@ -96,7 +94,15 @@ const PortAsset port_assets[] = {
       "https://github.com/nso-dev/SpaghettiKart/archive/refs/tags/nso-mk64-m2c.tar.gz",
       "40b9a33014ba969dd656073593cf5fd82e2fed49bb1f341c2bce3c8d718dc8ab",
       "libmk64game.so",
-      "roms/N64", 12582912, "579c48e211ae952530ffc8738709f078d5dd215e", 1, "saves/n64/spaghettikart" },
+      "roms/N64", 12582912, "579c48e211ae952530ffc8738709f078d5dd215e", 1, "saves/n64/spaghettikart", NULL },
+    /* Majora's Mask: 2 Ship 2 Harkinian (nso-dev tag nso-mm-2) with libultraship at tag nso-2s2h-2 (nso-2s2h)
+     * and OTRExporter / ZAPDTR at the upstream pins, built here with systems/n64/2s2h (lib2shipmod.so, NSO's
+     * module, the game in-process) plus mm.o2r made from the user's ROM and 2ship.o2r; the US cart, .z64 */
+    { "repos/n64/2s2h-src", "2s2h", "systems/n64/2s2h", "lib2shipmod.so",
+      "https://github.com/nso-dev/2s2h/archive/refs/tags/nso-mm-2.tar.gz",
+      "15a02d7ebb0777e70cc1f91fa3d5239c17cdd998370dd7277436f9fcd3f46b6f",
+      "2ship.o2r",
+      "roms/N64", 33554432, "d6133ace5afaa0882cf214cf88daba39e266c078", 1, "saves/n64/mm", NULL },
 };
 const int port_asset_count = (int)(sizeof(port_assets) / sizeof(port_assets[0]));
 

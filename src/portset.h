@@ -1,8 +1,8 @@
 /* portset.h - per-port settings for the pause-menu page under CRT Geometry
  * (embed.h). The page copies that menu's layout; this file is only the list,
- * values and visibility: one table per port (Starship, SpaghettiKart), picked by
+ * values and visibility: one table per port (Starship, SpaghettiKart, sm64ex), picked by
  * the port's save folder. Values live in the port's own CVars (starship.cfg.json,
- * spaghettify.cfg.json). */
+ * spaghettify.cfg.json) or, for sm64ex, its sm64config.txt variables. */
 #ifndef NSO_PORTSET_H
 #define NSO_PORTSET_H
 
@@ -338,10 +338,66 @@ static const PortsetItem portsetSpaghettiKart[] = {
     { PORTSET_RESET, S_CRT_RESET, NULL, 0, 0, 0, 0, NULL, NULL, 0, false, PS_NONE },
 };
 
+/* sm64ex's own options (src/pc/configfile.c, its options menu): the CVar names are the C variables,
+ * read and written by systems/n64/sm64's nsomod_cvar; saved to sm64config.txt in the save folder.
+ * Filtering stores 0 nearest, 1 linear (the default), 2 three-point. Defaults are sm64ex's. */
+static const int portsetSm64FilterVal[] = { 2, 1, 0 };
+static const PortsetItem portsetSm64[] = {
+    { PORTSET_GROUP, S_PORTSET_GFX, NULL, 0, 0, 0, 0, NULL, NULL, 0, false, PS_NONE },
+    { PORTSET_ENUM, S_PORTSET_FILTER, "configFiltering", 0, 2, 1, 1,
+      portsetSm64FilterVal, portsetFilterLab, 3, true, PS_NONE },
+    { PORTSET_GROUP, S_PORTSET_GAMEPLAY, NULL, 0, 0, 0, 0, NULL, NULL, 0, false, PS_NONE },
+    PS_BOOL(S_PORTSET_SKIPINTRO, "configSkipIntro", false, false, PS_NONE),
+    { PORTSET_GROUP, S_PORTSET_AUDIO, NULL, 0, 0, 0, 0, NULL, NULL, 0, false, PS_NONE },
+    { PORTSET_INT, S_PORTSET_VOL_MASTER, "configMasterVolume", 0, 127, 127, 1, NULL, NULL, 0, false, PS_NONE },
+    { PORTSET_INT, S_PORTSET_VOL_MUSIC, "configMusicVolume", 0, 127, 127, 1, NULL, NULL, 0, false, PS_NONE },
+    { PORTSET_INT, S_PORTSET_VOL_SFX, "configSfxVolume", 0, 127, 127, 1, NULL, NULL, 0, false, PS_NONE },
+    { PORTSET_INT, S_PORTSET_VOL_ENV, "configEnvVolume", 0, 127, 127, 1, NULL, NULL, 0, false, PS_NONE },
+    { PORTSET_RESET, S_CRT_RESET, NULL, 0, 0, 0, 0, NULL, NULL, 0, false, PS_NONE },
+};
+
+/* Majora's Mask / 2 Ship 2 Harkinian (its CVars, the names its menu uses) ----- */
+static const PortsetItem portsetMm[] = {
+    { PORTSET_GROUP, S_PORTSET_GFX, NULL, 0, 0, 0, 0, NULL, NULL, 0, false, PS_NONE },
+    { PORTSET_ENUM, S_PORTSET_FPS, "gInterpolationFPS", 0, 0, 60, 1,   /* Original = the game's 20; at most
+                                                                       * the display's refresh (nsomod_present_fps) */
+      portsetFpsVal, portsetFpsLab, 8, false, PS_NONE },
+    { PORTSET_ENUM, S_PORTSET_FILTER, "gTextureFilter", 0, 2, 0, 1,
+      portsetFilterVal, portsetFilterLab, 3, true, PS_NONE },
+
+    { PORTSET_GROUP, S_PORTSET_GAMEPLAY, NULL, 0, 0, 0, 0, NULL, NULL, 0, false, PS_NONE },
+    PS_BOOL(S_PORTSET_MM_FILESEL, "gEnhancements.Cutscenes.SkipToFileSelect", false, false, PS_NONE),
+    PS_BOOL(S_PORTSET_MM_INTROSEQ, "gEnhancements.Cutscenes.SkipIntroSequence", false, false, PS_NONE),
+    PS_BOOL(S_PORTSET_MM_FASTTEXT, "gEnhancements.Dialogue.FastText", false, false, PS_NONE),
+    PS_BOOL(S_PORTSET_MM_PUTAWAY, "gEnhancements.Player.InstantPutaway", false, false, PS_NONE),
+    PS_BOOL(S_PORTSET_MM_DPAD, "gEnhancements.Dpad.DpadEquips", false, false, PS_NONE),
+    PS_BOOL(S_PORTSET_MM_AUTOSAVE, "gEnhancements.Saving.Autosave", false, false, PS_NONE),
+    { PORTSET_INT, S_PORTSET_MM_AUTOSAVEMIN, "gEnhancements.Saving.AutosaveInterval", 1, 60, 5, 1, NULL, NULL, 0, false,
+      PS_NEED_CVAR("gEnhancements.Saving.Autosave", 1) },
+    PS_BOOL(S_PORTSET_MM_KAFEI, "gModes.PlayAsKafei", false, false, PS_NONE),
+
+    { PORTSET_GROUP, S_PORTSET_MM_MASKS, NULL, 0, 0, 0, 0, NULL, NULL, 0, false, PS_NONE },
+    PS_BOOL(S_PORTSET_MM_FDANY, "gEnhancements.Masks.FierceDeitysAnywhere", false, false, PS_NONE),
+    PS_BOOL(S_PORTSET_MM_BUNNY, "gEnhancements.Masks.PersistentBunnyHood.Enabled", false, false, PS_NONE),
+    PS_BOOL(S_PORTSET_MM_SWIM, "gEnhancements.Masks.EquipWhileSwimming", false, false, PS_NONE),
+
+    { PORTSET_GROUP, S_PORTSET_CHEATS, NULL, 0, 0, 0, 0, NULL, NULL, 0, false, PS_NONE },
+    PS_BOOL(S_PORTSET_MM_IHEALTH, "gCheats.InfiniteHealth", false, false, PS_NONE),
+    PS_BOOL(S_PORTSET_MM_IMAGIC, "gCheats.InfiniteMagic", false, false, PS_NONE),
+    PS_BOOL(S_PORTSET_MM_IRUPEES, "gCheats.InfiniteRupees", false, false, PS_NONE),
+    PS_BOOL(S_PORTSET_MM_ICONSUM, "gCheats.InfiniteConsumables", false, false, PS_NONE),
+    PS_BOOL(S_PORTSET_MOONJUMP, "gCheats.MoonJumpOnL", false, false, PS_NONE),
+    PS_BOOL(S_PORTSET_MM_ELEGY, "gCheats.ElegyAnywhere", false, false, PS_NONE),
+
+    { PORTSET_RESET, S_CRT_RESET, NULL, 0, 0, 0, 0, NULL, NULL, 0, false, PS_NONE },
+};
+
 static const PortsetTable portsetTables[] = {
     { "starship", S_EMB_PORTSET, portsetStarship, (int)(sizeof(portsetStarship) / sizeof(portsetStarship[0])), NULL },
     { "spaghettikart", S_EMB_PORTSET_SK, portsetSpaghettiKart,
       (int)(sizeof(portsetSpaghettiKart) / sizeof(portsetSpaghettiKart[0])), "gNsoWidescreen" },
+    { "sm64ex", S_EMB_PORTSET_SM64, portsetSm64, (int)(sizeof(portsetSm64) / sizeof(portsetSm64[0])), NULL },
+    { "mm", S_EMB_PORTSET_MM, portsetMm, (int)(sizeof(portsetMm) / sizeof(portsetMm[0])), NULL },
 };
 
 static inline const char *Portset_Basename(const char *path)

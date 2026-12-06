@@ -644,3 +644,88 @@ __attribute__((visibility("default"))) void nsomod_host_size(int w, int h)
 }
 
 const NsomodApi *nsomod_get_api(void) { return &API; }
+
+/* ---- port settings (src/portset.h "sm64ex"): sm64ex's own config variables by name ----
+ * The page writes them here and saves sm64config.txt in the save folder (the real configfile_save:
+ * only the options menu's save is wrapped away). Volumes apply at the next frame (sm64_frame). */
+typedef struct { const char *name; void *var; bool flag; unsigned lo, hi; const char *key; } Sm64Opt;
+static const Sm64Opt sm64_opts[] = {
+    { "configFiltering", &configFiltering, false, 0, 2, "texture_filtering" },
+    { "configSkipIntro", &configSkipIntro, true, 0, 1, "skip_intro" },
+    { "configMasterVolume", &configMasterVolume, false, 0, MAX_VOLUME, "master_volume" },
+    { "configMusicVolume", &configMusicVolume, false, 0, MAX_VOLUME, "music_volume" },
+    { "configSfxVolume", &configSfxVolume, false, 0, MAX_VOLUME, "sfx_volume" },
+    { "configEnvVolume", &configEnvVolume, false, 0, MAX_VOLUME, "env_volume" },
+};
+static const Sm64Opt *sm64_opt(const char *name) {
+    for (size_t i = 0; name && i < sizeof sm64_opts / sizeof sm64_opts[0]; i++)
+        if (strcmp(sm64_opts[i].name, name) == 0) return &sm64_opts[i];
+    return NULL;
+}
+static int sm64_cv_get_int(const char *name, int def) {
+    const Sm64Opt *o = sm64_opt(name);
+    if (!o) return def;
+    return o->flag ? (int)*(bool *)o->var : (int)*(unsigned int *)o->var;
+}
+static void sm64_cv_set_int(const char *name, int val) {
+    const Sm64Opt *o = sm64_opt(name);
+    if (!o) return;
+    unsigned v = val < (int)o->lo ? o->lo : (unsigned)val > o->hi ? o->hi : (unsigned)val;
+    if (o->flag) *(bool *)o->var = v != 0;
+    else *(unsigned int *)o->var = v;
+}
+static float sm64_cv_get_float(const char *name, float def) { return sm64_opt(name) ? (float)sm64_cv_get_int(name, 0) : def; }
+static void sm64_cv_set_float(const char *name, float val) { sm64_cv_set_int(name, (int)(val + 0.5f)); }
+/* Rewrites only these keys' lines in sm64config.txt and keeps every other line as it is (the file
+ * may be shared with a stand-alone sm64ex built with other options, e.g. the camera ones). */
+static void sm64_cv_save(void) {
+    const char *path = fs_get_write_path(configfile_name());
+    enum { NOPT = sizeof sm64_opts / sizeof sm64_opts[0] };
+    char *old = NULL;
+    size_t len = 0;
+    FILE *f = fopen(path, "rb");
+    if (f) {
+        if (fseek(f, 0, SEEK_END) == 0) {
+            long n = ftell(f);
+            if (n > 0 && (old = malloc((size_t)n + 1))) {
+                rewind(f);
+                len = fread(old, 1, (size_t)n, f);
+                old[len] = 0;
+            }
+        }
+        fclose(f);
+    }
+    if (!(f = fopen(path, "wb"))) { free(old); return; }
+    bool done[NOPT] = { false };
+    for (char *line = old; line && *line;) {
+        char *nl = strchr(line, '\n');
+        size_t n = nl ? (size_t)(nl - line) : strlen(line);
+        size_t i = 0;
+        for (; i < NOPT; i++) {
+            size_t kl = strlen(sm64_opts[i].key);
+            if (n > kl && strncmp(line, sm64_opts[i].key, kl) == 0 && (line[kl] == ' ' || line[kl] == '\t')) break;
+        }
+        if (i < NOPT && !done[i]) {
+            done[i] = true;
+            const Sm64Opt *o = &sm64_opts[i];
+            if (o->flag) fprintf(f, "%s %s\n", o->key, *(bool *)o->var ? "true" : "false");
+            else fprintf(f, "%s %u\n", o->key, *(unsigned int *)o->var);
+        } else if (i == NOPT) {
+            fwrite(line, 1, n, f);
+            fputc('\n', f);
+        }
+        line = nl ? nl + 1 : line + n;
+    }
+    for (size_t i = 0; i < NOPT; i++) {
+        if (done[i]) continue;
+        const Sm64Opt *o = &sm64_opts[i];
+        if (o->flag) fprintf(f, "%s %s\n", o->key, *(bool *)o->var ? "true" : "false");
+        else fprintf(f, "%s %u\n", o->key, *(unsigned int *)o->var);
+    }
+    fclose(f);
+    free(old);
+}
+static const NsomodCvar CVAR = {
+    NSOMOD_CVAR_VERSION, sm64_cv_get_int, sm64_cv_set_int, sm64_cv_get_float, sm64_cv_set_float, sm64_cv_save, NULL,
+};
+__attribute__((visibility("default"))) const NsomodCvar *nsomod_cvar(void) { return &CVAR; }

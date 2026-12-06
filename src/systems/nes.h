@@ -38,15 +38,14 @@ PlatformEntry nes_platform = {
     .stateDir = "saves/nes/mednafen/states/" file, .externalSlots = true
 
 GameEntry nes_games[] = {
-    {   /* SMB Vanilla's official release inside NSO's window, run by NSO's systems/nes/smb compatibility
-         * module; both downloaded into systems/nes/smb by the PC Ports tab (portget.h) */
+    {   /* PC Ports builds this module locally and installs the ROM-baked .so here. */
         .title = "Super Mario Bros",
         .boxartPath = "assets/images/systems/nes/smb.png",
-        .dir = "systems/nes/smb",
-        .binary = "libnsosmb.so",
+        .dir = "systems/nes/smbr",
+        .binary = "libsmbrmod.so",
         .orient = SLOT_ORIENT_INHERIT,
-        .stateDir = "saves/nes/smb",
-        .embedRomKey = "nes.smb_rom",
+        .stateDir = "saves/nes/smbr",
+        .embeddedModule = true,
     },
     {
         .title = "Madoola no Tsubasa (Japan)",
@@ -91,6 +90,7 @@ GameEntry nes_games[] = {
         .binary = "build/libmm3mod.so",
         .orient = SLOT_ORIENT_INHERIT,
         .stateDir = "saves/nes/mm3",
+        .embeddedModule = true,
         .embedRomKey = "nes.mm3_rom",
     },
     {

@@ -29,6 +29,7 @@ GameEntry n64_games[] = {
         .binary = "libsm64mod.so",
         .stateDir = "saves/n64/sm64",
         .orient = SLOT_ORIENT_INHERIT,
+        .embeddedModule = true,
         .embedRomKey = "n64.sm64_dir",   /* EEPROM save + sm64config.txt; ROM for the build */
     },
     {
@@ -49,6 +50,7 @@ GameEntry n64_games[] = {
         .binary = "lib2shipmod.so",
         .stateDir = "saves/n64/mm",
         .orient = SLOT_ORIENT_INHERIT,
+        .embeddedModule = true,
         .embedRomKey = "n64.mm_data",
     },
     {
@@ -77,6 +79,7 @@ GameEntry n64_games[] = {
         .binary = "libstarshipmod.so",
         .stateDir = "saves/n64/starship",
         .orient = SLOT_ORIENT_INHERIT,
+        .embeddedModule = true,
         .embedRomKey = "n64.starship_dir",   /* config and saves (sf64.o2r / starship.o2r here win over systems/n64/starship's) */
     },
     {
@@ -133,6 +136,7 @@ GameEntry n64_games[] = {
         .dir = "systems/n64/spaghettikart",   /* SpaghettiKart inside NSO's window: built by the PC Ports tab (portget.h), or `make -C systems/n64/spaghettikart install` */
         .binary = "libspaghettikartmod.so",
         .orient = SLOT_ORIENT_INHERIT,
+        .embeddedModule = true,
         .embedRomKey = "n64.spaghettikart_dir",   /* config and saves (mk64.o2r / spaghetti.o2r here win over systems/n64/spaghettikart's); rewind and fast forward, no suspend points */
     },
     {
@@ -235,6 +239,7 @@ GameEntry n64_games[] = {
         .boxartPath = "assets/images/systems/n64/aerogauge.png",
         .dir = "systems/n64/aerogauge",
         .binary = "libaerogaugemod.so",
+        .embeddedModule = true,
         .embedRomKey = "n64.aerogauge_rom",
         .stateDir = "saves/n64/aerogauge",
         .orient = SLOT_ORIENT_INHERIT,

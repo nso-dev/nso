@@ -2,6 +2,7 @@
 #ifndef NSO_SFX_H
 #define NSO_SFX_H
 
+#include <stdlib.h>
 #include "raylib.h"
 
 typedef enum {
@@ -57,6 +58,7 @@ void Sfx_Init(void)
         InitAudioDevice();
         sfxOwnDevice = IsAudioDeviceReady();
     }
+    if (getenv("NSO_PERF_LOG")) SetMasterVolume(0.0f);   /* tools/perfgate: silent runs */
     if (!IsAudioDeviceReady()) return;
 
     for (int i = 0; i < SFX_COUNT; i++) {

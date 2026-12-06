@@ -1,9 +1,6 @@
-/* portsrc.h - NSO's own module sources for the "build" ports (systems/n64/sm64, systems/n64/starship,
- * systems/n64/spaghettikart and systems/nsomod.h), built into the nso binary. The PC Ports tab's A (portget.h) writes a port's files
- * to a staging folder and runs its recipe (systems/<system>/<id>/nso-build.sh, sourced by main.c's
- * PortGet_BuildScript), which builds them on the user's machine against the port's source,
- * downloaded from the nso-dev fork at a pinned tag or commit (sha256 checked). Nothing of the
- * ports (or of the games) is in here: only NSO's code. */
+/* portsrc.h - NSO's module adapters and build recipes embedded in nso. The PC Ports tab
+ * writes them to a staging folder and compiles build ports locally from their checked source
+ * archive and the user's ROM. */
 #ifndef NSO_PORTSRC_H
 #define NSO_PORTSRC_H
 
@@ -25,6 +22,15 @@ typedef struct {
 
 static const unsigned char portsrc_api[] = {
 #embed "../systems/nsomod.h"
+};
+
+/* SMBR source is a ROM-free release asset; only its small build recipe is embedded in NSO. */
+static const unsigned char portsrc_smbr_recipe[] = {
+#embed "../systems/nes/smbr/nso-build.sh"
+};
+static const PortSrcFile portsrc_smbr[] = {
+    { "systems/nes/smbr/nso-build.sh", portsrc_smbr_recipe, sizeof(portsrc_smbr_recipe) },
+    { "systems/nsomod.h", portsrc_api, sizeof(portsrc_api) },
 };
 
 /* Super Mario 64 (sm64ex) */
@@ -114,11 +120,34 @@ static const PortSrcFile portsrc_spaghettikart[] = {
     { "systems/nsomod.h", portsrc_api, sizeof(portsrc_api) },
 };
 
+/* Majora's Mask: the module itself is in the fork (mm/2s2h/NsoModule.cpp); here only the build */
+static const unsigned char portsrc_mm_makefile[] = {
+#embed "../systems/n64/2s2h/Makefile"
+};
+static const unsigned char portsrc_mm_recipe[] = {
+#embed "../systems/n64/2s2h/nso-build.sh"
+};
+static const unsigned char portsrc_rw[] = {   /* NSO's shared rewind history (module side) */
+#embed "../systems/nsorw.cpp"
+};
+static const unsigned char portsrc_rwh[] = {
+#embed "../systems/nsorw.h"
+};
+static const PortSrcFile portsrc_2s2h[] = {
+    { "systems/n64/2s2h/Makefile", portsrc_mm_makefile, sizeof(portsrc_mm_makefile) },
+    { "systems/n64/2s2h/nso-build.sh", portsrc_mm_recipe, sizeof(portsrc_mm_recipe) },
+    { "systems/nsomod.h", portsrc_api, sizeof(portsrc_api) },
+    { "systems/nsorw.cpp", portsrc_rw, sizeof(portsrc_rw) },
+    { "systems/nsorw.h", portsrc_rwh, sizeof(portsrc_rwh) },
+};
+
 #define PORTSRC_N(a) ((int)(sizeof(a) / sizeof((a)[0])))
 static const PortSrc portsrcs[] = {
+    { "smbr", "systems/nes/smbr/nso-build.sh", portsrc_smbr, PORTSRC_N(portsrc_smbr) },
     { "sm64", "systems/n64/sm64/nso-build.sh", portsrc_sm64, PORTSRC_N(portsrc_sm64) },
     { "starship", "systems/n64/starship/nso-build.sh", portsrc_starship, PORTSRC_N(portsrc_starship) },
     { "spaghettikart", "systems/n64/spaghettikart/nso-build.sh", portsrc_spaghettikart, PORTSRC_N(portsrc_spaghettikart) },
+    { "2s2h", "systems/n64/2s2h/nso-build.sh", portsrc_2s2h, PORTSRC_N(portsrc_2s2h) },
 };
 
 /* The sources of the build port with this PortAsset id, or NULL. */

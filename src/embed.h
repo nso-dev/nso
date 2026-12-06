@@ -1,8 +1,9 @@
 /* embed.h - games that run inside NSO's window instead of as a child process.
  *
- * A GameEntry with embedRomKey set names an in-process module (dir/binary,
- * e.g. systems/snes/smw/build/libsmwmod.so; API in systems/nsomod.h). NSO dlopen()s
- * it, calls one game frame per console frame from its own loop, uploads the
+ * A GameEntry with embeddedModule set names an in-process module (dir/binary,
+ * e.g. systems/snes/smw/build/libsmwmod.so; API in systems/nsomod.h). Its optional
+ * embedRomKey supplies runtime data. NSO dlopen()s it, calls one game frame per
+ * console frame from its own loop, uploads the
  * RGB framebuffer (NES 256x240, SNES 256x224, N64 640x480) to a texture drawn per
  * the system's screen settings, feeds the samples (mono or stereo) to a raylib
  * AudioStream, and draws a pause menu on top (End or
@@ -1139,6 +1140,39 @@ static NsomodInput Embed_ReadPad(void)
 }
 
 /* Samples go out in whole chunks; while none is ready raylib plays silence. */
+/* NSO_PERF_LOG=<file>: the performance gate's log (tools/perfgate/perfgate.sh): one line per NSO tick
+ * that ran the game ("F <time> <ms in frame()> <frames>"), per rewind snapshot ("S <time> <ms>") and per
+ * audio underrun ("U <time>": the sound NSO had queued ran out before the next 1024 samples). Its runs
+ * are silent: the master volume stays 0 (the device still plays, so the underruns are real). */
+static FILE *embedPerf;
+static bool embedPerfChecked;
+static double embedPerfPlayEnd;   /* when the queued sound runs out (GetTime) */
+static int embedPerfLines;
+static FILE *Embed_Perf(void)
+{
+    if (!embedPerfChecked) {
+        embedPerfChecked = true;
+        const char *path = getenv("NSO_PERF_LOG");
+        if (path && path[0]) embedPerf = fopen(path, "w");
+    }
+    if (embedPerf) SetMasterVolume(0.0f);
+    return embedPerf;
+}
+static void Embed_PerfLine(char kind, double t, double ms, int n)
+{
+    FILE *f = Embed_Perf();
+    if (!f) return;
+    fprintf(f, "%c %.6f %.3f %d\n", kind, t, ms, n);
+    if (++embedPerfLines % 64 == 0) fflush(f);
+}
+static void Embed_PerfSave(void *buf)
+{
+    if (!Embed_Perf()) { embed.snap->save(buf); return; }
+    const double t0 = GetTime();
+    embed.snap->save(buf);
+    Embed_PerfLine('S', t0, (GetTime() - t0) * 1000.0, 0);
+}
+
 static void Embed_PumpAudio(void)
 {
     if (!embed.audio) return;
@@ -1148,6 +1182,11 @@ static void Embed_PumpAudio(void)
         if (embed.pendN < EMBED_AUDIO_CHUNK || !IsAudioStreamProcessed(embed.stream)) return;
         UpdateAudioStream(embed.stream, embed.pend, EMBED_AUDIO_CHUNK);
         embed.pendN = 0;
+        if (embedPerf) {
+            const double now = GetTime(), chunk = (double)EMBED_AUDIO_CHUNK / 48000.0;
+            if (embedPerfPlayEnd > 0.0 && now > embedPerfPlayEnd + 0.002) Embed_PerfLine('U', now, (now - embedPerfPlayEnd) * 1000.0, 0);
+            embedPerfPlayEnd = (now > embedPerfPlayEnd ? now : embedPerfPlayEnd) + chunk;
+        }
     }
 }
 
@@ -2329,6 +2368,7 @@ bool Embed_Update(float dt)
             embed.inputPads(pads, 4);
         }
         NsomodFrame f = { 0 };
+        const double perfT0 = Embed_Perf() ? GetTime() : 0.0;
         for (int i = 0; i < n; i++) {
             if (!embed.ring) { Embed_SendDt(stepDt); f = Embed_CallFrame(&p1); continue; }
             Rewind_LocalCtl(&rwPaused, &rwBack, &rwFf);   /* a step stops by itself */
@@ -2399,19 +2439,19 @@ bool Embed_Update(float dt)
                 const uint32_t stride = Rewind_LocalStride(), next = embed.rwFrame + 1;
                 if (!embedSnapPrimed && next % stride != 0) {   /* not kept: the first one is the slow one, so it comes
                                                                   * with the game's first frame, not a second later */
-                    embed.snap->save(embed.ring);
+                    Embed_PerfSave(embed.ring);
                     embedSnapPrimed = true;
                 }
                 if (next % stride == 0) {
                     embedSnapPrimed = true;
                     const int slot = (int)((next / stride) % EMBED_RW_SNAPS);
-                    embed.snap->save(embed.ring + (size_t)slot * sz);
+                    Embed_PerfSave(embed.ring + (size_t)slot * sz);
                     embedSnapFrame[slot] = next;
                     embedSnapDt[slot] = stepDt;
                     snapped = true;
                 }
             } else if (rec) {
-                embed.snap->save(embed.ring + (size_t)((embed.rwFrame + 1) % EMBED_RW_FRAMES) * sz);
+                Embed_PerfSave(embed.ring + (size_t)((embed.rwFrame + 1) % EMBED_RW_FRAMES) * sz);
                 embedRwDt[(embed.rwFrame + 1) % EMBED_RW_FRAMES] = stepDt;
             }
             Embed_SendDt(stepDt);
@@ -2429,6 +2469,7 @@ bool Embed_Update(float dt)
             }
             fast |= rwFf;
         }
+        if (embedPerf) Embed_PerfLine('F', perfT0, (GetTime() - perfT0) * 1000.0, n);
         if (embed.rumblePad)   /* each player's motor on that player's pad */
             for (int p = 0; p < N64PAD_MAX_RUMBLE; p++) N64Pad_RumblePad(p, embed.rumblePad(p));
         else if (embed.rumble) N64Pad_Rumble(embed.rumble());   /* held N64PAD_HOLD_MS: stops when frames stop */
