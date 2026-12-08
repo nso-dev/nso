@@ -7,7 +7,7 @@ nso_need() {
 nso_source() {
     if [ -d "$source" ]; then
         mkdir -p "$tmp/src"
-        for f in LICENSE core/apu.c core/ppu.c core/sha1.c core/smb.c core/smb.h core/smb_code.c core/smb_const.h core/state.c include/nsomod.h module/export.map module/nsomod.c module/raylib.h nobuild.c tools/romsha.c; do
+        for f in LICENSE core/apu.c core/ppu.c core/sha1.c core/smb.c core/smb.h core/smb_code.c core/smb_const.h core/state.c include/nsomod.h module/export.map module/nsomod.c module/raylib.h nobuild.c nobuild.h tools/romsha.c; do
             mkdir -p "$tmp/src/$(dirname "$f")"
             cp -f "$source/$f" "$tmp/src/$f"
         done

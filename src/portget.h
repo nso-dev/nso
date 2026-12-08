@@ -61,45 +61,10 @@ const PortAsset port_assets[] = {
     /* SMBR source is downloaded from its pinned repository commit only when requested in PC Ports.
      * Its module is built locally from the user's verified ROM and contains that ROM. */
     { "systems/nes/smbr", "smbr", "systems/nes/smbr", "libsmbrmod.so",
-      "https://github.com/nso-dev/smbr/archive/9ac56cee207d6af56292c9d26e35bb10b1301a11.tar.gz",
-      "fad9f461b0d6b2ae365aaf36cd248f4e2218bb3ba4d59c3aaff3a639da73c618",
+      "https://github.com/nso-dev/smbr/archive/43e94e855a909dc0445b5442d049b5da1f6f5d67.tar.gz",
+      "cbde9826f3eb9a59fc59f5e2c8beb8b1d649cf15d6000a8aed67aaa4bc26f8b0",
       "libsmbrmod.so", "roms/NES", 40976, "ea343f4e445a9050d4b4fbac2c77d0693b1d0922",
       1, "saves/nes/smbr", "repos/nes/smbr" },
-    /* Super Mario 64: sm64ex (nso-dev tag nso-20261201, same tree as sm64pc d7ca2c0), built here
-     * with systems/n64/sm64 (libsm64mod.so, NSO's module, and libsm64game.so, the game with its assets
-     * from the user's ROM); the US cart, .z64 */
-    { "repos/n64/sm64ex", "sm64", "systems/n64/sm64", "libsm64mod.so",
-      "https://github.com/nso-dev/sm64ex/archive/refs/tags/nso-20261201.tar.gz",
-      "aa96b3bcd5a4fffddeb053859f78f26b93bca7bef4fb9afeaef83029f4baefb8",
-      "libsm64game.so",
-      "roms/N64", 8388608, "9bef1128717f958171a4afac3ed78ee2bb4e86ce", 1, "saves/n64/sm64ex", NULL },
-    /* Star Fox 64: Starship (nso-dev tag nso-20261201) with libultraship at tag nso-20261201c (nso-starship)
-     * and Torch at the upstream pin, built here with systems/n64/starship (libstarshipmod.so, NSO's
-     * module, and libsf64game.so, the game) plus sf64.o2r made from the user's ROM and starship.o2r;
-     * the US cart, 1.0 or 1.1 (what Starship supports), .z64 */
-    { "repos/n64/starship-src", "starship", "systems/n64/starship", "libstarshipmod.so",
-      "https://github.com/nso-dev/Starship/archive/refs/tags/nso-20261201.tar.gz",
-      "5d8f940605fc3749173d67d04ab90c46760c694c8442ff67d423e8cb1c8eed8f",
-      "libsf64game.so",
-      "roms/N64", 12582912,
-      "d8b1088520f7c5f81433292a9258c1184afa1457,09f0d105f476b00efa5303a3ebc42e60a7753b7a", 1, "saves/n64/starship", NULL },
-    /* Mario Kart 64: SpaghettiKart (nso-dev tag nso-mk64-m2c, 67a9da26) with libultraship at tag nso-mk64-m2c (4a4aac50)
-     * and Torch at the upstream pin, built here with systems/n64/spaghettikart (libspaghettikartmod.so,
-     * NSO's module, and libmk64game.so, the game) plus mk64.o2r made from the user's ROM and
-     * spaghetti.o2r; the US cart, .z64 */
-    { "repos/n64/spaghettikart-src", "spaghettikart", "systems/n64/spaghettikart", "libspaghettikartmod.so",
-      "https://github.com/nso-dev/SpaghettiKart/archive/refs/tags/nso-mk64-m2c.tar.gz",
-      "40b9a33014ba969dd656073593cf5fd82e2fed49bb1f341c2bce3c8d718dc8ab",
-      "libmk64game.so",
-      "roms/N64", 12582912, "579c48e211ae952530ffc8738709f078d5dd215e", 1, "saves/n64/spaghettikart", NULL },
-    /* Majora's Mask: 2 Ship 2 Harkinian (nso-dev tag nso-mm-2) with libultraship at tag nso-2s2h-2 (nso-2s2h)
-     * and OTRExporter / ZAPDTR at the upstream pins, built here with systems/n64/2s2h (lib2shipmod.so, NSO's
-     * module, the game in-process) plus mm.o2r made from the user's ROM and 2ship.o2r; the US cart, .z64 */
-    { "repos/n64/2s2h-src", "2s2h", "systems/n64/2s2h", "lib2shipmod.so",
-      "https://github.com/nso-dev/2s2h/archive/refs/tags/nso-mm-2.tar.gz",
-      "15a02d7ebb0777e70cc1f91fa3d5239c17cdd998370dd7277436f9fcd3f46b6f",
-      "2ship.o2r",
-      "roms/N64", 33554432, "d6133ace5afaa0882cf214cf88daba39e266c078", 1, "saves/n64/mm", NULL },
 };
 const int port_asset_count = (int)(sizeof(port_assets) / sizeof(port_assets[0]));
 

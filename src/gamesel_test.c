@@ -65,9 +65,9 @@ int main(void)
     CHECK(strcmp(Gs_RomFolder("nes"), "NES") == 0);
     CHECK(strcmp(Gs_RomFolder("n64"), "N64") == 0);
     CHECK(Gs_RomFolder("gamecube") == NULL);
-    {   /* every system has a pipeline, each findable, launcher paths set */
-        const char *sys[] = { "nes", "snes", "n64" };
-        for (int s = 0; s < 3; s++) {
+    {   /* SNES and N64 have a pipeline (NES SMB is a PC Port, portget.h), each findable, launcher paths set */
+        const char *sys[] = { "snes", "n64" };
+        for (int s = 0; s < 2; s++) {
             int found = 0;
             for (int i = 0; i < gs_pipeline_count; i++) {
                 const GamePipeline *p = &gs_pipelines[i];
@@ -84,15 +84,13 @@ int main(void)
         CHECK(Gs_RowPipeline("snes", "Super Mario World", "Super Mario World") >= 0);
         CHECK(Gs_RowPipeline("snes", "Super Mario World 2 - Yoshi's Island", "Super Mario World") == -1);
         CHECK(Gs_RowPipeline("n64", "Super Mario 64 (USA)", "Super Mario 64") >= 0);
-        int smb = Gs_FindPipeline("nes", "Super Mario Bros");
-        CHECK(smb >= 0 && strcmp(Gs_CfgValue(&gs_pipelines[smb], "roms/NES/x.nes"), "roms/NES/x.nes") == 0);
         int smw = Gs_FindPipeline("snes", "Super Mario World");
         CHECK(smw >= 0 && strcmp(Gs_CfgValue(&gs_pipelines[smw], "x"), "repos/snes/smw") == 0);
         /* a pipeline with needs: playable only when its assets and stored ROM are there */
         GamePipeline nd = { .needs = "repos/n64/x/assets/a.ttf;saves/n64/x/x.z64" };
         CHECK(Gs_NeedsMet(&nd, NeedsAll, NULL));
         CHECK(!Gs_NeedsMet(&nd, NeedsNoRom, NULL));
-        CHECK(Gs_NeedsMet(&gs_pipelines[smb], NULL, NULL));   /* no needs: binary alone */
+        CHECK(Gs_NeedsMet(&gs_pipelines[smw], NULL, NULL));   /* no needs: binary alone */
         GamePipeline two = { .needs = "a;;b" };
         int seen = 0;
         CHECK(Gs_NeedsMet(&two, NeedsCount, &seen) && seen == 2);
