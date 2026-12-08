@@ -347,27 +347,27 @@ static void build_norumble(int release)
 }
 
 static const Cstr mupen_bins[] = {
-    "mupen64plus-ui-console/projects/unix/mupen64plus",
-    "mupen64plus-core/projects/unix/libmupen64plus.so.2",
+    "mupen64plus/mupen64plus-ui-console/projects/unix/mupen64plus",
+    "mupen64plus/mupen64plus-core/projects/unix/libmupen64plus.so.2",
     "GLideN64/build/plugin/Release/mupen64plus-video-GLideN64.so",
-    "mupen64plus-audio-sdl/projects/unix/mupen64plus-audio-sdl.so",
-    "mupen64plus-input-sdl/projects/unix/mupen64plus-input-sdl.so",
-    "mupen64plus-rsp-hle/projects/unix/mupen64plus-rsp-hle.so", NULL
+    "mupen64plus/mupen64plus-audio-sdl/projects/unix/mupen64plus-audio-sdl.so",
+    "mupen64plus/mupen64plus-input-sdl/projects/unix/mupen64plus-input-sdl.so",
+    "mupen64plus/mupen64plus-rsp-hle/projects/unix/mupen64plus-rsp-hle.so", NULL
 };
 
 static const Cstr mupen_data[] = {
-    "mupen64plus-core/data/mupen64plus.ini", "mupen64plus-core/data/font.ttf",
-    "mupen64plus-input-sdl/data/InputAutoCfg.ini", "GLideN64/ini/GLideN64.custom.ini", NULL
+    "mupen64plus/mupen64plus-core/data/mupen64plus.ini", "mupen64plus/mupen64plus-core/data/font.ttf",
+    "mupen64plus/mupen64plus-input-sdl/data/InputAutoCfg.ini", "GLideN64/ini/GLideN64.custom.ini", NULL
 };
 
 static void build_mupen64plus(void)
 {
     Cstr root = GETCWD();
-    Cstr api = CONCAT("APIDIR=", root, "/mupen64plus-core/src/api");
+    Cstr api = CONCAT("APIDIR=", root, "/mupen64plus/mupen64plus-core/src/api");
     static const Cstr projects[] = {"ui-console", "audio-sdl", "input-sdl", "rsp-hle", NULL};
-    CMD_IN("mupen64plus-core/projects/unix", "make", "all");
+    CMD_IN("mupen64plus/mupen64plus-core/projects/unix", "make", "all");
     for (size_t i = 0; projects[i]; ++i) {
-        Cstr dir = PATH(CONCAT("mupen64plus-", projects[i]), "projects", "unix");
+        Cstr dir = PATH("mupen64plus", CONCAT("mupen64plus-", projects[i]), "projects", "unix");
         CMD_IN(dir, "make", "all", api);
     }
     CMD("cmake", "-S", "GLideN64/src", "-B", "GLideN64/build", "-DMUPENPLUSAPI=On",
@@ -391,7 +391,7 @@ static void package_mupen64plus(void)
     }
     for (size_t i = 0; licenses[i]; ++i) {
         Cstr name = CONCAT("mupen64plus-", licenses[i], ".txt");
-        CMD("cp", "-f", PATH(CONCAT("mupen64plus-", licenses[i]), "LICENSES"),
+        CMD("cp", "-f", PATH("mupen64plus", CONCAT("mupen64plus-", licenses[i]), "LICENSES"),
             PATH("build-release", "mupen64plus", "LICENSES", name));
     }
     CMD("cp", "-f", "GLideN64/LICENSE", "build-release/mupen64plus/LICENSES/GLideN64.txt");

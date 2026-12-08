@@ -435,7 +435,7 @@ static int Version_AppendMednafen(int sys, const char *title, const char *romRel
     verRaw[sys][i].mednafen = mod;
     if (strcmp(mod, "n64") == 0) {
         /* mupen64plus: its own saves (saves/n64/mupen64plus), no NSO save-slot protocol */
-        verRaw[sys][i].dir = "mupen64plus-ui-console";
+        verRaw[sys][i].dir = "mupen64plus/mupen64plus-ui-console";
         verRaw[sys][i].binary = "./mupen64plus";
     } else {
         verRaw[sys][i].dir = "mednafen/src";

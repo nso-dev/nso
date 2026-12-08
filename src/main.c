@@ -678,11 +678,11 @@ static const char *NsoBundledMupen(void)
         { "mupen64plus/mupen64plus", "mupen64plus/libmupen64plus.so.2", "mupen64plus/data",
           "mupen64plus/mupen64plus-video-GLideN64.so", "mupen64plus/mupen64plus-audio-sdl.so",
           "mupen64plus/mupen64plus-input-sdl.so", "mupen64plus/mupen64plus-rsp-hle.so" },
-        { "mupen64plus-ui-console/projects/unix/mupen64plus", "mupen64plus-core/projects/unix/libmupen64plus.so.2",
-          "mupen64plus-core/data", "GLideN64/build/plugin/Release/mupen64plus-video-GLideN64.so",
-          "mupen64plus-audio-sdl/projects/unix/mupen64plus-audio-sdl.so",
-          "mupen64plus-input-sdl/projects/unix/mupen64plus-input-sdl.so",
-          "mupen64plus-rsp-hle/projects/unix/mupen64plus-rsp-hle.so" },
+        { "mupen64plus/mupen64plus-ui-console/projects/unix/mupen64plus", "mupen64plus/mupen64plus-core/projects/unix/libmupen64plus.so.2",
+          "mupen64plus/mupen64plus-core/data", "GLideN64/build/plugin/Release/mupen64plus-video-GLideN64.so",
+          "mupen64plus/mupen64plus-audio-sdl/projects/unix/mupen64plus-audio-sdl.so",
+          "mupen64plus/mupen64plus-input-sdl/projects/unix/mupen64plus-input-sdl.so",
+          "mupen64plus/mupen64plus-rsp-hle/projects/unix/mupen64plus-rsp-hle.so" },
     };
     if (nsoMupenState == 1) return nsoMupenPath[0];
     if (nsoMupenState == -1) return NULL;
