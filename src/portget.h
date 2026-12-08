@@ -18,7 +18,7 @@ typedef struct {
     const char *id;        /* asset name part */
     const char *dir;       /* NSO-relative install dir: systems/<system>/<id> */
     const char *file;      /* NSO's compatibility module in dir (= GameEntry dir/binary) */
-    const char *gameUrl;   /* checked game release or NSO source archive URL */
+    const char *gameUrl;   /* checked game release or pinned source archive URL */
     const char *gameSha256;/* lowercase hex of that tarball */
     const char *gameBin;   /* its program, relative to dir once unpacked */
     const char *romDir;    /* NSO-relative folder searched for the ROM */
@@ -57,15 +57,12 @@ bool PortGet_FindRom(const PortAsset *a, const char *root, char *dst, size_t n);
 #include <string.h>
 #include <sys/stat.h>
 
-#ifndef NSO_SMBR_SOURCE_SHA256
-#define NSO_SMBR_SOURCE_SHA256 ""
-#endif
-
 const PortAsset port_assets[] = {
-    /* SMBR source asset is attached to each NSO release. Its module is built locally from the user's
-     * verified Super Mario Bros ROM, then contains that ROM and no longer depends on its path. */
+    /* SMBR source is downloaded from its pinned repository commit only when requested in PC Ports.
+     * Its module is built locally from the user's verified ROM and contains that ROM. */
     { "systems/nes/smbr", "smbr", "systems/nes/smbr", "libsmbrmod.so",
-      "nso-smbr-source.tar.gz", NSO_SMBR_SOURCE_SHA256,
+      "https://github.com/nso-dev/smbr/archive/9ac56cee207d6af56292c9d26e35bb10b1301a11.tar.gz",
+      "fad9f461b0d6b2ae365aaf36cd248f4e2218bb3ba4d59c3aaff3a639da73c618",
       "libsmbrmod.so", "roms/NES", 40976, "ea343f4e445a9050d4b4fbac2c77d0693b1d0922",
       1, "saves/nes/smbr", "repos/nes/smbr" },
     /* Super Mario 64: sm64ex (nso-dev tag nso-20261201, same tree as sm64pc d7ca2c0), built here

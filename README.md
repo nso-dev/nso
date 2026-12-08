@@ -100,11 +100,11 @@ Ports, Emulated, Statistics (Y cycles them).
 **Super Mario Bros (SMBR, NES):** in the PC Ports tab, A on SMBR builds the
 in-process game module on the user's machine from a verified Super Mario Bros
 (World/USA) ROM in roms/NES/ (40976 bytes, SHA-1 checked). The NSO release
-attaches nso-smbr-source.tar.gz, which contains source code only. NSO compiles
-systems/nes/smbr/libsmbrmod.so locally and embeds the user's ROM in that file;
-the game no longer needs the ROM path after the build. The release does not
-ship a ROM or prebuilt ROM-containing module, and the game build needs a C23
-compiler. NSO runs the module in its window with the Suspend Menu (End / Guide
+does not contain the game or a game source archive. When selected, NSO downloads
+the pinned SMBR source commit from its repository, compiles
+systems/nes/smbr/libsmbrmod.so locally, and embeds the user's ROM in that file;
+the game no longer needs the ROM path after the build. The game build needs a
+C23 compiler. NSO runs the module in its window with the Suspend Menu (End / Guide
 or ZL+ZR), suspend points, CRT Geometry, captions, and the rewind / fast-forward
 screen (600 frames of history). SMB1 only.
 
@@ -186,14 +186,20 @@ is open. Shots of it show game frames, so they are not included here.
 
 ## Build
 
+The top-level build driver is `nobuild.c`, written in C23 using the shared
+`nobuild.h` API. GNU Make is still used inside third-party projects that
+provide their own Makefiles.
+
 You need:
 
-- A C23 compiler: GCC 14+ or Clang 18+ (the Makefile uses `-std=c23`).
-- GNU Make.
-- [Raylib](https://www.raylib.com/) **6.0 or newer** (NSO uses `FileMove` and
-  `FileRemove`, which Raylib 5.5 and older do not have). The Makefile links
-  with plain `-lraylib -lm`, so the library must be on the default linker path.
-- At run time: `curl` (cover scraping) and `git` (repository downloads).
+- GCC 14+ or Clang 18+ with C23 support.
+- [Raylib](https://www.raylib.com/) **6.0 or newer**. NSO uses `FileMove` and
+  `FileRemove`, which Raylib 5.5 and older do not have. Install its headers and
+  static library in the default paths, or set `RAYLIB_INC` for nonstandard headers.
+- GNU Make and CMake for the bundled emulators and game builds started from
+  NSO's PC Ports interface. Release builds also use Python 3 and `tar`.
+- At run time: `curl` (cover scraping and source downloads), `git` (repository
+  downloads), and `sha256sum` (verify source archives for PC ports).
 
 Distro packages (compiler, make, curl, git, and what Raylib needs to build):
 
@@ -208,36 +214,50 @@ Most distros still ship Raylib 5.5, so build Raylib from source:
 
 ```
 git clone --depth 1 https://github.com/raysan5/raylib.git
-cmake -S raylib -B raylib/build -DBUILD_SHARED_LIBS=ON -DBUILD_EXAMPLES=OFF
+cmake -S raylib -B raylib/build -DBUILD_SHARED_LIBS=OFF -DBUILD_EXAMPLES=OFF
 cmake --build raylib/build -j"$(nproc)"
 sudo cmake --install raylib/build     # installs to /usr/local
 sudo ldconfig                         # if /usr/local/lib64 is new to the loader
 ```
 
-Then build and test NSO:
+Build and run the developer version:
 
 ```
 git clone https://github.com/Vulto/nso.git
 cd nso
-make
-make test
+cc -std=c23 -O2 -Wall -Wextra -Werror -o nobuild nobuild.c
+./nobuild
 ./nso
 ```
 
-make release produces dist/nso-<version>-linux-x86_64.tar.gz with nso,
-the bundled mednafen, the bundled mupen64plus/ folder (make mupen64plus
-builds its trees first), and nso-norumble.so. It also produces
-dist/ports/nso-smbr-source.tar.gz and its .sha256 file; attach both source
-asset files to the same v<version> release. The archive contains no ROMs or
-build products. On first use, NSO downloads the checked source asset and builds
-systems/nes/smbr/libsmbrmod.so from the user's ROM in roms/NES/. NSO's fonts,
-main-menu system cards, UI art, UI sounds and the CRT Geometry shader are
-embedded in nso, and Raylib is linked statically. Scrapable game box arts
-are not embedded; users scrape covers themselves. glibc, OpenGL and X11 remain
-dynamic (Mednafen also keeps SDL2, ALSA, libFLAC and zlib dynamic). The ordinary
-make / ./nso developer build is unchanged and still loads those assets from
-the tree.
+The developer executable and `nso-norumble.so` use `-O0` for easier
+debugging. Release binaries use `-O3`.
 
+`./nobuild check` builds and runs the headless checks. `./nobuild test` runs
+those checks and opens NSO on `DISPLAY=:1`. The driver rebuilds itself when
+`nobuild.c` or `nobuild.h` changes. It stores compiler objects and dependency
+files under `build/dev` and `build/release`, so a later build recompiles only
+the translation units whose source or included headers changed.
+
+Build a Linux release with:
+
+```
+./nobuild release
+```
+
+This writes `dist/nso-<version>-linux-x86_64.tar.gz`. Pass a version as
+`./nobuild release 0.2.3` or set `VERSION=0.2.3`. Release builds use the local
+Mednafen and Mupen64Plus source checkouts; `./nobuild` invokes their own build
+tools. Mednafen is configured with only its NES, SNES and Mega Drive cores.
+The release contains no ROM, game, SMBR source archive, or prebuilt SMBR module.
+When the user selects SMBR in PC Ports, NSO downloads its pinned source commit
+and builds `systems/nes/smbr/libsmbrmod.so` from the user's ROM in `roms/NES/`.
+NSO's fonts,
+main-menu system cards, UI art, UI sounds and CRT Geometry shader are embedded
+in `nso`, and Raylib is linked statically. Scrapable game box art is not
+embedded; users scrape covers themselves. glibc, OpenGL and X11 remain dynamic
+(Mednafen also keeps SDL2, ALSA, libFLAC and zlib dynamic). The developer build
+still loads UI assets from the source tree.
 `./nso` works from any directory: data paths are resolved next to the binary
 (override with `NSO_BASE_DIR=/path/to/nso`). NSO creates `config/` on the first
 run, and `assets/cache`, `assets/images/...`, `repos/`, `logs/` and `saves/` as
@@ -468,8 +488,8 @@ The launcher can clone, build, and launch the following source ports (see
 
 **GameCube:** Dusklight, melee-pc, Metroid Prime, Paper Cut
 
-**Zelda Ocarina of Time (Ship of Harkinian):** build the checked-out source with
-`make soh-nso`. In game, F5 saves to an NSO suspend point, F6 changes the slot,
+**Zelda Ocarina of Time (Ship of Harkinian):** download and build it from the
+N64 PC Ports tab. In game, F5 saves to an NSO suspend point, F6 changes the slot,
 and F7 loads it. Press End or the controller Guide button to open the same NSO
 pause menu used by the embedded games, with Continue, Load/Create Suspend Point,
 Restart, and To Game Selection.
@@ -483,8 +503,8 @@ Selection exits to NSO. In-game suspend points are unavailable because the
 port does not provide a safe live-session snapshot.
 
 **Star Fox (SNES):** runs as an in-process module and uses NSO's pause menu
-and suspend-point slots. Set `snes.starfox_rom` in `config/nso.cfg` to your
-ROM; `make embed` builds the module alongside the other embedded games.
+and suspend-point slots. Start its download and build from the SNES PC Ports
+tab; the game repository supplies its own build recipe.
 
 ### Static recompilations
 

@@ -1,0 +1,398 @@
+Nintendo 64 sports deletion candidates
+IDENTIFY ONLY list used as the working delete list.
+Generated: 2026-11-26 (America/Sao_Paulo)
+
+Requested categories: NFL, NHL, NBA, WWF, American Football, Golf, Volleyball,
+Tennis, Wrestling, Boxing, Fishing, Surf, Olympic. Borderline uses the same
+rules as tools/md-sports-delete.txt.
+
+Sources checked:
+  - src/systems/n64.h  (293 GameEntry rows; sports entries have box art but no dir/binary)
+  - /home/vulto/mnt/nso/roms/N64/  (253 folders)
+  - assets/images/systems/n64/
+  - no assets/data/n64-titles.txt (N64 has no wiki live list)
+Soccer/FIFA, baseball, bowling, pool, snowboarding, Wave Race (jet ski), and
+Polaris SnoCross (snowmobile) are out of scope and are not listed.
+Mario Golf (US) and Mario Golf 64 are the same game (two ROM folders).
+No dedicated surf sports game was found.
+
+TOTAL: 52 games
+WITH ROMS: 16
+NO ROM: 36
+WITH catalog ENTRY: 52
+WITH ARTWORK: 52
+
+Counts by category (with ROMs in parentheses):
+  NFL: 13 (0 with ROMs)
+  NHL: 4 (0 with ROMs)
+  NBA: 10 (2 with ROMs)
+  WWF: 4 (0 with ROMs)
+  Golf: 4 (3 with ROMs)
+  Tennis: 2 (1 with ROMs)
+  Wrestling: 5 (1 with ROMs)
+  Boxing: 3 (3 with ROMs)
+  Fishing: 2 (1 with ROMs)
+  Surf: 0 (no dedicated surf sports game)
+  Olympic: 3 (3 with ROMs)
+  BORDERLINE: 2 (2 with ROMs)
+
+==============================================================================
+
+[NFL]
+
+#1  Madden Football 64
+  catalog: src/systems/n64.h  title="Madden Football 64"  boxartPath="assets/images/systems/n64/maddenfootball64.png"
+  wiki: no wiki titles list for this system
+  rom: no rom
+  artwork: assets/images/systems/n64/maddenfootball64.png
+
+#2  Madden NFL 99
+  catalog: src/systems/n64.h  title="Madden NFL 99"  boxartPath="assets/images/systems/n64/maddennfl99.png"
+  wiki: no wiki titles list for this system
+  rom: no rom
+  artwork: assets/images/systems/n64/maddennfl99.png
+
+#3  Madden NFL 2000
+  catalog: src/systems/n64.h  title="Madden NFL 2000"  boxartPath="assets/images/systems/n64/maddennfl2000.png"
+  wiki: no wiki titles list for this system
+  rom: no rom
+  artwork: assets/images/systems/n64/maddennfl2000.png
+
+#4  Madden NFL 2001
+  catalog: src/systems/n64.h  title="Madden NFL 2001"  boxartPath="assets/images/systems/n64/maddennfl2001.png"
+  wiki: no wiki titles list for this system
+  rom: no rom
+  artwork: assets/images/systems/n64/maddennfl2001.png
+
+#5  Madden NFL 2002
+  catalog: src/systems/n64.h  title="Madden NFL 2002"  boxartPath="assets/images/systems/n64/maddennfl2002.png"
+  wiki: no wiki titles list for this system
+  rom: no rom
+  artwork: assets/images/systems/n64/maddennfl2002.png
+
+#6  NFL Blitz
+  catalog: src/systems/n64.h  title="NFL Blitz"  boxartPath="assets/images/systems/n64/nflblitz.png"
+  wiki: no wiki titles list for this system
+  rom: no rom
+  artwork: assets/images/systems/n64/nflblitz.png
+
+#7  NFL Blitz: Special Edition
+  catalog: src/systems/n64.h  title="NFL Blitz: Special Edition"  boxartPath="assets/images/systems/n64/nflblitzspecialedition.png"
+  wiki: no wiki titles list for this system
+  rom: no rom
+  artwork: assets/images/systems/n64/nflblitzspecialedition.png
+
+#8  NFL Blitz 2000
+  catalog: src/systems/n64.h  title="NFL Blitz 2000"  boxartPath="assets/images/systems/n64/nflblitz2000.png"
+  wiki: no wiki titles list for this system
+  rom: no rom
+  artwork: assets/images/systems/n64/nflblitz2000.png
+
+#9  NFL Blitz 2001
+  catalog: src/systems/n64.h  title="NFL Blitz 2001"  boxartPath="assets/images/systems/n64/nflblitz2001.png"
+  wiki: no wiki titles list for this system
+  rom: no rom
+  artwork: assets/images/systems/n64/nflblitz2001.png
+
+#10  NFL QB Club 2001
+  catalog: src/systems/n64.h  title="NFL QB Club 2001"  boxartPath="assets/images/systems/n64/nflqbclub2001.png"
+  wiki: no wiki titles list for this system
+  rom: no rom
+  artwork: assets/images/systems/n64/nflqbclub2001.png
+
+#11  NFL Quarterback Club 98
+  catalog: src/systems/n64.h  title="NFL Quarterback Club 98"  boxartPath="assets/images/systems/n64/nflquarterbackclub98.png"
+  wiki: no wiki titles list for this system
+  rom: no rom
+  artwork: assets/images/systems/n64/nflquarterbackclub98.png
+
+#12  NFL Quarterback Club 99
+  catalog: src/systems/n64.h  title="NFL Quarterback Club 99"  boxartPath="assets/images/systems/n64/nflquarterbackclub99.png"
+  wiki: no wiki titles list for this system
+  rom: no rom
+  artwork: assets/images/systems/n64/nflquarterbackclub99.png
+
+#13  NFL Quarterback Club 2000
+  catalog: src/systems/n64.h  title="NFL Quarterback Club 2000"  boxartPath="assets/images/systems/n64/nflquarterbackclub2000.png"
+  wiki: no wiki titles list for this system
+  rom: no rom
+  artwork: assets/images/systems/n64/nflquarterbackclub2000.png
+
+[NHL]
+
+#14  NHL 99
+  catalog: src/systems/n64.h  title="NHL 99"  boxartPath="assets/images/systems/n64/nhl99.png"
+  wiki: no wiki titles list for this system
+  rom: no rom
+  artwork: assets/images/systems/n64/nhl99.png
+
+#15  NHL Blades of Steel '99
+  catalog: src/systems/n64.h  title="NHL Blades of Steel '99"  boxartPath="assets/images/systems/n64/nhlbladesofsteel99.png"
+  wiki: no wiki titles list for this system
+  rom: no rom
+  artwork: assets/images/systems/n64/nhlbladesofsteel99.png
+
+#16  NHL Breakaway 98
+  catalog: src/systems/n64.h  title="NHL Breakaway 98"  boxartPath="assets/images/systems/n64/nhlbreakaway98.png"
+  wiki: no wiki titles list for this system
+  rom: no rom
+  artwork: assets/images/systems/n64/nhlbreakaway98.png
+
+#17  NHL Breakaway 99
+  catalog: src/systems/n64.h  title="NHL Breakaway 99"  boxartPath="assets/images/systems/n64/nhlbreakaway99.png"
+  wiki: no wiki titles list for this system
+  rom: no rom
+  artwork: assets/images/systems/n64/nhlbreakaway99.png
+
+[NBA]
+
+#18  Kobe Bryant in NBA Courtside
+  catalog: src/systems/n64.h  title="Kobe Bryant in NBA Courtside"  boxartPath="assets/images/systems/n64/kobebryantinnbacourtside.png"
+  wiki: no wiki titles list for this system
+  rom: folder: /home/vulto/mnt/nso/roms/N64/KobeBryantsNBACourtside
+      file: /home/vulto/mnt/nso/roms/N64/KobeBryantsNBACourtside/Kobe Bryant_s NBA Courtside (U) [!].z64
+  artwork: assets/images/systems/n64/kobebryantinnbacourtside.png
+
+#19  NBA Courtside 2 featuring Kobe Bryant
+  catalog: src/systems/n64.h  title="NBA Courtside 2 featuring Kobe Bryant"  boxartPath="assets/images/systems/n64/nbacourtside2featuringkobebryant.png"
+  wiki: no wiki titles list for this system
+  rom: no rom
+  artwork: assets/images/systems/n64/nbacourtside2featuringkobebryant.png
+
+#20  NBA Hangtime
+  catalog: src/systems/n64.h  title="NBA Hangtime"  boxartPath="assets/images/systems/n64/nbahangtime.png"
+  wiki: no wiki titles list for this system
+  rom: folder: /home/vulto/mnt/nso/roms/N64/NBAHangtime
+      file: /home/vulto/mnt/nso/roms/N64/NBAHangtime/NBA Hangtime (U) [!].z64
+  artwork: assets/images/systems/n64/nbahangtime.png
+
+#21  NBA in the Zone '98
+  catalog: src/systems/n64.h  title="NBA in the Zone '98"  boxartPath="assets/images/systems/n64/nbainthezone98.png"
+  wiki: no wiki titles list for this system
+  rom: no rom
+  artwork: assets/images/systems/n64/nbainthezone98.png
+
+#22  NBA in the Zone '99
+  catalog: src/systems/n64.h  title="NBA in the Zone '99"  boxartPath="assets/images/systems/n64/nbainthezone99.png"
+  wiki: no wiki titles list for this system
+  rom: no rom
+  artwork: assets/images/systems/n64/nbainthezone99.png
+
+#23  NBA in the Zone 2000
+  catalog: src/systems/n64.h  title="NBA in the Zone 2000"  boxartPath="assets/images/systems/n64/nbainthezone2000.png"
+  wiki: no wiki titles list for this system
+  rom: no rom
+  artwork: assets/images/systems/n64/nbainthezone2000.png
+
+#24  NBA Jam 99
+  catalog: src/systems/n64.h  title="NBA Jam 99"  boxartPath="assets/images/systems/n64/nbajam99.png"
+  wiki: no wiki titles list for this system
+  rom: no rom
+  artwork: assets/images/systems/n64/nbajam99.png
+
+#25  NBA Live 2000
+  catalog: src/systems/n64.h  title="NBA Live 2000"  boxartPath="assets/images/systems/n64/nbalive2000.png"
+  wiki: no wiki titles list for this system
+  rom: no rom
+  artwork: assets/images/systems/n64/nbalive2000.png
+
+#26  NBA Live 99
+  catalog: src/systems/n64.h  title="NBA Live 99"  boxartPath="assets/images/systems/n64/nbalive99.png"
+  wiki: no wiki titles list for this system
+  rom: no rom
+  artwork: assets/images/systems/n64/nbalive99.png
+
+#27  NBA Showtime: NBA on NBC
+  catalog: src/systems/n64.h  title="NBA Showtime: NBA on NBC"  boxartPath="assets/images/systems/n64/nbashowtimenbaonnbc.png"
+  wiki: no wiki titles list for this system
+  rom: no rom
+  artwork: assets/images/systems/n64/nbashowtimenbaonnbc.png
+
+[WWF]
+
+#28  WWF Attitude
+  catalog: src/systems/n64.h  title="WWF Attitude"  boxartPath="assets/images/systems/n64/wwfattitude.png"
+  wiki: no wiki titles list for this system
+  rom: no rom
+  artwork: assets/images/systems/n64/wwfattitude.png
+
+#29  WWF No Mercy
+  catalog: src/systems/n64.h  title="WWF No Mercy"  boxartPath="assets/images/systems/n64/wwfnomercy.png"
+  wiki: no wiki titles list for this system
+  rom: no rom
+  artwork: assets/images/systems/n64/wwfnomercy.png
+
+#30  WWF War Zone
+  catalog: src/systems/n64.h  title="WWF War Zone"  boxartPath="assets/images/systems/n64/wwfwarzone.png"
+  wiki: no wiki titles list for this system
+  rom: no rom
+  artwork: assets/images/systems/n64/wwfwarzone.png
+
+#31  WWF WrestleMania 2000
+  catalog: src/systems/n64.h  title="WWF WrestleMania 2000"  boxartPath="assets/images/systems/n64/wwfwrestlemania2000.png"
+  wiki: no wiki titles list for this system
+  rom: no rom
+  artwork: assets/images/systems/n64/wwfwrestlemania2000.png
+
+[Golf]
+
+#32  CyberTiger
+  catalog: src/systems/n64.h  title="CyberTiger"  boxartPath="assets/images/systems/n64/cybertiger.png"
+  wiki: no wiki titles list for this system
+  rom: folder: /home/vulto/mnt/nso/roms/N64/CyberTiger
+      file: /home/vulto/mnt/nso/roms/N64/CyberTiger/CyberTiger (U) [!].z64
+  artwork: assets/images/systems/n64/cybertiger.png
+
+#33  Mario Golf
+  catalog: src/systems/n64.h  title="Mario Golf"  boxartPath="assets/images/systems/n64/mariogolf.png"
+  wiki: no wiki titles list for this system
+  rom: folder: /home/vulto/mnt/nso/roms/N64/MarioGolf
+      file: /home/vulto/mnt/nso/roms/N64/MarioGolf/Mario Golf (U) [!].z64
+    folder: /home/vulto/mnt/nso/roms/N64/MarioGolf64
+      file: /home/vulto/mnt/nso/roms/N64/MarioGolf64/Mario Golf 64 (English).v64
+  artwork: assets/images/systems/n64/mariogolf.png
+
+#34  PGA European Tour
+  catalog: src/systems/n64.h  title="PGA European Tour"  boxartPath="assets/images/systems/n64/pgaeuropeantour.png"
+  wiki: no wiki titles list for this system
+  rom: folder: /home/vulto/mnt/nso/roms/N64/PGAEuropeanTour
+      file: /home/vulto/mnt/nso/roms/N64/PGAEuropeanTour/PGA European Tour (U) [!].z64
+  artwork: assets/images/systems/n64/pgaeuropeantour.png
+
+#35  Waialae Country Club: True Golf Classics
+  catalog: src/systems/n64.h  title="Waialae Country Club: True Golf Classics"  boxartPath="assets/images/systems/n64/waialaecountryclubtruegolfclassics.png"
+  wiki: no wiki titles list for this system
+  rom: no rom
+  artwork: assets/images/systems/n64/waialaecountryclubtruegolfclassics.png
+
+[Tennis]
+
+#36  Mario Tennis
+  catalog: src/systems/n64.h  title="Mario Tennis"  boxartPath="assets/images/systems/n64/Mariotennis64.png"
+  wiki: no wiki titles list for this system
+  rom: folder: /home/vulto/mnt/nso/roms/N64/MarioTennis
+      file: /home/vulto/mnt/nso/roms/N64/MarioTennis/Mario Tennis (U) [!].z64
+  artwork: assets/images/systems/n64/Mariotennis64.png
+
+#37  All Star Tennis 99
+  catalog: src/systems/n64.h  title="All Star Tennis 99"  boxartPath="assets/images/systems/n64/allstartennis99.png"
+  wiki: no wiki titles list for this system
+  rom: no rom
+  artwork: assets/images/systems/n64/allstartennis99.png
+
+[Wrestling]
+
+#38  WCW Backstage Assault
+  catalog: src/systems/n64.h  title="WCW Backstage Assault"  boxartPath="assets/images/systems/n64/wcwbackstageassault.png"
+  wiki: no wiki titles list for this system
+  rom: no rom
+  artwork: assets/images/systems/n64/wcwbackstageassault.png
+
+#39  WCW Mayhem
+  catalog: src/systems/n64.h  title="WCW Mayhem"  boxartPath="assets/images/systems/n64/wcwmayhem.png"
+  wiki: no wiki titles list for this system
+  rom: no rom
+  artwork: assets/images/systems/n64/wcwmayhem.png
+
+#40  WCW vs. nWo: World Tour
+  catalog: src/systems/n64.h  title="WCW vs. nWo: World Tour"  boxartPath="assets/images/systems/n64/wcwvsnwoworldtour.png"
+  wiki: no wiki titles list for this system
+  rom: no rom
+  artwork: assets/images/systems/n64/wcwvsnwoworldtour.png
+
+#41  WCW-nWo Revenge
+  catalog: src/systems/n64.h  title="WCW-nWo Revenge"  boxartPath="assets/images/systems/n64/wcwnworevenge.png"
+  wiki: no wiki titles list for this system
+  rom: no rom
+  artwork: assets/images/systems/n64/wcwnworevenge.png
+
+#42  ECW Hardcore Revolution
+  catalog: src/systems/n64.h  title="ECW Hardcore Revolution"  boxartPath="assets/images/systems/n64/ecwhardcorerevolution.png"
+  wiki: no wiki titles list for this system
+  rom: folder: /home/vulto/mnt/nso/roms/N64/ECWHardcoreRevolution
+      file: /home/vulto/mnt/nso/roms/N64/ECWHardcoreRevolution/ECW Hardcore Revolution (U) [!].z64
+  artwork: assets/images/systems/n64/ecwhardcorerevolution.png
+
+[Boxing]
+
+#43  Knockout Kings 2000
+  catalog: src/systems/n64.h  title="Knockout Kings 2000"  boxartPath="assets/images/systems/n64/knockoutkings2000.png"
+  wiki: no wiki titles list for this system
+  rom: folder: /home/vulto/mnt/nso/roms/N64/KnockoutKings2000
+      file: /home/vulto/mnt/nso/roms/N64/KnockoutKings2000/Knockout Kings 2000 (U) [!].z64
+  artwork: assets/images/systems/n64/knockoutkings2000.png
+
+#44  Ready 2 Rumble Boxing
+  catalog: src/systems/n64.h  title="Ready 2 Rumble Boxing"  boxartPath="assets/images/systems/n64/ready2rumbleboxing.png"
+  wiki: no wiki titles list for this system
+  rom: folder: /home/vulto/mnt/nso/roms/N64/Ready2RumbleBoxing
+      file: /home/vulto/mnt/nso/roms/N64/Ready2RumbleBoxing/Ready 2 Rumble Boxing (U) [!].z64
+  artwork: assets/images/systems/n64/ready2rumbleboxing.png
+
+#45  Ready 2 Rumble Boxing: Round 2
+  catalog: src/systems/n64.h  title="Ready 2 Rumble Boxing: Round 2"  boxartPath="assets/images/systems/n64/ready2rumbleboxinground2.png"
+  wiki: no wiki titles list for this system
+  rom: folder: /home/vulto/mnt/nso/roms/N64/Ready2RumbleBoxingRound2
+      file: /home/vulto/mnt/nso/roms/N64/Ready2RumbleBoxingRound2/Ready 2 Rumble Boxing Round 2 (U) [!].z64
+  artwork: assets/images/systems/n64/ready2rumbleboxinground2.png
+
+[Fishing]
+
+#46  In-Fisherman: Bass Hunter 64
+  catalog: src/systems/n64.h  title="In-Fisherman: Bass Hunter 64"  boxartPath="assets/images/systems/n64/infishermanbasshunter64.png"
+  wiki: no wiki titles list for this system
+  rom: folder: /home/vulto/mnt/nso/roms/N64/InFishermanBassHunter64
+      file: /home/vulto/mnt/nso/roms/N64/InFishermanBassHunter64/In-Fisherman Bass Hunter 64 (U) [!].z64
+  artwork: assets/images/systems/n64/infishermanbasshunter64.png
+
+#47  Bassmasters 2000
+  catalog: src/systems/n64.h  title="Bassmasters 2000"  boxartPath="assets/images/systems/n64/bassmasters2000.png"
+  wiki: no wiki titles list for this system
+  rom: no rom
+  artwork: assets/images/systems/n64/bassmasters2000.png
+
+[Surf]
+(none)
+
+[Olympic]
+
+#48  Nagano Winter Olympics '98
+  catalog: src/systems/n64.h  title="Nagano Winter Olympics '98"  boxartPath="assets/images/systems/n64/naganowinterolympics98.png"
+  wiki: no wiki titles list for this system
+  rom: folder: /home/vulto/mnt/nso/roms/N64/NaganoWinterOlympics98
+      file: /home/vulto/mnt/nso/roms/N64/NaganoWinterOlympics98/Nagano Winter Olympics _98 (U) [!].z64
+  artwork: assets/images/systems/n64/naganowinterolympics98.png
+
+#49  Olympic Hockey 98
+  catalog: src/systems/n64.h  title="Olympic Hockey 98"  boxartPath="assets/images/systems/n64/olympichockey98.png"
+  wiki: no wiki titles list for this system
+  rom: folder: /home/vulto/mnt/nso/roms/N64/OlympicHockeyNagano98
+      file: /home/vulto/mnt/nso/roms/N64/OlympicHockeyNagano98/Olympic Hockey Nagano _98 (U) [!].v64
+  artwork: assets/images/systems/n64/olympichockey98.png
+
+#50  International Track & Field 2000
+  note: Olympic-style multi-event athletics (Konami Track & Field).
+  catalog: src/systems/n64.h  title="International Track & Field 2000"  boxartPath="assets/images/systems/n64/internationaltrackfield2000.png"
+  wiki: no wiki titles list for this system
+  rom: folder: /home/vulto/mnt/nso/roms/N64/InternationalTrackandField2000
+      file: /home/vulto/mnt/nso/roms/N64/InternationalTrackandField2000/International Track and Field 2000 (U) [!].z64
+  artwork: assets/images/systems/n64/internationaltrackfield2000.png
+
+[BORDERLINE]
+These are listed separately so they can be kept or dropped as a group later.
+
+#51  Fox Sports College Hoops '99
+  note: College basketball, not NBA-licensed.
+  catalog: src/systems/n64.h  title="Fox Sports College Hoops '99"  boxartPath="assets/images/systems/n64/foxsportscollegehoops99.png"
+  wiki: no wiki titles list for this system
+  rom: folder: /home/vulto/mnt/nso/roms/N64/FoxSportsCollegeHoops99
+      file: /home/vulto/mnt/nso/roms/N64/FoxSportsCollegeHoops99/Fox Sports College Hoops _99 (U) [!].z64
+  artwork: assets/images/systems/n64/foxsportscollegehoops99.png
+
+#52  Wayne Gretzky's 3D Hockey '98
+  note: Hockey with a star player, not titled as an NHL game.
+  catalog: src/systems/n64.h  title="Wayne Gretzky's 3D Hockey '98"  boxartPath="assets/images/systems/n64/waynegretzkys3dhockey98.png"
+  wiki: no wiki titles list for this system
+  rom: folder: /home/vulto/mnt/nso/roms/N64/WayneGretzkys3DHockey98
+      file: /home/vulto/mnt/nso/roms/N64/WayneGretzkys3DHockey98/Wayne Gretzky_s 3D Hockey _98 (U) [!].z64
+  artwork: assets/images/systems/n64/waynegretzkys3dhockey98.png

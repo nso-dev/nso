@@ -1,0 +1,1007 @@
+SNES sports deletion candidates
+IDENTIFY ONLY list used as the working delete list.
+Generated: 2026-11-26 (America/Sao_Paulo)
+
+Requested categories: NFL, NHL, NBA, WWF, American Football, Golf, Volleyball,
+Tennis, Wrestling, Boxing, Fishing, Surf, Olympic. Borderline uses the same
+rules as tools/md-sports-delete.txt.
+
+Sources checked:
+  - src/systems/snes.h  (61 GameEntry rows; no sports games in the catalog)
+  - /home/vulto/mnt/nso/roms/SNES/  (53 folders; no sports ROMs installed)
+  - assets/images/systems/snes/  (106 images; only a few sports covers present)
+  - assets/data/snes-titles.txt  (wiki live menu list; most sports titles live here)
+Soccer, baseball, bowling, racing, and false "Mania" hits (Animaniacs, Taz-Mania,
+Mickey Mania, Mega-Lo-Mania, Battletoads in Battlemaniacs) are not listed.
+No dedicated surf sports game was found; California Games II is in BORDERLINE.
+No snes.h or ROM deletions are expected; wiki lines and any sports artwork are the targets.
+
+TOTAL: 152 games
+WITH ROMS: 0
+NO ROM: 152
+WITH catalog ENTRY: 0
+WITH ARTWORK: 3
+
+Counts by category (with ROMs in parentheses):
+  NFL: 16 (0 with ROMs)
+  NHL: 9 (0 with ROMs)
+  NBA: 12 (0 with ROMs)
+  WWF: 4 (0 with ROMs)
+  American Football: 9 (0 with ROMs)
+  Golf: 17 (0 with ROMs)
+  Volleyball: 4 (0 with ROMs)
+  Tennis: 8 (0 with ROMs)
+  Wrestling: 25 (0 with ROMs)
+  Boxing: 7 (0 with ROMs)
+  Fishing: 15 (0 with ROMs)
+  Surf: 0 (no dedicated surf sports game)
+  Olympic: 2 (0 with ROMs)
+  BORDERLINE: 24 (0 with ROMs)
+
+==============================================================================
+
+[NFL]
+
+#1  ABC Monday Night Football
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="ABC Monday Night Football"
+  rom: no rom
+  artwork: assets/images/systems/snes/abc-monday-night-football.png
+
+#2  ESPN Sunday Night NFL
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="ESPN Sunday Night NFL"
+  rom: no rom
+  artwork: none
+
+#3  John Madden Football
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="John Madden Football"  alias="Pro Football"
+  rom: no rom
+  artwork: none
+
+#4  John Madden Football '93
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="John Madden Football '93"  alias="Pro Football '93"
+  rom: no rom
+  artwork: none
+
+#5  Madden NFL 94
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="Madden NFL 94"  alias="NFL Pro Football '94"
+  rom: no rom
+  artwork: none
+
+#6  Madden NFL 95
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="Madden NFL 95"
+  rom: no rom
+  artwork: none
+
+#7  Madden NFL 96
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="Madden NFL 96"
+  rom: no rom
+  artwork: none
+
+#8  Madden NFL 97
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="Madden NFL 97"
+  rom: no rom
+  artwork: none
+
+#9  Madden NFL 98
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="Madden NFL 98"
+  rom: no rom
+  artwork: none
+
+#10  NFL Football
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="NFL Football"
+  rom: no rom
+  artwork: none
+
+#11  NFL Quarterback Club
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="NFL Quarterback Club"  alias="NFL Quarterback Club 95"
+  rom: no rom
+  artwork: none
+
+#12  NFL Quarterback Club 96
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="NFL Quarterback Club 96"
+  rom: no rom
+  artwork: none
+
+#13  Troy Aikman NFL Football
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="Troy Aikman NFL Football"
+  rom: no rom
+  artwork: none
+
+#14  Tecmo Super Bowl
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="Tecmo Super Bowl"
+  rom: no rom
+  artwork: none
+
+#15  Tecmo Super Bowl II: Special Edition
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="Tecmo Super Bowl II: Special Edition"
+  rom: no rom
+  artwork: none
+
+#16  Tecmo Super Bowl III: Final Edition
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="Tecmo Super Bowl III: Final Edition"
+  rom: no rom
+  artwork: none
+
+[NHL]
+
+#17  ESPN National Hockey Night
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="ESPN National Hockey Night"
+  rom: no rom
+  artwork: none
+
+#18  NHL 94
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="NHL 94"  alias="NHL Pro Hockey '94"
+  rom: no rom
+  artwork: none
+
+#19  NHL 95
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="NHL 95"
+  rom: no rom
+  artwork: none
+
+#20  NHL 96
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="NHL 96"
+  rom: no rom
+  artwork: none
+
+#21  NHL 97
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="NHL 97"
+  rom: no rom
+  artwork: none
+
+#22  NHL 98
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="NHL 98"
+  rom: no rom
+  artwork: none
+
+#23  NHL Stanley Cup
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="NHL Stanley Cup"
+  rom: no rom
+  artwork: none
+
+#24  NHLPA Hockey 93
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="NHLPA Hockey 93"
+  rom: no rom
+  artwork: none
+
+#25  Wayne Gretzky and the NHLPA All-Stars
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="Wayne Gretzky and the NHLPA All-Stars"
+  rom: no rom
+  artwork: none
+
+[NBA]
+
+#26  Bulls vs Blazers and the NBA Playoffs
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="Bulls vs Blazers and the NBA Playoffs"  alias="NBA Pro Basketball: Bulls vs Blazers and the NBA Playoffs"
+  rom: no rom
+  artwork: none
+
+#27  NBA All-Star Challenge
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="NBA All-Star Challenge"
+  rom: no rom
+  artwork: none
+
+#28  NBA Give 'N Go
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="NBA Give 'N Go"  alias="NBA Jikkyō Basket: Winning Dunk"
+  rom: no rom
+  artwork: none
+
+#29  NBA Hang Time
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="NBA Hang Time"
+  rom: no rom
+  artwork: none
+
+#30  NBA Jam
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="NBA Jam"
+  rom: no rom
+  artwork: none
+
+#31  NBA Jam: Tournament Edition
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="NBA Jam: Tournament Edition"
+  rom: no rom
+  artwork: none
+
+#32  NBA Live 95
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="NBA Live 95"
+  rom: no rom
+  artwork: none
+
+#33  NBA Live 96
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="NBA Live 96"
+  rom: no rom
+  artwork: none
+
+#34  NBA Live 97
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="NBA Live 97"
+  rom: no rom
+  artwork: none
+
+#35  NBA Live 98
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="NBA Live 98"
+  rom: no rom
+  artwork: none
+
+#36  NBA Showdown
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="NBA Showdown"  alias="NBA Pro Basketball '94: Bulls vs. Suns"
+  rom: no rom
+  artwork: none
+
+#37  Tecmo Super NBA Basketball
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="Tecmo Super NBA Basketball"
+  rom: no rom
+  artwork: none
+
+[WWF]
+
+#38  WWF Raw
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="WWF Raw"
+  rom: no rom
+  artwork: none
+
+#39  WWF Royal Rumble
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="WWF Royal Rumble"
+  rom: no rom
+  artwork: none
+
+#40  WWF Super WrestleMania
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="WWF Super WrestleMania"
+  rom: no rom
+  artwork: none
+
+#41  WWF WrestleMania: The Arcade Game
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="WWF WrestleMania: The Arcade Game"
+  rom: no rom
+  artwork: none
+
+[American Football]
+
+#42  Bill Walsh College Football
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="Bill Walsh College Football"
+  rom: no rom
+  artwork: none
+
+#43  Capcom's MVP Football
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="Capcom's MVP Football"
+  rom: no rom
+  artwork: none
+
+#44  College Football USA 97
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="College Football USA 97"
+  rom: no rom
+  artwork: none
+
+#45  Emmitt Smith Football
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="Emmitt Smith Football"
+  rom: no rom
+  artwork: none
+
+#46  Football Fury
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="Football Fury"  alias="Ultimate Football"
+  rom: no rom
+  artwork: none
+
+#47  NCAA Football
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="NCAA Football"
+  rom: no rom
+  artwork: none
+
+#48  Pro Quarterback
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="Pro Quarterback"
+  rom: no rom
+  artwork: none
+
+#49  Super High Impact
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="Super High Impact"
+  rom: no rom
+  artwork: none
+
+#50  Super Play Action Football
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="Super Play Action Football"
+  rom: no rom
+  artwork: none
+
+[Golf]
+
+#51  Ayako Okamoto no Match Play Golf
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="Ayako Okamoto no Match Play Golf"
+  rom: no rom
+  artwork: none
+
+#52  Best Shot Pro Golf
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="Best Shot Pro Golf"
+  rom: no rom
+  artwork: none
+
+#53  BS Out of Bounds Golf
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="BS Out of Bounds Golf"
+  rom: no rom
+  artwork: none
+
+#54  HAL's Hole in One Golf
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="HAL's Hole in One Golf"  alias="Jumbo Ozaki no Hole In One"
+  rom: no rom
+  artwork: none
+
+#55  Jack Nicklaus Golf
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="Jack Nicklaus Golf"
+  rom: no rom
+  artwork: none
+
+#56  Masters: Harukanaru Augusta 2
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="Masters: Harukanaru Augusta 2"
+  rom: no rom
+  artwork: none
+
+#57  Masters New: Harukanaru Augusta 3
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="Masters New: Harukanaru Augusta 3"
+  rom: no rom
+  artwork: none
+
+#58  Mecarobot Golf
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="Mecarobot Golf"  alias="Serizawa Nobuo no Birdie Try"
+  rom: no rom
+  artwork: none
+
+#59  New 3D Golf Simulation: Harukanaru Augusta
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="New 3D Golf Simulation: Harukanaru Augusta"
+  rom: no rom
+  artwork: none
+
+#60  Pebble Beach no Hatō New: Tournament Edition
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="Pebble Beach no Hatō New: Tournament Edition"
+  rom: no rom
+  artwork: none
+
+#61  PGA European Tour
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="PGA European Tour"
+  rom: no rom
+  artwork: none
+
+#62  PGA Tour 96
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="PGA Tour 96"
+  rom: no rom
+  artwork: none
+
+#63  PGA Tour Golf
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="PGA Tour Golf"
+  rom: no rom
+  artwork: none
+
+#64  Super Naxat Open: Golf de Shoubu da! Dorabocchan
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="Super Naxat Open: Golf de Shoubu da! Dorabocchan"
+  rom: no rom
+  artwork: none
+
+#65  True Golf Classics: Pebble Beach Golf Links
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="True Golf Classics: Pebble Beach Golf Links"  alias="New 3D Golf Simulation: Pebble Beach no Hatou"
+  rom: no rom
+  artwork: none
+
+#66  True Golf Classics: Waialae Country Club
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="True Golf Classics: Waialae Country Club"  alias="New 3D Golf Simulation: Waialae no Kiseki"
+  rom: no rom
+  artwork: none
+
+#67  True Golf Classics: Wicked 18
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="True Golf Classics: Wicked 18"  alias="New 3D Golf Simulation: Devil's Course"
+  rom: no rom
+  artwork: none
+
+[Volleyball]
+
+#68  Dig & Spike Volleyball
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="Dig & Spike Volleyball"  alias="Volleyball Twin"
+  rom: no rom
+  artwork: none
+
+#69  Hyper V-Ball
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="Hyper V-Ball"  alias="Super Volley II"
+  rom: no rom
+  artwork: none
+
+#70  Inazuma Serve Da! Super Beach Volley
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="Inazuma Serve Da! Super Beach Volley"
+  rom: no rom
+  artwork: none
+
+#71  Multi Play Volleyball
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="Multi Play Volleyball"
+  rom: no rom
+  artwork: none
+
+[Tennis]
+
+#72  Andre Agassi Tennis
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="Andre Agassi Tennis"
+  rom: no rom
+  artwork: assets/images/systems/snes/andre-agassi-tennis.png
+
+#73  David Crane's Amazing Tennis
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="David Crane's Amazing Tennis"
+  rom: no rom
+  artwork: none
+
+#74  International Tennis Tour
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="International Tennis Tour"
+  rom: no rom
+  artwork: none
+
+#75  Jimmy Connors Pro Tennis Tour
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="Jimmy Connors Pro Tennis Tour"
+  rom: no rom
+  artwork: none
+
+#76  Kimiko Date no Virtual Tennis
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="Kimiko Date no Virtual Tennis"
+  rom: no rom
+  artwork: none
+
+#77  Super Family Tennis
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="Super Family Tennis"
+  rom: no rom
+  artwork: none
+
+#78  Super Final Match Tennis
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="Super Final Match Tennis"
+  rom: no rom
+  artwork: none
+
+#79  Super Tennis
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="Super Tennis"  alias="Super Tennis World Circuit"
+  rom: no rom
+  artwork: none
+
+[Wrestling]
+
+#80  Bishōjo Wrestler Retsuden: Blizzard Yuki Rannyū
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="Bishōjo Wrestler Retsuden: Blizzard Yuki Rannyū"
+  rom: no rom
+  artwork: none
+
+#81  Gekitō Burning Pro Wrestling
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="Gekitō Burning Pro Wrestling"
+  rom: no rom
+  artwork: none
+
+#82  HammerLock Wrestling
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="HammerLock Wrestling"  alias="Genichiro Tenryu no Pro Wrestling Revolution: Wrestle and Romance"
+  rom: no rom
+  artwork: none
+
+#83  Jikkyō Power Pro Wrestling '96: Max Voltage
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="Jikkyō Power Pro Wrestling '96: Max Voltage"
+  rom: no rom
+  artwork: none
+
+#84  JWP Joshi Pro Wrestling: Pure Wrestle Queens
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="JWP Joshi Pro Wrestling: Pure Wrestle Queens"
+  rom: no rom
+  artwork: none
+
+#85  Masakatsu Funaki no Hybrid Wrestler: Tōgi Denshō
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="Masakatsu Funaki no Hybrid Wrestler: Tōgi Denshō"
+  rom: no rom
+  artwork: none
+
+#86  Natsume Championship Wrestling
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="Natsume Championship Wrestling"
+  rom: no rom
+  artwork: none
+
+#87  Saturday Night Slam Masters
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="Saturday Night Slam Masters"  alias="Muscle Bomber: The Body Explosion"
+  rom: no rom
+  artwork: none
+
+#88  Shin Nippon Pro Wrestling '94: Battlefield in Tokyo Dome
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="Shin Nippon Pro Wrestling '94: Battlefield in Tokyo Dome"
+  rom: no rom
+  artwork: none
+
+#89  Shin Nippon Pro Wrestling '95: Tokyo Dome Battle 7
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="Shin Nippon Pro Wrestling '95: Tokyo Dome Battle 7"
+  rom: no rom
+  artwork: none
+
+#90  Shin Nippon Pro Wrestling: Chō Senshi in Tokyo Dome
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="Shin Nippon Pro Wrestling: Chō Senshi in Tokyo Dome"
+  rom: no rom
+  artwork: none
+
+#91  Super Fire Pro Wrestling
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="Super Fire Pro Wrestling"
+  rom: no rom
+  artwork: none
+
+#92  Super Fire Pro Wrestling 2
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="Super Fire Pro Wrestling 2"
+  rom: no rom
+  artwork: none
+
+#93  Super Fire Pro Wrestling 3 Final Bout
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="Super Fire Pro Wrestling 3 Final Bout"
+  rom: no rom
+  artwork: none
+
+#94  Super Fire Pro Wrestling: Queen's Special
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="Super Fire Pro Wrestling: Queen's Special"
+  rom: no rom
+  artwork: none
+
+#95  Super Fire Pro Wrestling Special
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="Super Fire Pro Wrestling Special"
+  rom: no rom
+  artwork: none
+
+#96  Super Fire Pro Wrestling X
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="Super Fire Pro Wrestling X"
+  rom: no rom
+  artwork: none
+
+#97  Super Fire Pro Wrestling X Premium
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="Super Fire Pro Wrestling X Premium"
+  rom: no rom
+  artwork: none
+
+#98  Super Wrestle Angels
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="Super Wrestle Angels"
+  rom: no rom
+  artwork: none
+
+#99  WCW SuperBrawl Wrestling
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="WCW SuperBrawl Wrestling"
+  rom: no rom
+  artwork: none
+
+#100  Zen-Nippon Joshi Pro Wrestling Kōnin: Fire Pro Joshi All-Star Dream Slam
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="Zen-Nippon Joshi Pro Wrestling Kōnin: Fire Pro Joshi All-Star Dream Slam"
+  rom: no rom
+  artwork: none
+
+#101  Zen-Nippon Pro Wrestling
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="Zen-Nippon Pro Wrestling"
+  rom: no rom
+  artwork: none
+
+#102  Zen-Nippon Pro Wrestling 2: 3-4 Budōkan
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="Zen-Nippon Pro Wrestling 2: 3-4 Budōkan"
+  rom: no rom
+  artwork: none
+
+#103  Zen-Nippon Pro Wrestling Dash: Sekai Saikyō Tag
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="Zen-Nippon Pro Wrestling Dash: Sekai Saikyō Tag"
+  rom: no rom
+  artwork: none
+
+#104  Zen-Nippon Pro Wrestling: Fight da Pon!
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="Zen-Nippon Pro Wrestling: Fight da Pon!"
+  rom: no rom
+  artwork: none
+
+[Boxing]
+
+#105  Boxing Legends of the Ring
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="Boxing Legends of the Ring"  alias="Final Knockout"
+  rom: no rom
+  artwork: none
+
+#106  Foreman For Real
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="Foreman For Real"
+  rom: no rom
+  artwork: none
+
+#107  George Foreman's KO Boxing
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="George Foreman's KO Boxing"
+  rom: no rom
+  artwork: none
+
+#108  Katsuya Onizuka Super Virtual Boxing
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="Katsuya Onizuka Super Virtual Boxing"
+  rom: no rom
+  artwork: none
+
+#109  Riddick Bowe Boxing
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="Riddick Bowe Boxing"
+  rom: no rom
+  artwork: none
+
+#110  Super Punch-Out‼
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="Super Punch-Out‼"
+  rom: no rom
+  artwork: none
+
+#111  TKO Super Championship Boxing
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="TKO Super Championship Boxing"  alias="Kentou-Ou World Champion"
+  rom: no rom
+  artwork: none
+
+[Fishing]
+
+#112  Bass Masters Classic
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="Bass Masters Classic"
+  rom: no rom
+  artwork: none
+
+#113  Bass Masters Classic: Pro Edition
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="Bass Masters Classic: Pro Edition"
+  rom: no rom
+  artwork: none
+
+#114  Bassin's Black Bass with Hank Parker
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="Bassin's Black Bass with Hank Parker"  alias="Super Black Bass 2"
+  rom: no rom
+  artwork: none
+
+#115  Fishing Kōshien
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="Fishing Kōshien"
+  rom: no rom
+  artwork: none
+
+#116  Itoi Shigesato no Bass Tsuri No. 1
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="Itoi Shigesato no Bass Tsuri No. 1"
+  rom: no rom
+  artwork: none
+
+#117  JB: The Super Bass
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="JB: The Super Bass"
+  rom: no rom
+  artwork: none
+
+#118  Jimmy Houston's Bass Tournament U.S.A.
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="Jimmy Houston's Bass Tournament U.S.A."  alias="Jissen! Bass Fishing Hisshouhou in USA"
+  rom: no rom
+  artwork: none
+
+#119  Mark Davis' The Fishing Master
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="Mark Davis' The Fishing Master"  alias="Oomono Black Bass Fishing: Jinzouko-Hen"
+  rom: no rom
+  artwork: none
+
+#120  Naxat Cup Satellaview Bass "Big Fight" Tournament
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="Naxat Cup Satellaview Bass "Big Fight" Tournament"
+  rom: no rom
+  artwork: none
+
+#121  Shimono Masaki no Fishing to Bassing
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="Shimono Masaki no Fishing to Bassing"
+  rom: no rom
+  artwork: none
+
+#122  Sun Sport Fishing: Keiryū-Ō
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="Sun Sport Fishing: Keiryū-Ō"
+  rom: no rom
+  artwork: none
+
+#123  Super Black Bass
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="Super Black Bass"
+  rom: no rom
+  artwork: none
+
+#124  Super Black Bass 3
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="Super Black Bass 3"
+  rom: no rom
+  artwork: none
+
+#125  Super Fishing: Big Fight
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="Super Fishing: Big Fight"
+  rom: no rom
+  artwork: none
+
+#126  TNN Bass Tournament of Champions
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="TNN Bass Tournament of Champions"  alias="Larry Nixon's Super Bass Fishing"
+  rom: no rom
+  artwork: none
+
+[Surf]
+(none)
+
+[Olympic]
+
+#127  Olympic Summer Games: Atlanta 1996
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="Olympic Summer Games: Atlanta 1996"
+  rom: no rom
+  artwork: none
+
+#128  Winter Olympic Games: Lillehammer '94
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="Winter Olympic Games: Lillehammer '94"
+  rom: no rom
+  artwork: none
+
+[BORDERLINE]
+These are listed separately so they can be kept or dropped as a group later.
+
+#129  American Gladiators
+  note: TV sports-competition game; not one of the listed leagues/sports.
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="American Gladiators"
+  rom: no rom
+  artwork: assets/images/systems/snes/american-gladiators.png
+
+#130  Barkley Shut Up and Jam!
+  note: Street/unofficial basketball; not an NBA-league game.
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="Barkley Shut Up and Jam!"  alias="Barkley no Power Dunk"
+  rom: no rom
+  artwork: none
+
+#131  Bill Laimbeer's Combat Basketball
+  note: Basketball without an NBA license.
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="Bill Laimbeer's Combat Basketball"
+  rom: no rom
+  artwork: none
+
+#132  California Games II
+  note: Multi-sport compilation (includes surfing).
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="California Games II"
+  rom: no rom
+  artwork: none
+
+#133  College Slam
+  note: College basketball, not NBA-licensed.
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="College Slam"
+  rom: no rom
+  artwork: none
+
+#134  Dream Basketball: Dunk & Hoop
+  note: Basketball without an NBA license.
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="Dream Basketball: Dunk & Hoop"
+  rom: no rom
+  artwork: none
+
+#135  Izzy's Quest for the Olympic Rings
+  note: Platformer starring the Atlanta 1996 mascot; not an Olympic sports game.
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="Izzy's Quest for the Olympic Rings"
+  rom: no rom
+  artwork: none
+
+#136  Jammit
+  note: Street basketball, not NBA-licensed.
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="Jammit"
+  rom: no rom
+  artwork: none
+
+#137  NCAA Basketball
+  note: College basketball, not NBA-licensed.
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="NCAA Basketball"  alias="Super Dunk Shot"
+  rom: no rom
+  artwork: none
+
+#138  NCAA Final Four Basketball
+  note: College basketball, not NBA-licensed.
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="NCAA Final Four Basketball"
+  rom: no rom
+  artwork: none
+
+#139  The Super Aquatic Games Starring the Aquabats
+  note: Multi-sport parody, not a real Olympic/sports sim.
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="The Super Aquatic Games Starring the Aquabats"
+  rom: no rom
+  artwork: none
+
+#140  Best of the Best: Championship Karate
+  note: Karate/kickboxing fighter (Japanese title: Super Kick Boxing); not boxing or wrestling.
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="Best of the Best: Championship Karate"  alias="Super Kick Boxing"
+  rom: no rom
+  artwork: none
+
+#141  Shaq-Fu
+  note: Fighting game starring an NBA player; not basketball, boxing, or wrestling.
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="Shaq-Fu"
+  rom: no rom
+  artwork: none
+
+#142  Brett Hull Hockey
+  note: Hockey with a star player, not titled as an NHL game.
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="Brett Hull Hockey"
+  rom: no rom
+  artwork: none
+
+#143  Brett Hull Hockey 95
+  note: Hockey with a star player, not titled as an NHL game.
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="Brett Hull Hockey 95"
+  rom: no rom
+  artwork: none
+
+#144  Pro Sport Hockey
+  note: Hockey, not titled as an NHL game.
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="Pro Sport Hockey"  alias="USA Ice Hockey"
+  rom: no rom
+  artwork: none
+
+#145  Street Hockey '95
+  note: Street hockey, not an NHL game.
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="Street Hockey '95"
+  rom: no rom
+  artwork: none
+
+#146  Super Hockey '94
+  note: Hockey, not titled as an NHL game.
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="Super Hockey '94"
+  rom: no rom
+  artwork: none
+
+#147  Space Football: One on One
+  note: Futuristic football-like sports.
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="Space Football: One on One"  alias="Super Linear Ball"
+  rom: no rom
+  artwork: none
+
+#148  Sports Illustrated: Championship Football & Baseball
+  note: Combo football and baseball; baseball is outside the requested categories.
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [U] title="Sports Illustrated: Championship Football & Baseball"
+  rom: no rom
+  artwork: none
+
+#149  Slam Dunk 2: IH Yosen Kanzenban‼
+  note: Anime basketball (Slam Dunk), not NBA-licensed.
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="Slam Dunk 2: IH Yosen Kanzenban‼"
+  rom: no rom
+  artwork: none
+
+#150  Slam Dunk SD Heat Up‼
+  note: Anime basketball (Slam Dunk), not NBA-licensed.
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="Slam Dunk SD Heat Up‼"
+  rom: no rom
+  artwork: none
+
+#151  Slam Dunk: Yonkyo Taiketsu‼
+  note: Anime basketball (Slam Dunk), not NBA-licensed.
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [J] title="Slam Dunk: Yonkyo Taiketsu‼"
+  rom: no rom
+  artwork: none
+
+#152  Super Slam Dunk
+  note: Basketball featuring Magic Johnson, not an NBA-league title.
+  catalog: no snes.h entry
+  wiki: assets/data/snes-titles.txt  [UJ] title="Super Slam Dunk"  alias="Magic Johnson no Super Slam Dunk"
+  rom: no rom
+  artwork: none

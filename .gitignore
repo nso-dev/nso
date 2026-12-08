@@ -25,7 +25,7 @@ systems/*/*/imgui.ini
 
 # Mednafen source tree (own git repository; NES/SNES run through it)
 /mednafen/
-# mupen64plus trees (own git repositories; N64 ROMs run through them, `make mupen64plus`)
+# mupen64plus trees (own git repositories; N64 ROMs run through them)
 /mupen64plus-core/
 /mupen64plus-ui-console/
 /mupen64plus-audio-sdl/
@@ -52,17 +52,14 @@ screenshot*.png
 
 # Compiled binaries (root only; do not ignore *_test.c sources)
 /nso
-/nso.exe
+/nobuild
+/nobuild.old
 /nso-menu-launcher
 /nso-norumble.so
 /sharedrl_testmod.so
 /*_test
 /tests/*_test
 /tests/*.so
-
-# Windows build output
-build-win/
-*.exe
 
 # Copyrighted / third-party art and fonts (user-supplied or scraped locally)
 assets/images/
@@ -94,10 +91,11 @@ assets/fonts/*
 !assets/fonts/SymbolsNerdFont-Regular.ttf
 !assets/fonts/LICENSE-NerdFonts.txt
 
-# In-process modules (systems/<system>/<game>/Makefile output)
+# In-process module build outputs
 systems/*/*/build/
 systems/*/*/build-rlgl/
 
 # Release artifacts
 /dist/
+/build/
 build-release/

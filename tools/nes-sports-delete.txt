@@ -1,0 +1,31 @@
+NES sports deletion candidates
+IDENTIFY ONLY list used as the working delete list.
+Generated: 2026-11-26 (America/Sao_Paulo)
+
+Requested categories: NFL, NHL, NBA, WWF, American Football, Golf, Volleyball,
+Tennis, Wrestling, Boxing, Fishing, Surf, Olympic. Borderline uses the same
+rules as tools/md-sports-delete.txt (multi-sport, unlicensed basketball,
+hockey without an NHL/NHLPA title, Mutant League-style, combat that is not
+boxing/wrestling, surf/Olympic-themed platformers, futuristic sports).
+
+Sources checked:
+  - src/systems/nes.h  (58 GameEntry rows; no genre field)
+  - /home/vulto/mnt/nso/roms/NES/  (51 folders)
+  - assets/images/systems/nes/  (59 images, including system art)
+  - no assets/data/nes-titles.txt (NES has no wiki live list)
+Pac-Mania is a maze game, not WWF/wrestling, and was not listed.
+No games in the requested categories or borderline rules were found.
+
+TOTAL: 0 games
+WITH ROMS: 0
+NO ROM: 0
+WITH catalog ENTRY: 0
+WITH ARTWORK: 0
+
+Counts by category (with ROMs in parentheses):
+  Surf: 0 (no dedicated surf sports game)
+
+==============================================================================
+
+[Surf]
+(none)

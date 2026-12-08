@@ -7652,26 +7652,6 @@ GameEntry nes_games[] = {
         .orient = SLOT_ORIENT_INHERIT,
     },
     {
-        .title = "Super Mario Bros. & Duck Hunt",
-        .boxartPath = "assets/images/systems/nes/super-mario-bros-duck-hunt.png",
-        .orient = SLOT_ORIENT_INHERIT,
-    },
-    {
-        .title = "Super Mario Bros. / Duck Hunt",
-        .boxartPath = "assets/images/systems/nes/super-mario-bros-duck-hunt-2.png",
-        .orient = SLOT_ORIENT_INHERIT,
-    },
-    {
-        .title = "Super Mario Bros. / Duck Hunt / World Class Track Meet",
-        .boxartPath = "assets/images/systems/nes/super-mario-bros-duck-hunt-world-class-track-meet.png",
-        .orient = SLOT_ORIENT_INHERIT,
-    },
-    {
-        .title = "Super Mario Bros. + Tetris + Nintendo World Cup",
-        .boxartPath = "assets/images/systems/nes/super-mario-bros-tetris-nintendo-world-cup.png",
-        .orient = SLOT_ORIENT_INHERIT,
-    },
-    {
         .title = "Super Mario USA",
         .boxartPath = "assets/images/systems/nes/super-mario-usa.png",
         .orient = SLOT_ORIENT_INHERIT,

@@ -24,7 +24,7 @@ static const unsigned char portsrc_api[] = {
 #embed "../systems/nsomod.h"
 };
 
-/* SMBR source is a ROM-free release asset; only its small build recipe is embedded in NSO. */
+/* SMBR source is downloaded from its pinned repository only on request; its small build recipe is embedded. */
 static const unsigned char portsrc_smbr_recipe[] = {
 #embed "../systems/nes/smbr/nso-build.sh"
 };

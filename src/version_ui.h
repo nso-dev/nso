@@ -504,7 +504,8 @@ static void Version_ScanSystemRoms(int sys)
             idx[nn++] = j;
             used[j] = 1;
         }
-        snprintf(key, sizeof(key), "folder:%s", items[i].folder);
+        Version_Copy(key, sizeof(key), "folder:");
+        Version_AppendText(key, sizeof(key), items[i].folder);
         Version_FolderDisplay(sys, items, idx, nn, items[i].folder, title, sizeof(title));
         for (int k = 0; k < nn; k++) {
             const VersionScanItem *it = &items[idx[k]];

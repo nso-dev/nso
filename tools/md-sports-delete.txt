@@ -1,0 +1,1034 @@
+Mega Drive sports deletion candidates
+IDENTIFY ONLY — nothing has been deleted. This file is a working list for a later delete pass.
+Generated: 2026-11-26 (America/Sao_Paulo)
+
+Requested categories: NFL, NHL, NBA, WWF, American Football, Golf, Volleyball,
+Tennis, Wrestling, Boxing, Fishing, Surf, Olympic.
+
+Sources checked:
+  - src/systems/megadrive.h  (498 GameEntry rows; no genre/category field; classified by title)
+  - /home/vulto/mnt/nso/roms/MegaDrive/  (629 folders; ROM files live inside per-game folders,
+    not at the loose MEDNAFEN_MD path written in megadrive.h)
+  - assets/images/systems/megadrive/
+  - assets/data/megadrive-titles.txt  (wiki live menu list; included so artwork-only and
+    menu-only titles are not missed. titles.txt itself is not a stated delete target yet.)
+
+Notes:
+  - megadrive.h has no genre data. Classification is from titles plus known series.
+  - Many official league games (Madden, NBA Jam/Live, NHL '9x, WWF, Tecmo Super Bowl,
+    etc.) are not in megadrive.h and have no ROM folder here, but do have scraped artwork.
+    They are listed so those art files can be removed later.
+  - No dedicated surf sports game was found. California Games (includes surfing) and
+    Greendog: The Beached Surfer Dude! (surfer-themed platformer) are in BORDERLINE.
+  - Soccer/FIFA, rugby, baseball, bowling, pool/billiards, pinball, racing, and general
+    fighting games (Street Fighter, etc.) are out of scope and are not listed.
+  - Combat games that could be mistaken for boxing/wrestling, basketball without an NBA
+    license, hockey without an NHL/NHLPA title, Mutant League, multi-sport compilations,
+    futuristic sports, and surf/Olympic-themed platformers are in BORDERLINE.
+  - Team USA Basketball and Dream Team USA are the same 1992 Olympic Dream Team game
+    (US/JP releases) and are listed as one entry under Olympic.
+  - Chi Chi's Pro Challenge Golf is the US version of Top Pro Golf 2; Top Pro Golf 2 is
+    not listed as a separate game. Top Pro Golf (the earlier JP game) is listed under Golf.
+
+TOTAL: 141 games
+WITH ROMS: 68
+NO ROM: 73
+WITH megadrive.h ENTRY: 51
+WITH ARTWORK: 141
+
+Counts by category (with ROMs in parentheses):
+  NFL: 21 (2 with ROMs)
+  NHL: 11 (1 with ROMs)
+  NBA: 16 (4 with ROMs)
+  WWF: 4 (0 with ROMs)
+  American Football: 14 (7 with ROMs)
+  Golf: 16 (11 with ROMs)
+  Volleyball: 1 (0 with ROMs)
+  Tennis: 8 (7 with ROMs)
+  Wrestling: 3 (1 with ROMs)
+  Boxing: 8 (7 with ROMs)
+  Fishing: 5 (1 with ROMs)
+  Surf: 0 (no firm surf sports game; see BORDERLINE)
+  Olympic: 6 (4 with ROMs)
+  BORDERLINE: 28 (23 with ROMs)
+
+==============================================================================
+
+[NFL]
+
+#1  ESPN Sunday Night NFL
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: no rom
+  artwork: assets/images/systems/megadrive/espn-sunday-night-nfl.png
+
+#2  John Madden Football
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: no rom
+  artwork: assets/images/systems/megadrive/john-madden-football.png
+
+#3  John Madden Football '92
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: no rom
+  artwork: assets/images/systems/megadrive/john-madden-football-92.png
+
+#4  John Madden Football '93
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: no rom
+  artwork: assets/images/systems/megadrive/john-madden-football-93.png
+
+#5  John Madden Football '93 Championship Edition
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: no rom
+  artwork: assets/images/systems/megadrive/john-madden-football-93-championship-edition.png
+
+#6  Madden NFL '94
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: no rom
+  artwork: assets/images/systems/megadrive/madden-nfl-94.png
+
+#7  Madden NFL '95
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: no rom
+  artwork: assets/images/systems/megadrive/madden-nfl-95.png
+
+#8  Madden NFL '96
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: no rom
+  artwork: assets/images/systems/megadrive/madden-nfl-96.png
+
+#9  Madden NFL '97
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: no rom
+  artwork: assets/images/systems/megadrive/madden-nfl-97.png
+
+#10  Madden NFL '98
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: no rom
+  artwork: assets/images/systems/megadrive/madden-nfl-98.png
+
+#11  NFL '95
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: no rom
+  artwork: assets/images/systems/megadrive/nfl-95.png
+
+#12  NFL '98
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: no rom
+  artwork: assets/images/systems/megadrive/nfl-98.png
+
+#13  NFL Football '94 Starring Joe Montana
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: no rom
+  artwork: assets/images/systems/megadrive/nfl-football-94-starring-joe-montana.png
+
+#14  NFL Sports Talk Football '93 Starring Joe Montana
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: no rom
+  artwork: assets/images/systems/megadrive/nfl-sports-talk-football-93-starring-joe-montana.png
+
+#15  NFL Quarterback Club
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: no rom
+  artwork: assets/images/systems/megadrive/nfl-quarterback-club.png
+
+#16  NFL Quarterback Club '96
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: no rom
+  artwork: assets/images/systems/megadrive/nfl-quarterback-club-96.png
+
+#17  Prime Time NFL Starring Deion Sanders
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/PrimeTimeNFLStarringDeionSanders
+      file: /home/vulto/mnt/nso/roms/MegaDrive/PrimeTimeNFLStarringDeionSanders/Prime Time NFL Starring Deion Sanders (USA).md
+  artwork: assets/images/systems/megadrive/prime-time-nfl.png
+
+#18  Troy Aikman NFL Football
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/TroyAikmanNFLFootball
+      file: /home/vulto/mnt/nso/roms/MegaDrive/TroyAikmanNFLFootball/Troy Aikman NFL Football (USA).md
+  artwork: assets/images/systems/megadrive/troy-aikman-nfl-football.png
+
+#19  Tecmo Super Bowl
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: no rom
+  artwork: assets/images/systems/megadrive/tecmo-super-bowl.png
+
+#20  Tecmo Super Bowl II: Special Edition
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: no rom
+  artwork: assets/images/systems/megadrive/tecmo-super-bowl-ii-special-edition.png
+
+#21  Tecmo Super Bowl III: Final Edition
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: no rom
+  artwork: assets/images/systems/megadrive/tecmo-super-bowl-iii-final-edition.png
+
+[NHL]
+
+#22  ESPN National Hockey Night
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: no rom
+  artwork: assets/images/systems/megadrive/espn-national-hockey-night.png
+
+#23  NHL Hockey
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: no rom
+  artwork: assets/images/systems/megadrive/nhl-hockey.png
+
+#24  NHLPA Hockey '93
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: no rom
+  artwork: assets/images/systems/megadrive/nhlpa-hockey-93.png
+
+#25  NHL '94
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: no rom
+  artwork: assets/images/systems/megadrive/nhl-94.png
+
+#26  NHL '95
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: no rom
+  artwork: assets/images/systems/megadrive/nhl-95.png
+
+#27  NHL '96
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: no rom
+  artwork: assets/images/systems/megadrive/nhl-96.png
+
+#28  NHL '97
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: no rom
+  artwork: assets/images/systems/megadrive/nhl-97.png
+
+#29  NHL '98
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: no rom
+  artwork: assets/images/systems/megadrive/nhl-98.png
+
+#30  NHL All-Star Hockey '95
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: no rom
+  artwork: assets/images/systems/megadrive/nhl-all-star-hockey-95.png
+
+#31  Wayne Gretzky and the NHLPA All-Stars
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/WayneGretzkyandtheNHLPAAllStars
+      file: /home/vulto/mnt/nso/roms/MegaDrive/WayneGretzkyandtheNHLPAAllStars/Wayne Gretzky and the NHLPA All-Stars (USA, Europe).md
+  artwork: assets/images/systems/megadrive/wayne-gretzky-and-the-nhlpa-all-stars.png
+
+#32  Tecmo Super Hockey
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: no rom
+  artwork: assets/images/systems/megadrive/tecmo-super-hockey.png
+
+[NBA]
+
+#33  Bulls versus Blazers and the NBA Playoffs
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/BullsversusBlazersandtheNBAPlayoffs
+      file: /home/vulto/mnt/nso/roms/MegaDrive/BullsversusBlazersandtheNBAPlayoffs/Bulls versus Blazers and the NBA Playoffs (USA, Europe).md
+  artwork: assets/images/systems/megadrive/bulls-vs-blazers-and-the-nba-playoffs.png
+
+#34  Bulls vs Lakers and the NBA Playoffs
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/BullsvsLakersandtheNBAPlayoffs
+      file: /home/vulto/mnt/nso/roms/MegaDrive/BullsvsLakersandtheNBAPlayoffs/Bulls vs Lakers and the NBA Playoffs (USA, Europe).md
+  artwork: assets/images/systems/megadrive/bulls-vs-lakers-and-the-nba-playoffs.png
+
+#35  Lakers versus Celtics and the NBA Playoffs
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/LakersversusCelticsandtheNBAPlayoffs
+      file: /home/vulto/mnt/nso/roms/MegaDrive/LakersversusCelticsandtheNBAPlayoffs/Lakers versus Celtics and the NBA Playoffs (USA).md
+  artwork: assets/images/systems/megadrive/lakers-versus-celtics-and-the-nba-playoffs.png
+
+#36  Jordan vs. Bird
+  megadrive.h: src/systems/megadrive.h  title="Jordan vs. Bird"  declared_rom="Jordan vs Bird (USA, Europe).md"  boxartPath="assets/images/systems/megadrive/jordan-vs-bird.png"
+  wiki: assets/data/megadrive-titles.txt  [UJ] title="Jordan vs. Bird"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/JordanvsBird
+      file: /home/vulto/mnt/nso/roms/MegaDrive/JordanvsBird/Jordan vs Bird (USA, Europe).md
+  artwork: assets/images/systems/megadrive/jordan-vs-bird.png
+
+#37  NBA Action '94
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: no rom
+  artwork: assets/images/systems/megadrive/nba-action-94.png
+
+#38  NBA Action '95 Starring David Robinson
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: no rom
+  artwork: assets/images/systems/megadrive/nba-action-95-starring-david-robinson.png
+
+#39  NBA All-Star Challenge
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: no rom
+  artwork: assets/images/systems/megadrive/nba-all-star-challenge.png
+
+#40  NBA Hangtime
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: no rom
+  artwork: assets/images/systems/megadrive/nba-hangtime.png
+
+#41  NBA Jam
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: no rom
+  artwork: assets/images/systems/megadrive/nba-jam.png
+
+#42  NBA Jam Tournament Edition
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: no rom
+  artwork: assets/images/systems/megadrive/nba-jam-tournament-edition.png
+
+#43  NBA Live '95
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: no rom
+  artwork: assets/images/systems/megadrive/nba-live-95.png
+
+#44  NBA Live '96
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: no rom
+  artwork: assets/images/systems/megadrive/nba-live-96.png
+
+#45  NBA Live '97
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: no rom
+  artwork: assets/images/systems/megadrive/nba-live-97.png
+
+#46  NBA Live '98
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: no rom
+  artwork: assets/images/systems/megadrive/nba-live-98.png
+
+#47  NBA Showdown '94
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: no rom
+  artwork: assets/images/systems/megadrive/nba-showdown-94.png
+
+#48  Tecmo Super NBA Basketball
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: no rom
+  artwork: assets/images/systems/megadrive/tecmo-super-nba-basketball.png
+
+[WWF]
+
+#49  WWF Raw
+  megadrive.h: no megadrive.h entry
+  wiki: assets/data/megadrive-titles.txt  [UJ] title="WWF Raw"
+  rom: no rom
+  artwork: assets/images/systems/megadrive/wwf-raw.png
+
+#50  WWF Royal Rumble
+  megadrive.h: no megadrive.h entry
+  wiki: assets/data/megadrive-titles.txt  [UJ] title="WWF Royal Rumble"
+  rom: no rom
+  artwork: assets/images/systems/megadrive/wwf-royal-rumble.png
+
+#51  WWF Super WrestleMania
+  megadrive.h: no megadrive.h entry
+  wiki: assets/data/megadrive-titles.txt  [U] title="WWF Super WrestleMania"
+  rom: no rom
+  artwork: assets/images/systems/megadrive/wwf-super-wrestlemania.png
+
+#52  WWF WrestleMania: The Arcade Game
+  megadrive.h: no megadrive.h entry
+  wiki: assets/data/megadrive-titles.txt  [U] title="WWF WrestleMania: The Arcade Game"
+  rom: no rom
+  artwork: assets/images/systems/megadrive/wwf-wrestlemania-the-arcade-game.png
+
+[American Football]
+
+#53  Joe Montana Football
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/JoeMontanaFootball
+      file: /home/vulto/mnt/nso/roms/MegaDrive/JoeMontanaFootball/Joe Montana Football (World).md
+  artwork: assets/images/systems/megadrive/joe-montana-football.png
+
+#54  Joe Montana II Sports Talk Football
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/JoeMontanaIISportsTalkFootball
+      file: /home/vulto/mnt/nso/roms/MegaDrive/JoeMontanaIISportsTalkFootball/Joe Montana II Sports Talk Football (World).md
+  artwork: assets/images/systems/megadrive/joe-montana-ii-sports-talk-football.png
+
+#55  Mike Ditka Power Football
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/MikeDitkaPowerFootball
+      file: /home/vulto/mnt/nso/roms/MegaDrive/MikeDitkaPowerFootball/Mike Ditka Power Football (USA, Europe) (Unl).md
+  artwork: assets/images/systems/megadrive/mike-ditka-power-football.png
+
+#56  Pro Quarterback
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/ProQuarterback
+      file: /home/vulto/mnt/nso/roms/MegaDrive/ProQuarterback/Pro Quarterback (USA).md
+  artwork: assets/images/systems/megadrive/pro-quarterback.png
+
+#57  Unnecessary Roughness '95
+  megadrive.h: src/systems/megadrive.h  title="Unnecessary Roughness '95"  declared_rom="Unnecessary Roughness '95 (USA).md"  boxartPath="assets/images/systems/megadrive/unnecessary-roughness-95.png"
+  wiki: assets/data/megadrive-titles.txt  [U] title="Unnecessary Roughness '95"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/UnnecessaryRoughness95
+      file: /home/vulto/mnt/nso/roms/MegaDrive/UnnecessaryRoughness95/Unnecessary Roughness '95 (USA).md
+  artwork: assets/images/systems/megadrive/unnecessary-roughness-95.png
+
+#58  Jerry Glanville's Pigskin Footbrawl
+  megadrive.h: src/systems/megadrive.h  title="Jerry Glanville's Pigskin Footbrawl"  declared_rom="Jerry Glanville's Pigskin Footbrawl (USA).md"  boxartPath="assets/images/systems/megadrive/jerry-glanville-s-pigskin-footbrawl.png"
+  wiki: assets/data/megadrive-titles.txt  [U] title="Jerry Glanville's Pigskin Footbrawl"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/JerryGlanvillesPigskinFootbrawl
+      file: /home/vulto/mnt/nso/roms/MegaDrive/JerryGlanvillesPigskinFootbrawl/Jerry Glanville's Pigskin Footbrawl (USA).md
+  artwork: assets/images/systems/megadrive/jerry-glanville-s-pigskin-footbrawl.png
+
+#59  Super High Impact
+  megadrive.h: src/systems/megadrive.h  title="Super High Impact"  declared_rom="Super High Impact (USA).md"  boxartPath="assets/images/systems/megadrive/super-high-impact.png"
+  wiki: assets/data/megadrive-titles.txt  [U] title="Super High Impact"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/SuperHighImpact
+      file: /home/vulto/mnt/nso/roms/MegaDrive/SuperHighImpact/Super High Impact (USA).md
+  artwork: assets/images/systems/megadrive/super-high-impact.png
+
+#60  Bill Walsh College Football
+  megadrive.h: no megadrive.h entry
+  wiki: assets/data/megadrive-titles.txt  [U] title="Bill Walsh College Football"
+  rom: no rom
+  artwork: assets/images/systems/megadrive/bill-walsh-college-football.png
+
+#61  Bill Walsh College Football '95
+  megadrive.h: no megadrive.h entry
+  wiki: assets/data/megadrive-titles.txt  [U] title="Bill Walsh College Football '95"
+  rom: no rom
+  artwork: assets/images/systems/megadrive/bill-walsh-college-football-95.png
+
+#62  College Football USA 96
+  megadrive.h: no megadrive.h entry
+  wiki: assets/data/megadrive-titles.txt  [U] title="College Football USA 96"
+  rom: no rom
+  artwork: assets/images/systems/megadrive/college-football-usa-96.png
+
+#63  College Football USA 97
+  megadrive.h: no megadrive.h entry
+  wiki: assets/data/megadrive-titles.txt  [U] title="College Football USA 97"
+  rom: no rom
+  artwork: assets/images/systems/megadrive/college-football-usa-97.png
+
+#64  College Football's National Championship
+  megadrive.h: no megadrive.h entry
+  wiki: assets/data/megadrive-titles.txt  [U] title="College Football's National Championship"
+  rom: no rom
+  artwork: assets/images/systems/megadrive/college-football-s-national-championship.png
+
+#65  College Football's National Championship II
+  megadrive.h: no megadrive.h entry
+  wiki: assets/data/megadrive-titles.txt  [U] title="College Football's National Championship II"
+  rom: no rom
+  artwork: assets/images/systems/megadrive/college-football-s-national-championship-ii.png
+
+#66  NCAA Football
+  megadrive.h: no megadrive.h entry
+  wiki: assets/data/megadrive-titles.txt  [U] title="NCAA Football"
+  rom: no rom
+  artwork: assets/images/systems/megadrive/ncaa-football.png
+
+[Golf]
+
+#67  Arnold Palmer Tournament Golf
+  megadrive.h: src/systems/megadrive.h  title="Arnold Palmer Tournament Golf"  declared_rom="Arnold Palmer Tournament Golf (USA, Europe).md"  boxartPath="assets/images/systems/megadrive/arnold-palmer-tournament-golf.png"
+  wiki: assets/data/megadrive-titles.txt  [UJ] title="Arnold Palmer Tournament Golf"  alias="Ozaki Naomichi no Super Masters"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/ArnoldPalmerTournamentGolf
+      file: /home/vulto/mnt/nso/roms/MegaDrive/ArnoldPalmerTournamentGolf/Arnold Palmer Tournament Golf (USA, Europe).md
+  artwork: assets/images/systems/megadrive/arnold-palmer-tournament-golf.png
+
+#68  Chi Chi's Pro Challenge Golf
+  megadrive.h: src/systems/megadrive.h  title="Chi Chi's Pro Challenge Golf"  declared_rom="Chi Chi's Pro Challenge Golf (USA).md"  boxartPath="assets/images/systems/megadrive/chi-chi-s-pro-challenge-golf.png"
+  wiki: assets/data/megadrive-titles.txt  [UJ] title="Chi Chi's Pro Challenge Golf"  alias="Top Pro Golf 2"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/ChiChisProChallengeGolf
+      file: /home/vulto/mnt/nso/roms/MegaDrive/ChiChisProChallengeGolf/Chi Chi's Pro Challenge Golf (USA).md
+  artwork: assets/images/systems/megadrive/chi-chi-s-pro-challenge-golf.png
+
+#69  Jack Nicklaus' Power Challenge Golf
+  megadrive.h: src/systems/megadrive.h  title="Jack Nicklaus' Power Challenge Golf"  declared_rom="Jack Nicklaus' Power Challenge Golf (USA, Europe).md"  boxartPath="assets/images/systems/megadrive/jack-nicklaus-power-challenge-golf.png"
+  wiki: assets/data/megadrive-titles.txt  [U] title="Jack Nicklaus' Power Challenge Golf"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/JackNicklausPowerChallengeGolf
+      file: /home/vulto/mnt/nso/roms/MegaDrive/JackNicklausPowerChallengeGolf/Jack Nicklaus' Power Challenge Golf (USA, Europe).md
+  artwork: assets/images/systems/megadrive/jack-nicklaus-power-challenge-golf.png
+
+#70  Pebble Beach Golf Links
+  megadrive.h: src/systems/megadrive.h  title="Pebble Beach Golf Links"  declared_rom="Pebble Beach Golf Links (USA).md"  boxartPath="assets/images/systems/megadrive/pebble-beach-golf-links.png"
+  wiki: assets/data/megadrive-titles.txt  [UJ] title="Pebble Beach Golf Links"  alias="New 3D Golf Simulation: Peburubīchi no hatō"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/PebbleBeachGolfLinks
+      file: /home/vulto/mnt/nso/roms/MegaDrive/PebbleBeachGolfLinks/Pebble Beach Golf Links (USA).md
+  artwork: assets/images/systems/megadrive/pebble-beach-golf-links.png
+
+#71  PGA European Tour
+  megadrive.h: src/systems/megadrive.h  title="PGA European Tour"  declared_rom="PGA European Tour (USA, Europe).md"  boxartPath="assets/images/systems/megadrive/pga-european-tour.png"
+  wiki: assets/data/megadrive-titles.txt  [U] title="PGA European Tour"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/PGAEuropeanTour
+      file: /home/vulto/mnt/nso/roms/MegaDrive/PGAEuropeanTour/PGA European Tour (USA, Europe).md
+  artwork: assets/images/systems/megadrive/pga-european-tour.png
+
+#72  PGA Tour 96
+  megadrive.h: src/systems/megadrive.h  title="PGA Tour 96"  declared_rom="PGA Tour 96 (USA, Europe).md"  boxartPath="assets/images/systems/megadrive/pga-tour-96.png"
+  wiki: assets/data/megadrive-titles.txt  [U] title="PGA Tour 96"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/PGATour96
+      file: /home/vulto/mnt/nso/roms/MegaDrive/PGATour96/PGA Tour 96 (USA, Europe).md
+  artwork: assets/images/systems/megadrive/pga-tour-96.png
+
+#73  PGA Tour Golf
+  megadrive.h: src/systems/megadrive.h  title="PGA Tour Golf"  declared_rom="PGA Tour Golf (USA, Europe) (v1.1).md"  boxartPath="assets/images/systems/megadrive/pga-tour-golf.png"
+  wiki: assets/data/megadrive-titles.txt  [U] title="PGA Tour Golf"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/PGATourGolf
+      file: /home/vulto/mnt/nso/roms/MegaDrive/PGATourGolf/PGA Tour Golf (USA, Europe) (v1.1).md
+  artwork: assets/images/systems/megadrive/pga-tour-golf.png
+
+#74  PGA Tour Golf II
+  megadrive.h: src/systems/megadrive.h  title="PGA Tour Golf II"  declared_rom="PGA Tour Golf II (USA, Europe).md"  boxartPath="assets/images/systems/megadrive/pga-tour-golf-ii.png"
+  wiki: assets/data/megadrive-titles.txt  [UJ] title="PGA Tour Golf II"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/PGATourGolfII
+      file: /home/vulto/mnt/nso/roms/MegaDrive/PGATourGolfII/PGA Tour Golf II (USA, Europe).md
+  artwork: assets/images/systems/megadrive/pga-tour-golf-ii.png
+
+#75  PGA Tour Golf III
+  megadrive.h: src/systems/megadrive.h  title="PGA Tour Golf III"  declared_rom="PGA Tour Golf III (USA, Europe).md"  boxartPath="assets/images/systems/megadrive/pga-tour-golf-iii.png"
+  wiki: assets/data/megadrive-titles.txt  [U] title="PGA Tour Golf III"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/PGATourGolfIII
+      file: /home/vulto/mnt/nso/roms/MegaDrive/PGATourGolfIII/PGA Tour Golf III (USA, Europe).md
+  artwork: assets/images/systems/megadrive/pga-tour-golf-iii.png
+
+#76  World Class Leaderboard Golf
+  megadrive.h: src/systems/megadrive.h  title="World Class Leaderboard Golf"  declared_rom="World Class Leaderboard Golf (USA).md"  boxartPath="assets/images/systems/megadrive/world-class-leaderboard-golf.png"
+  wiki: assets/data/megadrive-titles.txt  [U] title="World Class Leaderboard Golf"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/WorldClassLeaderboardGolf
+      file: /home/vulto/mnt/nso/roms/MegaDrive/WorldClassLeaderboardGolf/World Class Leaderboard Golf (USA).md
+  artwork: assets/images/systems/megadrive/world-class-leaderboard-golf.png
+
+#77  Zany Golf
+  megadrive.h: src/systems/megadrive.h  title="Zany Golf"  declared_rom="Zany Golf (USA, Europe).md"  boxartPath="assets/images/systems/megadrive/zany-golf.png"
+  wiki: assets/data/megadrive-titles.txt  [U] title="Zany Golf"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/ZanyGolf
+      file: /home/vulto/mnt/nso/roms/MegaDrive/ZanyGolf/Zany Golf (USA, Europe).md
+  artwork: assets/images/systems/megadrive/zany-golf.png
+
+#78  Battle Golfer Yui
+  megadrive.h: no megadrive.h entry
+  wiki: assets/data/megadrive-titles.txt  [J] title="Battle Golfer Yui"
+  rom: no rom
+  artwork: assets/images/systems/megadrive/battle-golfer-yui.png
+
+#79  New 3D Golf Simulation: Devil's Course
+  megadrive.h: no megadrive.h entry
+  wiki: assets/data/megadrive-titles.txt  [J] title="New 3D Golf Simulation: Devil's Course"
+  rom: no rom
+  artwork: assets/images/systems/megadrive/new-3d-golf-simulation-devil-s-course.png
+
+#80  New 3D Golf Simulation: Harukanaru Augusta
+  megadrive.h: no megadrive.h entry
+  wiki: assets/data/megadrive-titles.txt  [J] title="New 3D Golf Simulation: Harukanaru Augusta"
+  rom: no rom
+  artwork: assets/images/systems/megadrive/new-3d-golf-simulation-harukanaru-augusta.png
+
+#81  New 3D Golf Simulation: Waialae no Kiseki
+  megadrive.h: no megadrive.h entry
+  wiki: assets/data/megadrive-titles.txt  [J] title="New 3D Golf Simulation: Waialae no Kiseki"
+  rom: no rom
+  artwork: assets/images/systems/megadrive/new-3d-golf-simulation-waialae-no-kiseki.png
+
+#82  Top Pro Golf
+  megadrive.h: no megadrive.h entry
+  wiki: assets/data/megadrive-titles.txt  [J] title="Top Pro Golf"
+  rom: no rom
+  artwork: assets/images/systems/megadrive/top-pro-golf.png
+
+[Volleyball]
+
+#83  Super Volleyball
+  megadrive.h: src/systems/megadrive.h  title="Super Volleyball"  declared_rom="Super Volley Ball (USA).md"  boxartPath="assets/images/systems/megadrive/super-volleyball.png"
+  wiki: assets/data/megadrive-titles.txt  [UJ] title="Super Volleyball"
+  rom: no rom
+  artwork: assets/images/systems/megadrive/super-volleyball.png
+
+[Tennis]
+
+#84  Andre Agassi Tennis
+  megadrive.h: no megadrive.h entry
+  wiki: assets/data/megadrive-titles.txt  [U] title="Andre Agassi Tennis"
+  rom: no rom
+  artwork: assets/images/systems/megadrive/andre-agassi-tennis.png
+
+#85  ATP Tour Championship Tennis
+  megadrive.h: src/systems/megadrive.h  title="ATP Tour Championship Tennis"  declared_rom="ATP Tour Championship Tennis (USA).md"  boxartPath="assets/images/systems/megadrive/atp-tour-championship-tennis.png"
+  wiki: assets/data/megadrive-titles.txt  [U] title="ATP Tour Championship Tennis"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/ATPTourChampionshipTennis
+      file: /home/vulto/mnt/nso/roms/MegaDrive/ATPTourChampionshipTennis/ATP Tour Championship Tennis (USA).md
+  artwork: assets/images/systems/megadrive/atp-tour-championship-tennis.png
+
+#86  David Crane's Amazing Tennis
+  megadrive.h: src/systems/megadrive.h  title="David Crane's Amazing Tennis"  declared_rom="David Crane's Amazing Tennis (USA).md"  boxartPath="assets/images/systems/megadrive/david-crane-s-amazing-tennis.png"
+  wiki: assets/data/megadrive-titles.txt  [U] title="David Crane's Amazing Tennis"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/DavidCranesAmazingTennis
+      file: /home/vulto/mnt/nso/roms/MegaDrive/DavidCranesAmazingTennis/David Crane's Amazing Tennis (USA).md
+  artwork: assets/images/systems/megadrive/david-crane-s-amazing-tennis.png
+
+#87  Davis Cup Tennis
+  megadrive.h: no megadrive.h entry
+  wiki: assets/data/megadrive-titles.txt  [UJ] title="Davis Cup Tennis"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/DavisCupTennisDavisCupWorldTour
+      file: /home/vulto/mnt/nso/roms/MegaDrive/DavisCupTennisDavisCupWorldTour/Davis Cup Tennis ~ Davis Cup World Tour (USA, Europe) (July 1993).md
+  artwork: assets/images/systems/megadrive/davis-cup-tennis.png
+
+#88  IMG International Tour Tennis
+  megadrive.h: src/systems/megadrive.h  title="IMG International Tour Tennis"  declared_rom="IMG International Tour Tennis (USA, Europe).md"  boxartPath="assets/images/systems/megadrive/img-international-tour-tennis.png"
+  wiki: assets/data/megadrive-titles.txt  [U] title="IMG International Tour Tennis"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/IMGInternationalTourTennis
+      file: /home/vulto/mnt/nso/roms/MegaDrive/IMGInternationalTourTennis/IMG International Tour Tennis (USA, Europe).md
+  artwork: assets/images/systems/megadrive/img-international-tour-tennis.png
+
+#89  Jennifer Capriati Tennis
+  megadrive.h: src/systems/megadrive.h  title="Jennifer Capriati Tennis"  declared_rom="Jennifer Capriati Tennis (USA).md"  boxartPath="assets/images/systems/megadrive/jennifer-capriati-tennis.png"
+  wiki: assets/data/megadrive-titles.txt  [UJ] title="Jennifer Capriati Tennis"  alias="GrandSlam: The Tennis Tournament '92"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/JenniferCapriatiTennis
+      file: /home/vulto/mnt/nso/roms/MegaDrive/JenniferCapriatiTennis/Jennifer Capriati Tennis (USA).md
+  artwork: assets/images/systems/megadrive/jennifer-capriati-tennis.png
+
+#90  Pete Sampras Tennis
+  megadrive.h: src/systems/megadrive.h  title="Pete Sampras Tennis"  declared_rom="Pete Sampras Tennis (USA, Europe) (J-Cart).md"  boxartPath="assets/images/systems/megadrive/pete-sampras-tennis.png"
+  wiki: assets/data/megadrive-titles.txt  [U] title="Pete Sampras Tennis"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/PeteSamprasTennis
+      file: /home/vulto/mnt/nso/roms/MegaDrive/PeteSamprasTennis/Pete Sampras Tennis (USA, Europe) (J-Cart).md
+  artwork: assets/images/systems/megadrive/pete-sampras-tennis.png
+
+#91  Wimbledon Championship Tennis
+  megadrive.h: src/systems/megadrive.h  title="Wimbledon Championship Tennis"  declared_rom="Wimbledon Championship Tennis (USA).md"  boxartPath="assets/images/systems/megadrive/wimbledon-championship-tennis.png"
+  wiki: assets/data/megadrive-titles.txt  [UJ] title="Wimbledon Championship Tennis"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/WimbledonChampionshipTennis
+      file: /home/vulto/mnt/nso/roms/MegaDrive/WimbledonChampionshipTennis/Wimbledon Championship Tennis (USA).md
+  artwork: assets/images/systems/megadrive/wimbledon-championship-tennis.png
+
+[Wrestling]
+
+#92  Saturday Night Slam Masters
+  megadrive.h: src/systems/megadrive.h  title="Saturday Night Slam Masters"  declared_rom="Saturday Night Slammasters (USA).md"  boxartPath="assets/images/systems/megadrive/saturday-night-slam-masters.png"
+  wiki: assets/data/megadrive-titles.txt  [U] title="Saturday Night Slam Masters"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/SaturdayNightSlammasters
+      file: /home/vulto/mnt/nso/roms/MegaDrive/SaturdayNightSlammasters/Saturday Night Slammasters (USA).md
+  artwork: assets/images/systems/megadrive/saturday-night-slam-masters.png
+
+#93  Wrestle War
+  megadrive.h: no megadrive.h entry
+  wiki: assets/data/megadrive-titles.txt  [J] title="Wrestle War"
+  rom: no rom
+  artwork: assets/images/systems/megadrive/wrestle-war.png
+
+#94  Thunder Pro Wrestling Retsuden
+  megadrive.h: no megadrive.h entry
+  wiki: assets/data/megadrive-titles.txt  [J] title="Thunder Pro Wrestling Retsuden"
+  rom: no rom
+  artwork: assets/images/systems/megadrive/thunder-pro-wrestling-retsuden.png
+
+[Boxing]
+
+#95  Boxing Legends of the Ring
+  megadrive.h: src/systems/megadrive.h  title="Boxing Legends of the Ring"  declared_rom="Boxing Legends of the Ring (USA).md"  boxartPath="assets/images/systems/megadrive/boxing-legends-of-the-ring.png"
+  wiki: assets/data/megadrive-titles.txt  [U] title="Boxing Legends of the Ring"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/BoxingLegendsoftheRing
+      file: /home/vulto/mnt/nso/roms/MegaDrive/BoxingLegendsoftheRing/Boxing Legends of the Ring (USA).md
+  artwork: assets/images/systems/megadrive/boxing-legends-of-the-ring.png
+
+#96  Evander Holyfield's "Real Deal" Boxing
+  megadrive.h: src/systems/megadrive.h  title="Evander Holyfield's "Real Deal" Boxing"  declared_rom="Evander Holyfield's 'Real Deal' Boxing (World).md"  boxartPath="assets/images/systems/megadrive/evander-holyfield-s-real-deal-boxing.png"
+  wiki: assets/data/megadrive-titles.txt  [UJ] title="Evander Holyfield's "Real Deal" Boxing"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/EvanderHolyfieldsRealDealBoxing
+      file: /home/vulto/mnt/nso/roms/MegaDrive/EvanderHolyfieldsRealDealBoxing/Evander Holyfield's 'Real Deal' Boxing (World).md
+  artwork: assets/images/systems/megadrive/evander-holyfield-s-real-deal-boxing.png
+
+#97  Foreman For Real
+  megadrive.h: src/systems/megadrive.h  title="Foreman For Real"  declared_rom="Foreman for Real (World).md"  boxartPath="assets/images/systems/megadrive/foreman-for-real.png"
+  wiki: assets/data/megadrive-titles.txt  [UJ] title="Foreman For Real"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/ForemanforReal
+      file: /home/vulto/mnt/nso/roms/MegaDrive/ForemanforReal/Foreman for Real (World).md
+  artwork: assets/images/systems/megadrive/foreman-for-real.png
+
+#98  George Foreman's KO Boxing
+  megadrive.h: src/systems/megadrive.h  title="George Foreman's KO Boxing"  declared_rom="George Foreman's KO Boxing (USA).md"  boxartPath="assets/images/systems/megadrive/george-foreman-s-ko-boxing.png"
+  wiki: assets/data/megadrive-titles.txt  [U] title="George Foreman's KO Boxing"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/GeorgeForemansKOBoxing
+      file: /home/vulto/mnt/nso/roms/MegaDrive/GeorgeForemansKOBoxing/George Foreman's KO Boxing (USA).md
+  artwork: assets/images/systems/megadrive/george-foreman-s-ko-boxing.png
+
+#99  Greatest Heavyweights
+  megadrive.h: src/systems/megadrive.h  title="Greatest Heavyweights"  declared_rom="Greatest Heavyweights (USA).md"  boxartPath="assets/images/systems/megadrive/greatest-heavyweights.png"
+  wiki: assets/data/megadrive-titles.txt  [UJ] title="Greatest Heavyweights"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/GreatestHeavyweights
+      file: /home/vulto/mnt/nso/roms/MegaDrive/GreatestHeavyweights/Greatest Heavyweights (USA).md
+  artwork: assets/images/systems/megadrive/greatest-heavyweights.png
+
+#100  James "Buster" Douglas Knock Out Boxing
+  megadrive.h: src/systems/megadrive.h  title="James "Buster" Douglas Knock Out Boxing"  declared_rom="James 'Buster' Douglas Knockout Boxing (USA, Europe).md"  boxartPath="assets/images/systems/megadrive/james-buster-douglas-knock-out-boxing.png"
+  wiki: assets/data/megadrive-titles.txt  [UJ] title="James "Buster" Douglas Knock Out Boxing"  alias="Final Blow"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/JamesBusterDouglasKnockoutBoxing
+      file: /home/vulto/mnt/nso/roms/MegaDrive/JamesBusterDouglasKnockoutBoxing/James 'Buster' Douglas Knockout Boxing (USA, Europe).md
+  artwork: assets/images/systems/megadrive/james-buster-douglas-knock-out-boxing.png
+
+#101  Muhammad Ali Heavyweight Boxing
+  megadrive.h: src/systems/megadrive.h  title="Muhammad Ali Heavyweight Boxing"  declared_rom="Muhammad Ali Heavyweight Boxing (USA).md"  boxartPath="assets/images/systems/megadrive/muhammad-ali-heavyweight-boxing.png"
+  wiki: assets/data/megadrive-titles.txt  [U] title="Muhammad Ali Heavyweight Boxing"
+  rom: no rom
+  artwork: assets/images/systems/megadrive/muhammad-ali-heavyweight-boxing.png
+
+#102  Toughman Contest
+  megadrive.h: src/systems/megadrive.h  title="Toughman Contest"  declared_rom="Toughman Contest (USA, Europe).md"  boxartPath="assets/images/systems/megadrive/toughman-contest.png"
+  wiki: assets/data/megadrive-titles.txt  [U] title="Toughman Contest"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/ToughmanContest
+      file: /home/vulto/mnt/nso/roms/MegaDrive/ToughmanContest/Toughman Contest (USA, Europe).md
+  artwork: assets/images/systems/megadrive/toughman-contest.png
+
+[Fishing]
+
+#103  King Salmon
+  megadrive.h: no megadrive.h entry
+  wiki: assets/data/megadrive-titles.txt  [UJ] title="King Salmon"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/KingSalmonTheBigCatch
+      file: /home/vulto/mnt/nso/roms/MegaDrive/KingSalmonTheBigCatch/King Salmon - The Big Catch (USA).md
+  artwork: assets/images/systems/megadrive/king-salmon.png
+
+#104  Bass Masters Classic
+  megadrive.h: no megadrive.h entry
+  wiki: assets/data/megadrive-titles.txt  [U] title="Bass Masters Classic"
+  rom: no rom
+  artwork: assets/images/systems/megadrive/bass-masters-classic.png
+
+#105  Bass Masters Classic: Pro Edition
+  megadrive.h: no megadrive.h entry
+  wiki: assets/data/megadrive-titles.txt  [U] title="Bass Masters Classic: Pro Edition"
+  rom: no rom
+  artwork: assets/images/systems/megadrive/bass-masters-classic-pro-edition.png
+
+#106  TNN Bass Tournament of Champions
+  megadrive.h: no megadrive.h entry
+  wiki: assets/data/megadrive-titles.txt  [U] title="TNN Bass Tournament of Champions"
+  rom: no rom
+  artwork: assets/images/systems/megadrive/tnn-bass-tournament-of-champions.png
+
+#107  TNN Outdoors Bass Tournament '96
+  megadrive.h: no megadrive.h entry
+  wiki: assets/data/megadrive-titles.txt  [U] title="TNN Outdoors Bass Tournament '96"
+  rom: no rom
+  artwork: assets/images/systems/megadrive/tnn-outdoors-bass-tournament-96.png
+
+[Surf]
+(none — no dedicated surf sports game in the catalog, ROM tree, wiki list, or artwork)
+
+[Olympic]
+
+#108  Olympic Gold
+  note: Official Barcelona 1992 Olympic game (US title: Olympic Gold).
+  megadrive.h: src/systems/megadrive.h  title="Olympic Gold"  declared_rom="Olympic Gold (USA) (En,Fr,De,Es,It,Nl,Pt,Sv).md"  boxartPath="assets/images/systems/megadrive/olympic-gold.png"
+  wiki: assets/data/megadrive-titles.txt  [UJ] title="Olympic Gold"
+  rom: no rom
+  artwork: assets/images/systems/megadrive/olympic-gold.png
+
+#109  Olympic Summer Games
+  megadrive.h: src/systems/megadrive.h  title="Olympic Summer Games"  declared_rom="Olympic Summer Games (USA, Europe).md"  boxartPath="assets/images/systems/megadrive/olympic-summer-games.png"
+  wiki: assets/data/megadrive-titles.txt  [U] title="Olympic Summer Games"
+  rom: no rom
+  artwork: assets/images/systems/megadrive/olympic-summer-games.png
+
+#110  Winter Olympic Games
+  megadrive.h: src/systems/megadrive.h  title="Winter Olympic Games"  declared_rom="Winter Olympic Games (USA) (En,Fr,De,Es,It,Pt,Sv,No).md"  boxartPath="assets/images/systems/megadrive/winter-olympic-games.png"
+  wiki: assets/data/megadrive-titles.txt  [UJ] title="Winter Olympic Games"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/WinterOlympicGames
+      file: /home/vulto/mnt/nso/roms/MegaDrive/WinterOlympicGames/Winter Olympic Games (USA) (En,Fr,De,Es,It,Pt,Sv,No).md
+  artwork: assets/images/systems/megadrive/winter-olympic-games.png
+
+#111  Summer Challenge
+  note: Multi-event Olympic-style championship (The Games: Summer Challenge).
+  megadrive.h: src/systems/megadrive.h  title="Summer Challenge"  declared_rom="Summer Challenge (USA, Europe) (Unl).md"  boxartPath="assets/images/systems/megadrive/summer-challenge.png"
+  wiki: assets/data/megadrive-titles.txt  [U] title="Summer Challenge"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/SummerChallenge
+      file: /home/vulto/mnt/nso/roms/MegaDrive/SummerChallenge/Summer Challenge (USA, Europe) (Unl).md
+  artwork: assets/images/systems/megadrive/summer-challenge.png
+
+#112  Winter Challenge
+  note: Multi-event Olympic-style championship (The Games: Winter Challenge).
+  megadrive.h: src/systems/megadrive.h  title="Winter Challenge"  declared_rom="Winter Challenge (USA, Europe).md"  boxartPath="assets/images/systems/megadrive/winter-challenge.png"
+  wiki: assets/data/megadrive-titles.txt  [U] title="Winter Challenge"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/WinterChallenge
+      file: /home/vulto/mnt/nso/roms/MegaDrive/WinterChallenge/Winter Challenge (USA, Europe).md
+  artwork: assets/images/systems/megadrive/winter-challenge.png
+
+#113  Team USA Basketball
+  note: 1992 Olympic Dream Team basketball; Japan release titled Dream Team USA (same game, two ROM folders if both present).
+  megadrive.h: src/systems/megadrive.h  title="Team USA Basketball"  declared_rom="Team USA Basketball (USA, Europe).md"  boxartPath="assets/images/systems/megadrive/team-usa-basketball.png"
+  wiki: assets/data/megadrive-titles.txt  [UJ] title="Team USA Basketball"  alias="Dream Team USA"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/TeamUSABasketball
+      file: /home/vulto/mnt/nso/roms/MegaDrive/TeamUSABasketball/Team USA Basketball (USA, Europe).md
+    folder: /home/vulto/mnt/nso/roms/MegaDrive/DreamTeamUSA
+      file: /home/vulto/mnt/nso/roms/MegaDrive/DreamTeamUSA/Dream Team USA (Japan).md
+  artwork: assets/images/systems/megadrive/team-usa-basketball.png
+    assets/images/systems/megadrive/dream-team-usa.png
+
+[BORDERLINE]
+These are listed separately so they can be kept or dropped as a group later.
+
+#114  Mutant League Football
+  note: Fantasy/mutant American football (not a standard football/NFL sim).
+  megadrive.h: src/systems/megadrive.h  title="Mutant League Football"  declared_rom="Mutant League Football (USA, Europe).md"  boxartPath="assets/images/systems/megadrive/mutant-league-football.png"
+  wiki: assets/data/megadrive-titles.txt  [UJ] title="Mutant League Football"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/MutantLeagueFootball
+      file: /home/vulto/mnt/nso/roms/MegaDrive/MutantLeagueFootball/Mutant League Football (USA, Europe).md
+  artwork: assets/images/systems/megadrive/mutant-league-football.png
+
+#115  Mutant League Hockey
+  note: Fantasy/mutant hockey (not an NHL sim).
+  megadrive.h: src/systems/megadrive.h  title="Mutant League Hockey"  declared_rom="Mutant League Hockey (USA, Europe).md"  boxartPath="assets/images/systems/megadrive/mutant-league-hockey.png"
+  wiki: assets/data/megadrive-titles.txt  [U] title="Mutant League Hockey"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/MutantLeagueHockey
+      file: /home/vulto/mnt/nso/roms/MegaDrive/MutantLeagueHockey/Mutant League Hockey (USA, Europe).md
+  artwork: assets/images/systems/megadrive/mutant-league-hockey.png
+
+#116  Cyberball
+  note: Futuristic robot American football.
+  megadrive.h: src/systems/megadrive.h  title="Cyberball"  declared_rom="Cyberball (World).md"  boxartPath="assets/images/systems/megadrive/cyberball.png"
+  wiki: assets/data/megadrive-titles.txt  [UJ] title="Cyberball"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/Cyberball
+      file: /home/vulto/mnt/nso/roms/MegaDrive/Cyberball/Cyberball (World).md
+  artwork: assets/images/systems/megadrive/cyberball.png
+
+#117  Powerball
+  note: Futuristic football-like sports; Japanese title is Wrestleball.
+  megadrive.h: src/systems/megadrive.h  title="Powerball"  declared_rom="Powerball (USA).md"  boxartPath="assets/images/systems/megadrive/powerball.png"
+  wiki: assets/data/megadrive-titles.txt  [UJ] title="Powerball"  alias="Wrestleball"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/Powerball
+      file: /home/vulto/mnt/nso/roms/MegaDrive/Powerball/Powerball (USA).md
+  artwork: assets/images/systems/megadrive/powerball.png
+
+#118  Speedball 2: Brutal Deluxe
+  note: Futuristic sports (not a listed category).
+  megadrive.h: src/systems/megadrive.h  title="Speedball 2: Brutal Deluxe"  declared_rom="Speedball 2 - Brutal Deluxe (USA).md"  boxartPath="assets/images/systems/megadrive/speedball-2-brutal-deluxe.png"
+  wiki: assets/data/megadrive-titles.txt  [UJ] title="Speedball 2: Brutal Deluxe"
+  rom: no rom
+  artwork: assets/images/systems/megadrive/speedball-2-brutal-deluxe.png
+
+#119  Coach K College Basketball
+  note: College basketball, not NBA-licensed.
+  megadrive.h: src/systems/megadrive.h  title="Coach K College Basketball"  declared_rom="Coach K College Basketball (USA).md"  boxartPath="assets/images/systems/megadrive/coach-k-college-basketball.png"
+  wiki: assets/data/megadrive-titles.txt  [U] title="Coach K College Basketball"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/CoachKCollegeBasketball
+      file: /home/vulto/mnt/nso/roms/MegaDrive/CoachKCollegeBasketball/Coach K College Basketball (USA).md
+  artwork: assets/images/systems/megadrive/coach-k-college-basketball.png
+
+#120  College Slam
+  note: College basketball, not NBA-licensed.
+  megadrive.h: src/systems/megadrive.h  title="College Slam"  declared_rom="College Slam (USA).md"  boxartPath="assets/images/systems/megadrive/college-slam.png"
+  wiki: assets/data/megadrive-titles.txt  [U] title="College Slam"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/CollegeSlam
+      file: /home/vulto/mnt/nso/roms/MegaDrive/CollegeSlam/College Slam (USA).md
+  artwork: assets/images/systems/megadrive/college-slam.png
+
+#121  Dick Vitale's "Awesome, Baby!" College Hoops
+  note: College basketball, not NBA-licensed.
+  megadrive.h: src/systems/megadrive.h  title="Dick Vitale's "Awesome, Baby!" College Hoops"  declared_rom="Dick Vitale's 'Awesome, Baby!' College Hoops (USA).md"  boxartPath="assets/images/systems/megadrive/dick-vitale-s-awesome-baby-college-hoops.png"
+  wiki: assets/data/megadrive-titles.txt  [U] title="Dick Vitale's "Awesome, Baby!" College Hoops"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/DickVitalesAwesomeBabyCollegeHoops
+      file: /home/vulto/mnt/nso/roms/MegaDrive/DickVitalesAwesomeBabyCollegeHoops/Dick Vitale's 'Awesome, Baby!' College Hoops (USA).md
+  artwork: assets/images/systems/megadrive/dick-vitale-s-awesome-baby-college-hoops.png
+
+#122  Barkley Shut Up and Jam!
+  note: Street/unofficial basketball featuring Charles Barkley; not an NBA-league game.
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/BarkleyShutUpandJam
+      file: /home/vulto/mnt/nso/roms/MegaDrive/BarkleyShutUpandJam/Barkley Shut Up and Jam! (USA, Europe).md
+  artwork: assets/images/systems/megadrive/barkley-shut-up-and-jam.png
+
+#123  Barkley Shut Up and Jam 2
+  note: Street/unofficial basketball featuring Charles Barkley; not an NBA-league game.
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/BarkleyShutUpandJam2
+      file: /home/vulto/mnt/nso/roms/MegaDrive/BarkleyShutUpandJam2/Barkley Shut Up and Jam 2 (USA).md
+  artwork: assets/images/systems/megadrive/barkley-shut-up-and-jam-2.png
+
+#124  Jammit
+  note: Street basketball, not NBA-licensed.
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/Jammit
+      file: /home/vulto/mnt/nso/roms/MegaDrive/Jammit/Jammit (USA).md
+  artwork: assets/images/systems/megadrive/jammit.png
+
+#125  Pat Riley Basketball
+  note: Basketball sim associated with an NBA coach, without an NBA team license.
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/PatRileyBasketball
+      file: /home/vulto/mnt/nso/roms/MegaDrive/PatRileyBasketball/Pat Riley Basketball (USA).md
+  artwork: assets/images/systems/megadrive/pat-riley-basketball.png
+
+#126  David Robinson's Supreme Court
+  note: Basketball featuring an NBA star, without an NBA league/team license.
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/DavidRobinsonsSupremeCourt
+      file: /home/vulto/mnt/nso/roms/MegaDrive/DavidRobinsonsSupremeCourt/David Robinson's Supreme Court (USA, Europe).md
+  artwork: assets/images/systems/megadrive/david-robinson-s-supreme-court.png
+
+#127  Double Dribble: The Playoff Edition
+  note: Konami basketball, not NBA-licensed.
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/DoubleDribbleThePlayoffEdition
+      file: /home/vulto/mnt/nso/roms/MegaDrive/DoubleDribbleThePlayoffEdition/Double Dribble - The Playoff Edition (USA).md
+  artwork: assets/images/systems/megadrive/double-dribble-the-playoff-edition.png
+
+#128  NCAA Final Four Basketball
+  note: College basketball, not NBA-licensed.
+  megadrive.h: no megadrive.h entry
+  wiki: assets/data/megadrive-titles.txt  [U] title="NCAA Final Four Basketball"
+  rom: no rom
+  artwork: assets/images/systems/megadrive/ncaa-final-four-basketball.png
+
+#129  From TV Animation Slam Dunk: Kyōgō Makkō Taiketsu!
+  note: Anime basketball (Slam Dunk), not NBA-licensed.
+  megadrive.h: no megadrive.h entry
+  wiki: assets/data/megadrive-titles.txt  [J] title="From TV Animation Slam Dunk: Kyōgō Makkō Taiketsu!"
+  rom: no rom
+  artwork: assets/images/systems/megadrive/from-tv-animation-slam-dunk-ky-g-makk-taiketsu.png
+
+#130  Hit the Ice
+  note: Hockey under a fictional VHL license, not NHL.
+  megadrive.h: no megadrive.h entry
+  wiki: assets/data/megadrive-titles.txt  [U] title="Hit the Ice"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/HittheIceVHLTheOfficialVideoHockeyLeague
+      file: /home/vulto/mnt/nso/roms/MegaDrive/HittheIceVHLTheOfficialVideoHockeyLeague/Hit the Ice - VHL - The Official Video Hockey League (USA).md
+  artwork: assets/images/systems/megadrive/hit-the-ice.png
+
+#131  Brett Hull Hockey '95
+  note: Hockey with a star player (NHLPA-style), not titled as an NHL team-license game.
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/BrettHullHockey95
+      file: /home/vulto/mnt/nso/roms/MegaDrive/BrettHullHockey95/Brett Hull Hockey '95 (USA).md
+  artwork: assets/images/systems/megadrive/brett-hull-hockey-95.png
+
+#132  Mario Lemieux Hockey
+  note: Hockey with a star player, not titled as an NHL game.
+  megadrive.h: no megadrive.h entry
+  wiki: no megadrive-titles.txt entry
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/MarioLemieuxHockey
+      file: /home/vulto/mnt/nso/roms/MegaDrive/MarioLemieuxHockey/Mario Lemieux Hockey (USA, Europe).md
+  artwork: assets/images/systems/megadrive/mario-lemieux-hockey.png
+
+#133  Shaq Fu
+  note: Fighting game starring an NBA player; not basketball, boxing, or wrestling.
+  megadrive.h: src/systems/megadrive.h  title="Shaq Fu"  declared_rom="Shaq-Fu (USA, Europe).md"  boxartPath="assets/images/systems/megadrive/shaq-fu.png"
+  wiki: assets/data/megadrive-titles.txt  [U] title="Shaq Fu"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/ShaqFu
+      file: /home/vulto/mnt/nso/roms/MegaDrive/ShaqFu/Shaq-Fu (USA, Europe).md
+  artwork: assets/images/systems/megadrive/shaq-fu.png
+
+#134  Greendog: The Beached Surfer Dude!
+  note: Platformer with a surfer theme; not a surf sports game.
+  megadrive.h: src/systems/megadrive.h  title="Greendog: The Beached Surfer Dude!"  declared_rom="Greendog - The Beached Surfer Dude! (USA, Europe).md"  boxartPath="assets/images/systems/megadrive/greendog-the-beached-surfer-dude.png"
+  wiki: assets/data/megadrive-titles.txt  [U] title="Greendog: The Beached Surfer Dude!"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/GreendogTheBeachedSurferDude
+      file: /home/vulto/mnt/nso/roms/MegaDrive/GreendogTheBeachedSurferDude/Greendog - The Beached Surfer Dude! (USA, Europe).md
+  artwork: assets/images/systems/megadrive/greendog-the-beached-surfer-dude.png
+
+#135  Izzy's Quest for the Olympic Rings
+  note: Platformer starring the Atlanta 1996 mascot; not an Olympic sports game.
+  megadrive.h: src/systems/megadrive.h  title="Izzy's Quest for the Olympic Rings"  declared_rom="Izzy's Quest for the Olympic Rings (USA, Europe).md"  boxartPath="assets/images/systems/megadrive/izzy-s-quest-for-the-olympic-rings.png"
+  wiki: assets/data/megadrive-titles.txt  [U] title="Izzy's Quest for the Olympic Rings"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/IzzysQuestfortheOlympicRings
+      file: /home/vulto/mnt/nso/roms/MegaDrive/IzzysQuestfortheOlympicRings/Izzy's Quest for the Olympic Rings (USA, Europe).md
+  artwork: assets/images/systems/megadrive/izzy-s-quest-for-the-olympic-rings.png
+
+#136  California Games
+  note: Multi-sport compilation that includes surfing (also skating, etc.).
+  megadrive.h: src/systems/megadrive.h  title="California Games"  declared_rom="California Games (USA, Europe).md"  boxartPath="assets/images/systems/megadrive/california-games.png"
+  wiki: assets/data/megadrive-titles.txt  [U] title="California Games"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/CaliforniaGames
+      file: /home/vulto/mnt/nso/roms/MegaDrive/CaliforniaGames/California Games (USA, Europe).md
+  artwork: assets/images/systems/megadrive/california-games.png
+
+#137  The Aquatic Games Starring James Pond and The Aquabats
+  note: Multi-sport parody (James Pond), not a real Olympic/sports sim.
+  megadrive.h: no megadrive.h entry
+  wiki: assets/data/megadrive-titles.txt  [U] title="The Aquatic Games Starring James Pond and The Aquabats"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/AquaticGamesStarringJamesPondandtheAquabatsThe
+      file: /home/vulto/mnt/nso/roms/MegaDrive/AquaticGamesStarringJamesPondandtheAquabatsThe/Aquatic Games Starring James Pond and the Aquabats, The (USA, Europe).md
+  artwork: assets/images/systems/megadrive/the-aquatic-games-starring-james-pond-and-the-aquabats.png
+
+#138  American Gladiators
+  note: TV sports-competition game; not one of the listed leagues/sports.
+  megadrive.h: src/systems/megadrive.h  title="American Gladiators"  declared_rom="American Gladiators (USA).md"  boxartPath="assets/images/systems/megadrive/american-gladiators.png"
+  wiki: assets/data/megadrive-titles.txt  [U] title="American Gladiators"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/AmericanGladiators
+      file: /home/vulto/mnt/nso/roms/MegaDrive/AmericanGladiators/American Gladiators (USA).md
+  artwork: assets/images/systems/megadrive/american-gladiators.png
+
+#139  Beast Wrestler
+  note: Monster/beast wrestling, not human pro wrestling or WWF.
+  megadrive.h: no megadrive.h entry
+  wiki: assets/data/megadrive-titles.txt  [UJ] title="Beast Wrestler"
+  rom: no rom
+  artwork: assets/images/systems/megadrive/beast-wrestler.png
+
+#140  Aah! Harimanada
+  note: Sumo; related to wrestling but not pro wrestling/WWF.
+  megadrive.h: no megadrive.h entry
+  wiki: assets/data/megadrive-titles.txt  [J] title="Aah! Harimanada"
+  rom: no rom
+  artwork: assets/images/systems/megadrive/aah-harimanada.png
+
+#141  Best of the Best: Championship Karate
+  note: Karate/kickboxing fighter (Japanese title: The Kick Boxing); not boxing or wrestling.
+  megadrive.h: src/systems/megadrive.h  title="Best of the Best: Championship Karate"  declared_rom="Best of the Best - Championship Karate (USA).md"  boxartPath="assets/images/systems/megadrive/best-of-the-best-championship-karate.png"
+  wiki: assets/data/megadrive-titles.txt  [UJ] title="Best of the Best: Championship Karate"  alias="The Kick Boxing"
+  rom: folder: /home/vulto/mnt/nso/roms/MegaDrive/BarkleyShutUpandJam
+      file: /home/vulto/mnt/nso/roms/MegaDrive/BarkleyShutUpandJam/Barkley Shut Up and Jam! (USA, Europe).md
+  artwork: assets/images/systems/megadrive/best-of-the-best-championship-karate.png

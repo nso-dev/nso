@@ -4342,7 +4342,7 @@ static void ScrapeMenu_Advance(void)
 
         {
             char prog[160];
-            snprintf(prog, sizeof(prog), "%s  %d/%d", title, scrapeGame + 1, count);
+            snprintf(prog, sizeof(prog), "%.130s  %d/%d", title, scrapeGame + 1, count);
             Msg_Set(&scrapeMsg, S_RAW, 0, prog);
         }
         if (!rel || rel[0] == '\0') {

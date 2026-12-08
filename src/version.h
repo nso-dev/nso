@@ -193,6 +193,21 @@ static void Version_Copy(char *dst, size_t n, const char *s)
     dst[len] = '\0';
 }
 
+static void Version_AppendText(char *dst, size_t n, const char *s)
+{
+    size_t used = 0, len;
+    if (!dst || n == 0 || !s) return;
+    while (used < n && dst[used]) used++;
+    if (used == n) {
+        dst[n - 1] = '\0';
+        used = n - 1;
+    }
+    len = strlen(s);
+    if (len > n - used - 1) len = n - used - 1;
+    memcpy(dst + used, s, len);
+    dst[used + len] = '\0';
+}
+
 static int Version_EqFold(const char *a, const char *b)
 {
     if (!a || !b) return 0;
@@ -801,10 +816,11 @@ static void Version_ParseOne(const char *src, const char *sysId, char *base, siz
                 Version_CleanSpaces(work);
                 if (Version_IsDiscTag(tag)) {
                     char tmp[512];
-                    if (keep[0])
-                        snprintf(tmp, sizeof(tmp), "(%s) %s", tag, keep);
-                    else
-                        snprintf(tmp, sizeof(tmp), "(%s)", tag);
+                    snprintf(tmp, sizeof(tmp), "(%s)", tag);
+                    if (keep[0]) {
+                        Version_AppendText(tmp, sizeof(tmp), " ");
+                        Version_AppendText(tmp, sizeof(tmp), keep);
+                    }
                     Version_Copy(keep, sizeof(keep), tmp);
                 } else if (!Version_Classify(tag, sysId, bits) && !Version_TakeHackName(tag, bits)) {
                     if (tag[0] && !bits->hackName[0]) {
@@ -818,10 +834,11 @@ static void Version_ParseOne(const char *src, const char *sysId, char *base, siz
         if (Version_TakeTrailingBracket(work, tag, sizeof(tag))) {
             if (Version_IsDiscTag(tag)) {
                 char tmp[256];
-                if (keep[0])
-                    snprintf(tmp, sizeof(tmp), "(%s) %s", tag, keep);
-                else
-                    snprintf(tmp, sizeof(tmp), "(%s)", tag);
+                snprintf(tmp, sizeof(tmp), "(%s)", tag);
+                if (keep[0]) {
+                    Version_AppendText(tmp, sizeof(tmp), " ");
+                    Version_AppendText(tmp, sizeof(tmp), keep);
+                }
                 Version_Copy(keep, sizeof(keep), tmp);
             } else if (!Version_Classify(tag, sysId, bits) && !Version_TakeHackName(tag, bits)) {
                 if (tag[0] && !bits->hackName[0]) {
@@ -849,8 +866,9 @@ static void Version_ParseOne(const char *src, const char *sysId, char *base, siz
     }
     if (keep[0]) {
         char tmp[512];
-        if (work[0]) snprintf(tmp, sizeof(tmp), "%s %s", work, keep);
-        else Version_Copy(tmp, sizeof(tmp), keep);
+        Version_Copy(tmp, sizeof(tmp), work);
+        if (work[0]) Version_AppendText(tmp, sizeof(tmp), " ");
+        Version_AppendText(tmp, sizeof(tmp), keep);
         Version_Copy(work, sizeof(work), tmp);
         Version_CleanSpaces(work);
     }

@@ -31,7 +31,9 @@ int main(void)
     CHECK(PortGet_ForRepoDir("repos/nes/openmadoola") == NULL);
     CHECK(PortGet_ForModule("systems/nes/smbr", "libsmbrmod.so") == a);
     CHECK(PortGet_ForModule("systems/nes/smbr", "build/libsmbrmod.so") == NULL);
-    CHECK(a && strcmp(a->gameUrl, "nso-smbr-source.tar.gz") == 0);
+    CHECK(a && strcmp(a->gameUrl,
+        "https://github.com/nso-dev/smbr/archive/9ac56cee207d6af56292c9d26e35bb10b1301a11.tar.gz") == 0);
+    CHECK(a && strlen(a->gameSha256) == 64);
     CHECK(a && a->build == 1 && a->sourceDir && strcmp(a->sourceDir, "repos/nes/smbr") == 0);
     CHECK(PortGet_ForModule("systems/nes/mm3", "build/libmm3mod.so") == NULL);
     CHECK(PortGet_Url("https://github.com/Vulto/nso/releases/download/", "0.2.2", a, url, sizeof(url)));
