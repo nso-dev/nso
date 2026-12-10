@@ -17,6 +17,9 @@ All notable changes to NSO. Newest first. Versions follow the Git tags.
   taught buttons, so any pad drives the menus (raw `/dev/input/js*` when raylib can't
   read it). Tiles and the main pad indicator (bottom left) show the type's icon.
   `config/nso.cfg` is no longer cut at 4 KB when a setting is saved.
+- **Search for Controllers lists only gamepads.** Bluetooth devices that BlueZ does not
+  report as a gamepad or joystick (its Icon `input-gaming`, a Peripheral Class of Device with
+  the joystick / gamepad minor, or the joystick / gamepad GAP Appearance) are left out.
 - **One NSO at a time.** A second NSO sees the lock file in `$XDG_RUNTIME_DIR` and exits.
   `./nobuild test` closes a running NSO first (SIGTERM, so it ends through its own cleanup and
   closes a running game; SIGKILL after 5 s). SIGTERM, SIGHUP and SIGINT end NSO the same way.
