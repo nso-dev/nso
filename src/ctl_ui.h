@@ -37,7 +37,15 @@ enum { CTL_VIEW_MAIN = 0, CTL_VIEW_GRIP, CTL_VIEW_BT, CTL_VIEW_MAP, CTL_VIEW_TEA
 enum { CTL_ROW_GRIP = 0, CTL_ROW_SEARCH, CTL_ROW_MAPPING, CTL_ROW_COUNT };
 static bool ctlOpen;
 static int ctlView, ctlRow;
-static int ctlGripSlot[CTL_PADS], ctlGripNext;
+static unsigned ctlGripPress[CTRL_MAX];   /* js press count when Change Grip/Order started / last looked */
+static int ctlGripSlot[CTRL_MAX];   /* device (ctlDev) -> the slot it took in Change Grip/Order, 0 none */
+static int ctlGripNext;
+/* The controllers shown (bottom bar on every screen, Controllers tiles, tips): the joystick devices Linux
+ * has now, /dev/input/jsN (ctlDev), by ctlDev index. Not raylib's gamepad slots: GLFW counts any evdev
+ * device with absolute axes (keyboards, mice, touchpads) as a joystick and keeps only 4 slots, so with
+ * such peripherals the real pads never get a slot, and a peripheral's slot never goes away. */
+static int ctlDevPlayer[CTRL_MAX];   /* device -> player 1..4, 0 none */
+static bool ctlDevHere[CTRL_MAX];    /* its js node still opens (checked every frame) */
 static char ctlMsg[160];
 static double ctlMsgUntil;
 
@@ -64,6 +72,8 @@ static double ctlTeachUntil;
 /* ---- data ---- */
 
 static void Ctl_ApplyMappings(void);
+static void Ctl_AssignDevPlayers(void);
+static void Ctl_DevCheck(void);
 
 static void Ctl_LoadDb(void) {
     char cfg[2112];
@@ -183,6 +193,41 @@ static void Ctl_Rescan(void) {
     }
     Ctl_ApplyMappings();
     Ctl_Match();
+    Ctl_AssignDevPlayers();
+    Ctl_DevCheck();
+}
+
+/* The players of the js devices, from their saved slots (Change Grip/Order), else js order. */
+static void Ctl_AssignDevPlayers(void) {
+    int saved[CTRL_MAX], idx[CTRL_MAX], pl[CTRL_MAX];
+    for (int d = 0; d < ctlDevN; d++) {
+        const CtrlRec *r = Ctrl_DbFind(&ctlDb, ctlDev[d].uid, false);
+        saved[d] = r ? r->player : 0;
+        idx[d] = d;
+    }
+    Ctrl_AssignPlayers(saved, idx, ctlDevN, pl);
+    for (int d = 0; d < ctlDevN; d++) ctlDevPlayer[d] = pl[d];
+}
+
+/* Whether the device's js node still opens: a pad that was powered down or unplugged is gone at once,
+ * without waiting for the next scan. */
+static bool Ctl_JsExists(int js) {
+    char path[64];
+    int fd;
+    snprintf(path, sizeof(path), "/dev/input/js%d", js);
+    fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+    if (fd < 0) return false;
+    close(fd);
+    return true;
+}
+
+static void Ctl_DevCheck(void) {
+    for (int d = 0; d < ctlDevN; d++) ctlDevHere[d] = Ctl_JsExists(ctlDev[d].js);
+    for (int js = 0; js < 32; js++) {   /* a js node not in the list yet: scan now, not at the next second */
+        bool known = false;
+        for (int d = 0; d < ctlDevN && !known; d++) known = ctlDev[d].js == js;
+        if (!known && Ctl_JsExists(js)) { ctlNextScan = 0.0; break; }
+    }
 }
 
 /* Equal names: the pad pressed within 0.15 s of exactly one js device's press is that device. */
@@ -303,23 +348,17 @@ static void Ctl_Tick(void) {
         main = Ctl_MainDev();
         N64Pad_PreferJs(main >= 0 ? ctlDev[main].js : -1);
     }
+    Ctl_DevCheck();
     Ctl_Learn();
     Ctl_NavTick();
     Ctl_RawTick();
 }
 
-static int Ctl_PlayerOfPad(int gp) {
-    if (gp < 0 || gp >= CTL_PADS) return 0;
-    return ctlPadPlayer[gp] ? ctlPadPlayer[gp] : Nso_PadPlayerFromIndex(gp);
-}
-
 /* The pad's level: its sysfs power_supply (ctrl.h), else BlueZ's Battery1 for its address (bluez.h,
  * while the screen is open); -1 unknown. */
-static int Ctl_BatteryOfPad(int gp) {
-    const CtrlDev *d;
-    if (gp < 0 || gp >= CTL_PADS || ctlPadDev[gp] < 0) return -1;
-    d = &ctlDev[ctlPadDev[gp]];
-    return d->battery >= 0 ? d->battery : Bz_Battery(d->uniq);
+static int Ctl_BatteryOfDev(int d) {
+    if (d < 0 || d >= ctlDevN) return -1;
+    return ctlDev[d].battery >= 0 ? ctlDev[d].battery : Bz_Battery(ctlDev[d].uniq);
 }
 
 static int Ctl_PadOfPlayer(int player) {
@@ -330,10 +369,6 @@ static int Ctl_PadOfPlayer(int player) {
 static int Ctl_DevOfPlayer(int player) {
     int p = Ctl_PadOfPlayer(player);
     return p >= 0 ? ctlPadDev[p] : -1;
-}
-
-static int Ctl_TypeOfPad(int gp) {
-    return gp >= 0 && gp < CTL_PADS && IsGamepadAvailable(gp) ? Ctl_TypeOfDev(ctlPadDev[gp]) : CTRL_TYPE_GENERIC;
 }
 
 /* The first connected pad detected as an N64 one (-1 none): the N64 hint bar and notice. */
@@ -537,25 +572,25 @@ static void Ctl_Close(void) {
     SetExitKey(KEY_ESCAPE);
 }
 
-/* The connected pads in player order (raylib indexes); the count. */
+/* The connected controllers in player order (ctlDev indexes); the count. Only js devices that exist now. */
 static int Ctl_Pads(int out[CTL_PADS]) {
     int n = 0;
-    for (int pl = 1; pl <= 4; pl++)
-        for (int p = 0; p < CTL_PADS; p++)
-            if (IsGamepadAvailable(p) && Ctl_PlayerOfPad(p) == pl) { out[n++] = p; break; }
-    for (int p = 0; p < CTL_PADS; p++) {   /* past 4 players: still listed */
+    for (int pl = 1; pl <= CTRL_PLAYERS; pl++)
+        for (int d = 0; d < ctlDevN; d++)
+            if (ctlDevHere[d] && ctlDevPlayer[d] == pl) { out[n++] = d; break; }
+    for (int d = 0; d < ctlDevN && n < CTL_PADS; d++) {   /* past 4 players: still listed */
         bool in = false;
-        for (int i = 0; i < n; i++) if (out[i] == p) in = true;
-        if (!in && IsGamepadAvailable(p) && n < CTL_PADS) out[n++] = p;
+        for (int i = 0; i < n; i++) if (out[i] == d) in = true;
+        if (!in && ctlDevHere[d]) out[n++] = d;
     }
     return n;
 }
 
 /* The player a pad shows on the Controllers screen: in Change Grip/Order the slot it just took (0 = none
  * yet), else its player. */
-static int Ctl_BarPlayer(int gp) {
-    if (gp < 0 || gp >= CTL_PADS) return 0;
-    return ctlOpen && ctlView == CTL_VIEW_GRIP ? ctlGripSlot[gp] : Ctl_PlayerOfPad(gp);
+static int Ctl_BarPlayer(int d) {
+    if (d < 0 || d >= ctlDevN) return 0;
+    return ctlOpen && ctlView == CTL_VIEW_GRIP ? ctlGripSlot[d] : ctlDevPlayer[d];
 }
 
 /* The bottom bar's pads: the connected pads left to right in player order. In Change Grip/Order the pads
@@ -579,17 +614,17 @@ static int Ctl_BarPads(int out[CTL_PADS]) {
 static CtlTip ctlTipQ[CTL_PADS * 2];
 static int ctlTipN;
 static double ctlTipUntil;
-static bool ctlTipBase, ctlTipShowing, ctlTipSeen[CTL_PADS];
-static char ctlTipSeenName[CTL_PADS][128];
-static int ctlTipSeenPlayer[CTL_PADS], ctlTipSeenType[CTL_PADS];
+static bool ctlTipBase, ctlTipShowing;
 
-static int Ctl_TipType(int gp, const char *name) {
-    int type = Ctl_TypeOfPad(gp);
-    if (type == CTRL_TYPE_GENERIC) {   /* its js device is not matched: the type from the pad's name */
-        Ctl_WordsInit();
-        type = Ctrl_TypeOfName(name, ctlWords, ctlWordsN);
-    }
-    return type;
+/* The controllers seen on the last check, by uid (a ctlDev index moves when another device leaves). */
+#define CTL_TIP_SEEN 16
+typedef struct { char uid[96], name[128]; int player, type; } CtlSeen;
+static CtlSeen ctlTipSeen[CTL_TIP_SEEN];
+static int ctlTipSeenN;
+
+static int Ctl_SeenFind(const char *uid) {
+    for (int i = 0; i < ctlTipSeenN; i++) if (!strcmp(ctlTipSeen[i].uid, uid)) return i;
+    return -1;
 }
 
 static void Ctl_TipQueue(const char *name, int player, int type, bool gone) {
@@ -602,57 +637,65 @@ static void Ctl_TipQueue(const char *name, int player, int type, bool gone) {
     t->gone = gone;
 }
 
-static void Ctl_TipPush(int gp) {
-    const char *name = IsGamepadAvailable(gp) ? GetGamepadName(gp) : NULL;
-    Ctl_TipQueue(name, Ctl_PlayerOfPad(gp), Ctl_TipType(gp, name), false);
+static void Ctl_TipPush(int d) {
+    if (d < 0 || d >= ctlDevN) return;
+    Ctl_TipQueue(ctlDev[d].name, ctlDevPlayer[d], Ctl_TypeOfDev(d), false);
 }
 
 static void Ctl_TipPoll(void) {
-    int pads[CTL_PADS], n = Ctl_Pads(pads);
-    bool now[CTL_PADS] = { false }, fresh[CTL_PADS] = { false }, left[CTL_PADS] = { false };
-    const char *name[CTL_PADS] = { NULL };
+    int pads[CTL_PADS], n;
+    CtlSeen now[CTL_TIP_SEEN];
+    int nowN = 0;
     bool rescan = false;
-    for (int i = 0; i < n; i++) {
-        int p = pads[i];
-        now[p] = true;
-        name[p] = GetGamepadName(p);
+    Ctl_DevCheck();
+    n = Ctl_Pads(pads);
+    for (int i = 0; i < n && nowN < CTL_TIP_SEEN; i++) {
+        int d = pads[i], k = Ctl_SeenFind(ctlDev[d].uid);
+        CtlSeen *e = &now[nowN++];
+        Ctrl_Copy(e->uid, sizeof(e->uid), ctlDev[d].uid);
+        Ctrl_Copy(e->name, sizeof(e->name), ctlDev[d].name);
+        e->player = ctlDevPlayer[d];   /* kept current while the pad is connected */
+        e->type = k >= 0 ? ctlTipSeen[k].type : Ctl_TypeOfDev(d);
+        if (k < 0) rescan = true;
     }
-    for (int p = 0; p < CTL_PADS; p++) {
-        bool renamed = now[p] && ctlTipSeen[p] && strcmp(name[p] ? name[p] : "", ctlTipSeenName[p]) != 0;
-        if (now[p] != ctlTipSeen[p] || renamed) rescan = true;
-        if (ctlTipSeen[p] && (!now[p] || renamed)) left[p] = true;    /* the pad that was in this slot left */
+    for (int k = 0; k < ctlTipSeenN; k++) {
+        bool here = false;
+        for (int i = 0; i < nowN; i++) if (!strcmp(now[i].uid, ctlTipSeen[k].uid)) here = true;
+        if (!here) rescan = true;
     }
-    if (rescan) Ctl_Rescan();   /* match the pads to their devices now, for their player and type */
-    n = Ctl_Pads(pads);         /* player order after the match */
-    for (int i = 0; i < n; i++) {
-        int p = pads[i];
-        const char *nm = GetGamepadName(p) ? GetGamepadName(p) : "";
-        if (!ctlTipSeen[p] || strcmp(nm, ctlTipSeenName[p]) != 0) fresh[p] = true;
+    if (rescan) {   /* the device list itself, for the types */
+        Ctl_Rescan();
+        n = Ctl_Pads(pads);
+        nowN = 0;
+        for (int i = 0; i < n && nowN < CTL_TIP_SEEN; i++) {
+            int d = pads[i];
+            CtlSeen *e = &now[nowN++];
+            Ctrl_Copy(e->uid, sizeof(e->uid), ctlDev[d].uid);
+            Ctrl_Copy(e->name, sizeof(e->name), ctlDev[d].name);
+            e->player = ctlDevPlayer[d];
+            e->type = Ctl_TypeOfDev(d);
+        }
     }
     if (ctlTipBase) {
-        for (int p = 0; p < CTL_PADS; p++)   /* disconnects: what the slot showed while the pad was there */
-            if (left[p]) Ctl_TipQueue(ctlTipSeenName[p], ctlTipSeenPlayer[p], ctlTipSeenType[p], true);
-        for (int i = 0; i < n; i++)
-            if (fresh[pads[i]]) Ctl_TipPush(pads[i]);
+        for (int k = 0; k < ctlTipSeenN; k++) {   /* disconnects: what it showed while it was there */
+            bool here = false;
+            for (int i = 0; i < nowN; i++) if (!strcmp(now[i].uid, ctlTipSeen[k].uid)) here = true;
+            if (!here) Ctl_TipQueue(ctlTipSeen[k].name, ctlTipSeen[k].player, ctlTipSeen[k].type, true);
+        }
+        for (int i = 0; i < nowN; i++)
+            if (Ctl_SeenFind(now[i].uid) < 0)
+                Ctl_TipQueue(now[i].name, now[i].player, now[i].type, false);
     }
     ctlTipBase = true;
-    for (int p = 0; p < CTL_PADS; p++) {
-        ctlTipSeen[p] = now[p];
-        if (!now[p]) { ctlTipSeenName[p][0] = '\0'; continue; }
-        if (fresh[p] || !ctlTipSeenName[p][0] || left[p]) {
-            const char *nm = GetGamepadName(p) ? GetGamepadName(p) : "";
-            snprintf(ctlTipSeenName[p], sizeof ctlTipSeenName[p], "%s", nm);
-            ctlTipSeenType[p] = Ctl_TipType(p, nm);
-        }
-        ctlTipSeenPlayer[p] = Ctl_PlayerOfPad(p);   /* kept current while the pad is connected */
-    }
+    memcpy(ctlTipSeen, now, (size_t)nowN * sizeof now[0]);
+    ctlTipSeenN = nowN;
 }
 
 /* The tip being shown (false: none). The next queued one starts when this one ends. */
 static bool Ctl_TipCurrent(const CtlTip **out) {
     double now = GetTime();
     if (ctlTipShowing && now >= ctlTipUntil) {
-        memmove(&ctlTipQ[0], &ctlTipQ[1], (size_t)(ctlTipN - 1) * sizeof ctlTipQ[0]);
+            memmove(&ctlTipQ[0], &ctlTipQ[1], (size_t)(ctlTipN - 1) * sizeof ctlTipQ[0]);
         ctlTipN--;
         ctlTipShowing = false;
     }
@@ -671,11 +714,11 @@ static void Ctl_GripFinish(void) {
     for (int i = 0; i < ctlDb.n; i++) {   /* a pad not here keeps its slot unless one here took it */
         bool here = false;
         for (int j = 0; j < n; j++)
-            if (ctlPadDev[pads[j]] >= 0 && strcmp(ctlDev[ctlPadDev[pads[j]]].uid, ctlDb.r[i].uid) == 0) here = true;
+            if (strcmp(ctlDev[pads[j]].uid, ctlDb.r[i].uid) == 0) here = true;
         for (int j = 0; j < n && !here; j++) if (ctlGripSlot[pads[j]] == ctlDb.r[i].player) ctlDb.r[i].player = 0;
     }
     for (int i = 0; i < n; i++) {
-        int d = ctlPadDev[pads[i]];
+        int d = pads[i];
         CtrlRec *r = d >= 0 ? Ctrl_DbFind(&ctlDb, ctlDev[d].uid, true) : NULL;
         if (!r) continue;
         r->player = ctlGripSlot[pads[i]];
@@ -683,6 +726,7 @@ static void Ctl_GripFinish(void) {
     }
     Ctl_SaveDb();
     Ctl_Match();
+    Ctl_AssignDevPlayers();
     ctlView = CTL_VIEW_MAIN;
     Sfx_Play(SFX_CLICK);
 }
@@ -692,22 +736,18 @@ static void Ctl_GripInput(void) {
         Ctl_GripFinish();
         return;
     }
-    for (int p = 0; p < CTL_PADS; p++) {
-        if (!IsGamepadAvailable(p)) continue;
-        if (ctlGripSlot[p]) {
-            if (IsGamepadButtonPressed(p, NSO_BTN_B)) { Ctl_GripFinish(); return; }
-            continue;
-        }
-        for (int b = 1; b <= GAMEPAD_BUTTON_RIGHT_THUMB; b++) {
-            if (!IsGamepadButtonPressed(p, b)) continue;
-            if (ctlGripNext <= CTRL_PLAYERS) { ctlGripSlot[p] = ctlGripNext++; Sfx_Play(SFX_PLUCK); }
-            break;
-        }
+    for (int d = 0; d < ctlDevN; d++) {
+        unsigned c = JsPad_Presses(ctlDev[d].js);
+        bool pressed = c != ctlGripPress[d];
+        ctlGripPress[d] = c;
+        if (!ctlDevHere[d] || !pressed) continue;
+        if (ctlGripSlot[d]) { Ctl_GripFinish(); return; }   /* a pad that took a slot: its next press ends */
+        if (ctlGripNext <= CTRL_PLAYERS) { ctlGripSlot[d] = ctlGripNext++; Sfx_Play(SFX_PLUCK); }
     }
 }
 
 static void Ctl_TeachStart(int gp) {
-    int d = gp >= 0 && gp < CTL_PADS ? ctlPadDev[gp] : -1, kind, idx;
+    int d = gp >= 0 && gp < ctlDevN ? gp : -1, kind, idx;
     if (d < 0) return;
     JsPad_Open();
     JsPad_Update();
@@ -820,7 +860,7 @@ static void Ctl_Input(bool up, bool down, bool left, bool right, bool ok, bool b
     if (!ok) return;
     Sfx_Play(SFX_CLICK);
     if (ctlRow == CTL_ROW_GRIP) {
-        for (int p = 0; p < CTL_PADS; p++) ctlGripSlot[p] = 0;
+        for (int d = 0; d < CTRL_MAX; d++) { ctlGripSlot[d] = 0; ctlGripPress[d] = JsPad_Presses(ctlDev[d].js); }
         ctlGripNext = 1;
         ctlView = CTL_VIEW_GRIP;
     } else if (ctlRow == CTL_ROW_SEARCH) {
@@ -1020,7 +1060,7 @@ static void Ctl_DrawPlayerBar(float cx0, float bot, float boxW, float boxH, floa
     int bp[CTL_PADS], bn = Ctl_BarPads(bp);
     for (int i = 0; i < bn; i++) {
         float cx = cx0 + (float)i * step;
-        int type = Ctl_TypeOfPad(bp[i]);
+        int type = Ctl_TypeOfDev(bp[i]);
         Ctl_DrawLeds(cx, bot - boxH - ledGap - sq, sq, g, Ctl_BarPlayer(bp[i]));
         if (scale > 0.0f) Ctl_DrawTypeNative(cx, bot, scale, type, bg);
         else Ctl_DrawType((Rectangle){ cx - boxW * 0.5f, bot - boxH, boxW, boxH }, type, false, bg);
@@ -1098,17 +1138,17 @@ static void Ctl_Draw(float sw, float sh) {
         Rectangle t = { left + (float)col * (tileW + tileGap), i < 0 ? row0 : row1, tileW, tileH };
         Rectangle art = { t.x, t.y + 58.0f * k, t.width, 92.0f * k };   /* the player squares go above it, the battery below */
         bool gripSet = ctlView == CTL_VIEW_GRIP && gp >= 0 && ctlGripSlot[gp];
-        int player = gp < 0 ? 0 : ctlView == CTL_VIEW_GRIP ? ctlGripSlot[gp] : Ctl_PlayerOfPad(gp);
+        int player = gp < 0 ? 0 : Ctl_BarPlayer(gp);
         DrawRectangleRounded(t, 0.08f, 12, CTL_CARD);
         if ((ctlView == CTL_VIEW_MAP || ctlView == CTL_VIEW_TEACH) && i == ctlMapPad && i >= 0) DrawRectangleRoundedLinesEx(t, 0.08f, 12, 3.0f * k, MENU_BAR_LABEL_COL);
         if (gp < 0) Ctl_DrawKeyboard(art, MENU_BAR_ICON_COL);
-        else Ctl_DrawType(art, Ctl_TypeOfPad(gp), ctlView == CTL_VIEW_GRIP && !gripSet, CTL_CARD);
-        const char *name = gp < 0 ? T(S_CTL_KEYBOARD) : GetGamepadName(gp);
+        else Ctl_DrawType(art, Ctl_TypeOfDev(gp), ctlView == CTL_VIEW_GRIP && !gripSet, CTL_CARD);
+        const char *name = gp < 0 ? T(S_CTL_KEYBOARD) : ctlDev[gp].name;
         const char *fit = Ctl_Fit(f, name, fs * 0.8f, t.width - 24.0f * k);
         Vector2 m = MeasureTextEx(f, fit, fs * 0.8f, 0.0f);
         DrawTextEx(f, fit, (Vector2){ t.x + (t.width - m.x) * 0.5f, t.y + 212.0f * k }, fs * 0.8f, 0.0f, WHITE);
         if (gp >= 0) {
-            int bat = Ctl_BatteryOfPad(gp);
+            int bat = Ctl_BatteryOfDev(gp);
             Ctl_DrawLeds(t.x + t.width * 0.5f, t.y + 26.0f * k, 16.0f * k, 8.0f * k, player);
             if (bat >= 0) Ctl_DrawBattery(t.x + t.width * 0.5f, t.y + 166.0f * k, k, bat);
         }
