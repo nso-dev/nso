@@ -385,6 +385,19 @@ static int time_is_after(struct timespec a, struct timespec b)
     return a.tv_sec > b.tv_sec || (a.tv_sec == b.tv_sec && a.tv_nsec > b.tv_nsec);
 }
 
+/* 1 when path is one of the mupen64plus build outputs in mupen_bins (compared by device and inode, so the
+ * versioned library behind the SONAME symlink counts too). */
+static int is_mupen_output(Cstr path)
+{
+    struct stat st, output_stat;
+    if (stat(path, &st) < 0) return 0;
+    for (size_t i = 0; mupen_bins[i]; ++i) {
+        if (stat(mupen_bins[i], &output_stat) == 0 &&
+            output_stat.st_dev == st.st_dev && output_stat.st_ino == st.st_ino) return 1;
+    }
+    return 0;
+}
+
 /* Raises *newest (zero-initialized by the caller) to the modification time of the newest file under
  * directory, skipping the build outputs of the mupen64plus projects (git metadata, the make _obj
  * directories and the GLideN64 cmake build directory). */
@@ -401,7 +414,7 @@ static void newest_source_time(Cstr directory, struct timespec *newest)
         if (lstat(path, &st) < 0) continue;
         if (S_ISDIR(st.st_mode)) {
             newest_source_time(path, newest);
-        } else if (stat(path, &st) == 0 && S_ISREG(st.st_mode)) {
+        } else if (stat(path, &st) == 0 && S_ISREG(st.st_mode) && !is_mupen_output(path)) {
             if (time_is_after(st.st_mtim, *newest)) *newest = st.st_mtim;
         }
     }
