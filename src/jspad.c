@@ -28,6 +28,7 @@ typedef struct {
     int rest[JS_AXES], val[JS_AXES];
     bool engaged[JS_AXES];
     bool moved[JS_AXES];   /* an event after the open's initial state */
+    bool waitRest;      /* a press was registered: no new one until the pad is all at rest */
     unsigned presses;   /* button presses since opened (Controllers: which device was pressed) */
     unsigned seq;       /* presses of buttons and axes; last: the latest one */
     int lastKind, lastIdx;
@@ -94,40 +95,63 @@ bool JsPad_Open(void)
     return devCount > 0;
 }
 
+/* Everything of the pad is back at rest: no button down, no axis away from its rest. */
+static bool AtRest(const JsDev *d)
+{
+    for (int b = 0; b < JS_BTN; b++) if (d->btn[b]) return false;
+    for (int a = 0; a < JS_AXES; a++) if (d->engaged[a]) return false;
+    return true;
+}
+
+/* One press counts for the capture (JsPad_LastPress / JsPad_TakePress) and then the pad is
+ * ignored until all of it is back at rest: the release of an axis (back to centre, or to the
+ * minimum of a trigger) and the second half of a button+axis report are not new presses. */
+static void Registered(JsDev *d, int i, int kind, int idx)
+{
+    d->seq++;
+    d->lastKind = kind;
+    d->lastIdx = idx;
+    d->waitRest = true;
+    if (!havePress) { havePress = true; pressKind = kind; pressIdx = idx; pressDev = i; }
+}
+
+static void Feed(JsDev *d, int i, int type, int number, int value, bool init)
+{
+    if (type == JS_EVENT_BUTTON && number < JS_BTN) {
+        d->btn[number] = value ? 1 : 0;
+        if (!init && value) {
+            d->presses++;
+            if (!d->waitRest) Registered(d, i, 1, number);
+        }
+    } else if (type == JS_EVENT_AXIS && number < JS_AXES) {
+        int dv, k = number;
+        d->val[k] = value;
+        if (init) { d->rest[k] = value; return; }
+        /* A pad opened before its first report shows every axis at its minimum; a stick's first
+         * real report is its centre: that is its rest, not a press. (A trigger at its minimum
+         * moves up from there, it does not jump to the middle.) */
+        if (!d->moved[k] && (d->rest[k] < -JS_FAR || d->rest[k] > JS_FAR) && value > -JS_REST && value < JS_REST)
+            d->rest[k] = 0;
+        d->moved[k] = true;
+        dv = value - d->rest[k];
+        if (!d->engaged[k] && (dv > JS_FAR || dv < -JS_FAR)) {
+            d->engaged[k] = true;   /* a clear press away from the rest point */
+            if (!d->waitRest) Registered(d, i, dv > 0 ? 3 : 2, k);
+        } else if (d->engaged[k] && dv < JS_NEAR && dv > -JS_NEAR) {
+            d->engaged[k] = false;
+        }
+    }
+    if (d->waitRest && AtRest(d)) d->waitRest = false;
+}
+
 void JsPad_Update(void)
 {
     for (int i = 0; i < devCount; i++) {
         JsDev *d = &devs[i];
         struct js_event e;
         ssize_t got;
-        while ((got = read(d->fd, &e, sizeof(e))) == (ssize_t)sizeof(e)) {
-            bool init = (e.type & JS_EVENT_INIT) != 0;
-            if ((e.type & ~JS_EVENT_INIT) == JS_EVENT_BUTTON && e.number < JS_BTN) {
-                d->btn[e.number] = e.value ? 1 : 0;
-                if (!init && e.value) { d->presses++; d->seq++; d->lastKind = 1; d->lastIdx = e.number; }
-                if (!init && e.value && !havePress) { havePress = true; pressKind = 1; pressIdx = e.number; pressDev = i; }
-            } else if ((e.type & ~JS_EVENT_INIT) == JS_EVENT_AXIS && e.number < JS_AXES) {
-                int dv, k = e.number;
-                d->val[k] = e.value;
-                if (init) { d->rest[k] = e.value; continue; }
-                /* A pad opened before its first report shows every axis at its minimum; a stick's first
-                 * real report is its centre: that is its rest, not a press. (A trigger at its minimum
-                 * moves up from there, it does not jump to the middle.) */
-                if (!d->moved[k] && (d->rest[k] < -JS_FAR || d->rest[k] > JS_FAR) && e.value > -JS_REST && e.value < JS_REST)
-                    d->rest[k] = 0;
-                d->moved[k] = true;
-                dv = e.value - d->rest[k];
-                if (!d->engaged[k] && (dv > JS_FAR || dv < -JS_FAR)) {
-                    d->engaged[k] = true;
-                    d->seq++;
-                    d->lastKind = dv > 0 ? 3 : 2;
-                    d->lastIdx = k;
-                    if (!havePress) { havePress = true; pressKind = dv > 0 ? 3 : 2; pressIdx = k; pressDev = i; }
-                } else if (d->engaged[k] && dv < JS_NEAR && dv > -JS_NEAR) {
-                    d->engaged[k] = false;
-                }
-            }
-        }
+        while ((got = read(d->fd, &e, sizeof(e))) == (ssize_t)sizeof(e))
+            Feed(d, i, e.type & ~JS_EVENT_INIT, e.number, e.value, (e.type & JS_EVENT_INIT) != 0);
         if (got < 0 && errno != EAGAIN && errno != EINTR) {   /* unplugged: drop it */
             close(d->fd);
             if (havePress && pressDev == i) havePress = false;
