@@ -59,6 +59,12 @@ static int is_executable(Cstr path)
     return PATH_EXISTS(path) && access(path, X_OK) == 0;
 }
 
+static Cstr path_basename(Cstr path)
+{
+    Cstr slash = strrchr(path, '/');
+    return slash ? slash + 1 : path;
+}
+
 static int path_is_newer(Cstr input, Cstr output)
 {
     struct stat input_stat, output_stat;
@@ -243,9 +249,10 @@ static Cstr compile_nso_object(Cstr mode, const struct NsoSource *source,
     Cstr output = PATH("build", mode, CONCAT(source->name, ".o"));
     Cstr depfile = PATH("build", mode, CONCAT(source->name, ".d"));
     Cstr signature_file = PATH("build", mode, CONCAT(source->name, ".flags"));
-    Cstr optimization = release ? "-O3" : "-O0";
     Cstr_Array args = cstr_array_make(cc(), "-std=c23", "-Wall", "-Wextra", "-Werror",
-                                     optimization, "-Isrc", NULL);
+                                     release ? "-O3" : "-O0", NULL);
+    if (!release) args = cstr_array_append(args, "-g");
+    args = cstr_array_append(args, "-Isrc");
     if (release) {
         args = cstr_array_append(args, "-DNSO_RELEASE");
         args = cstr_array_append(args, CONCAT("-DNSO_VERSION=\"", version, "\""));
@@ -289,7 +296,9 @@ static void build_nso(int release, Cstr version)
     }
 
     args = cstr_array_make(cc(), "-std=c23", "-Wall", "-Wextra", "-Werror",
-                           release ? "-O3" : "-O0", "-Isrc", NULL);
+                           release ? "-O3" : "-O0", NULL);
+    if (!release) args = cstr_array_append(args, "-g");
+    args = cstr_array_append(args, "-Isrc");
     if (release) {
         args = cstr_array_append(args, "-DNSO_RELEASE");
         args = cstr_array_append(args, CONCAT("-DNSO_VERSION=\"", version, "\""));
@@ -335,8 +344,19 @@ static void build_norumble(int release)
     Cstr signature_file = PATH("build", mode, "norumble.flags");
     MKDIRS("build", mode);
     Cstr_Array args = cstr_array_make(cc(), "-std=c23", "-Wall", "-Wextra", "-Werror",
-        release ? "-O3" : "-O0", "-shared", "-fPIC", "-MMD", "-MP", "-MF", depfile,
-        "-MT", output, "-o", output, "src/norumble.c", NULL);
+        release ? "-O3" : "-O0", NULL);
+    if (!release) args = cstr_array_append(args, "-g");
+    args = cstr_array_append(args, "-shared");
+    args = cstr_array_append(args, "-fPIC");
+    args = cstr_array_append(args, "-MMD");
+    args = cstr_array_append(args, "-MP");
+    args = cstr_array_append(args, "-MF");
+    args = cstr_array_append(args, depfile);
+    args = cstr_array_append(args, "-MT");
+    args = cstr_array_append(args, output);
+    args = cstr_array_append(args, "-o");
+    args = cstr_array_append(args, output);
+    args = cstr_array_append(args, "src/norumble.c");
     Cstr signature = cstr_array_join("\x1f", args);
     if (object_needs_rebuild(output, depfile, signature_file, signature)) {
         run(args);
@@ -360,8 +380,76 @@ static const Cstr mupen_data[] = {
     "mupen64plus/mupen64plus-input-sdl/data/InputAutoCfg.ini", "mupen64plus/GLideN64/ini/GLideN64.custom.ini", NULL
 };
 
+static int time_is_after(struct timespec a, struct timespec b)
+{
+    return a.tv_sec > b.tv_sec || (a.tv_sec == b.tv_sec && a.tv_nsec > b.tv_nsec);
+}
+
+/* Raises *newest (zero-initialized by the caller) to the modification time of the newest file under
+ * directory, skipping the build outputs of the mupen64plus projects (git metadata, the make _obj
+ * directories and the GLideN64 cmake build directory). */
+static void newest_source_time(Cstr directory, struct timespec *newest)
+{
+    DIR *dir = opendir(directory);
+    if (!dir) return;
+    for (struct dirent *entry = readdir(dir); entry; entry = readdir(dir)) {
+        Cstr name = entry->d_name;
+        struct stat st;
+        if (!strcmp(name, ".") || !strcmp(name, "..") || !strcmp(name, ".git") ||
+            !strcmp(name, "_obj") || !strcmp(name, "build")) continue;
+        Cstr path = PATH(directory, name);
+        if (lstat(path, &st) < 0) continue;
+        if (S_ISDIR(st.st_mode)) {
+            newest_source_time(path, newest);
+        } else if (stat(path, &st) == 0 && S_ISREG(st.st_mode)) {
+            if (time_is_after(st.st_mtim, *newest)) *newest = st.st_mtim;
+        }
+    }
+    closedir(dir);
+}
+
+/* The project directory of a mupen64plus output: its first two path components
+ * (mupen64plus/<project>/...). */
+static Cstr mupen_project_dir(Cstr output)
+{
+    size_t slashes = 0;
+    for (size_t i = 0; output[i]; ++i) {
+        if (output[i] == '/' && ++slashes == 2) {
+            char *copy = strndup(output, i);
+            if (!copy) PANIC("out of memory");
+            return copy;
+        }
+    }
+    return output;
+}
+
+/* Up to date when every output in mupen_bins exists and is newer than every source of its own project
+ * and of mupen64plus-core, whose API headers the other projects include. */
+static int mupen64plus_up_to_date(void)
+{
+    Cstr core = NULL;
+    for (size_t i = 0; mupen_bins[i]; ++i) {
+        Cstr project = mupen_project_dir(mupen_bins[i]);
+        if (!strcmp(path_basename(project), "mupen64plus-core")) core = project;
+    }
+    for (size_t i = 0; mupen_bins[i]; ++i) {
+        struct stat output_stat;
+        struct timespec newest = {0};
+        Cstr project = mupen_project_dir(mupen_bins[i]);
+        if (stat(mupen_bins[i], &output_stat) < 0) return 0;
+        newest_source_time(project, &newest);
+        if (core && strcmp(core, project) != 0) newest_source_time(core, &newest);
+        if (time_is_after(newest, output_stat.st_mtim)) return 0;
+    }
+    return 1;
+}
+
 static void build_mupen64plus(void)
 {
+    if (mupen64plus_up_to_date()) {
+        INFO("Up to date: Mupen64Plus");
+        return;
+    }
     Cstr root = GETCWD();
     Cstr api = CONCAT("APIDIR=", root, "/mupen64plus/mupen64plus-core/src/api");
     static const Cstr projects[] = {"ui-console", "audio-sdl", "input-sdl", "rsp-hle", NULL};
@@ -497,43 +585,85 @@ static const struct Test test_list[] = {
     {"src/version_scan_test.c", "tests/version_scan_test", NULL}, {NULL, NULL, NULL}
 };
 
-static void build_test(const struct Test *test)
+/* Builds one test program incrementally, like the NSO objects: rebuild only when the output, its depfile
+ * (source and included headers) or its flags signature is missing or stale. Returns 1 when it was rebuilt. */
+static int build_test_program(Cstr source, Cstr output, Cstr libraries, Cstr_Array extra)
 {
-    Cstr_Array args = cstr_array_make(cc(), "-std=c23", "-Wall", "-Wextra", "-Werror", "-O3", "-Isrc",
-                                      "-o", test->output, test->source, NULL);
-    if (test->libraries) {
-        char *copy = strdup(test->libraries);
+    Cstr name = path_basename(output);
+    Cstr depfile = PATH("build", "tests", CONCAT(name, ".d"));
+    Cstr signature_file = PATH("build", "tests", CONCAT(name, ".flags"));
+    Cstr_Array args = cstr_array_make(cc(), "-std=c23", "-Wall", "-Wextra", "-Werror", "-O0", "-g", "-Isrc", NULL);
+    args = cstr_array_append(args, "-MMD");
+    args = cstr_array_append(args, "-MP");
+    args = cstr_array_append(args, "-MF");
+    args = cstr_array_append(args, depfile);
+    args = cstr_array_append(args, "-MT");
+    args = cstr_array_append(args, output);
+    args = cstr_array_append(args, "-o");
+    args = cstr_array_append(args, output);
+    args = cstr_array_append(args, source);
+    if (libraries) {
+        char *copy = strdup(libraries);
         char *save = NULL;
         for (char *token = strtok_r(copy, " ", &save); token; token = strtok_r(NULL, " ", &save))
-            args = cstr_array_append(args, token);
-        run(args);
+            args = cstr_array_append(args, strdup(token));
         free(copy);
-    } else {
-        run(args);
     }
+    for (size_t i = 0; i < extra.count; ++i) args = cstr_array_append(args, extra.elems[i]);
+    Cstr signature = cstr_array_join("\x1f", args);
+    if (!object_needs_rebuild(output, depfile, signature_file, signature)) return 0;
+    run(args);
+    write_signature(signature_file, signature);
+    return 1;
+}
+
+/* A test runs when it was just rebuilt or when it did not pass the last time it ran (no .passed stamp). */
+static int test_needs_run(Cstr output, int rebuilt)
+{
+    return rebuilt || !PATH_EXISTS(PATH("build", "tests", CONCAT(path_basename(output), ".passed")));
+}
+
+static void run_test(Cstr_Array args, Cstr output)
+{
+    Cstr stamp = PATH("build", "tests", CONCAT(path_basename(output), ".passed"));
+    unlink(stamp);
+    run(args);
+    write_signature(stamp, "passed");
 }
 
 static void check(void)
 {
+    int ran = 0;
     setenv("SDL_AUDIODRIVER", "dummy", 1);
     setenv("PULSE_SERVER", "none", 1);
     setenv("ALSA_CONFIG_PATH", "/dev/null", 1);
     MKDIRS("tests");
+    MKDIRS("build", "tests");
     build_dynlist();
     for (size_t i = 0; test_list[i].source; ++i) {
-        build_test(&test_list[i]);
-        CMD(test_list[i].output);
+        const struct Test *test = &test_list[i];
+        int rebuilt = build_test_program(test->source, test->output, test->libraries, (Cstr_Array){0});
+        if (!test_needs_run(test->output, rebuilt)) continue;
+        run_test(cstr_array_make(test->output, NULL), test->output);
+        ran++;
     }
-    CMD(cc(), "-std=c23", "-Wall", "-Wextra", "-Werror", "-O3", "-Isrc", "-fPIC", "-shared",
-        "-o", "tests/sharedrl_testmod.so", "src/sharedrl_testmod.c");
-    CMD(cc(), "-std=c23", "-Wall", "-Wextra", "-Werror", "-O3", "-Isrc", "-pthread", "-o",
-        "tests/sharedrl_test", "src/sharedrl_test.c", RELEASE_LIBS);
-    CMD("./tests/sharedrl_test", "./tests/sharedrl_testmod.so");
-    CMD("sh", "-c",
-        "nm -D --defined-only tests/sharedrl_test | grep -qw rlDrawRenderBatchActive && "
-        "nm -D --defined-only tests/sharedrl_test | grep -qw LoadRenderTexture && "
-        "! nm -D --defined-only tests/sharedrl_test | grep -qw main");
-    INFO("all checks passed");
+    int mod_rebuilt = build_test_program("src/sharedrl_testmod.c", "tests/sharedrl_testmod.so", NULL,
+                                         cstr_array_make("-fPIC", "-shared", NULL));
+    int shared_rebuilt = build_test_program("src/sharedrl_test.c", "tests/sharedrl_test", NULL,
+                                            cstr_array_make("-pthread", RELEASE_LIBS, NULL));
+    if (test_needs_run("tests/sharedrl_test", mod_rebuilt || shared_rebuilt)) {
+        Cstr stamp = "build/tests/sharedrl_test.passed";
+        unlink(stamp);
+        CMD("./tests/sharedrl_test", "./tests/sharedrl_testmod.so");
+        CMD("sh", "-c",
+            "nm -D --defined-only tests/sharedrl_test | grep -qw rlDrawRenderBatchActive && "
+            "nm -D --defined-only tests/sharedrl_test | grep -qw LoadRenderTexture && "
+            "! nm -D --defined-only tests/sharedrl_test | grep -qw main");
+        write_signature(stamp, "passed");
+        ran++;
+    }
+    if (ran == 0) INFO("all checks up to date");
+    else INFO("all checks passed");
 }
 
 /* Closes a running NSO before another one is launched: the PID in the lock file of instance.h (the same

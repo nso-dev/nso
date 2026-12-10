@@ -4,6 +4,14 @@ All notable changes to NSO. Newest first. Versions follow the Git tags.
 
 ## [Unreleased]
 
+- **Faster `./nobuild check` and dev builds.** Each test program (and `sharedrl_test` /
+  `sharedrl_testmod.so`) is now built incrementally like the NSO objects, with its own depfile and
+  flags signature under `build/tests/`. A test runs only when it was just rebuilt or did not pass
+  last time (`build/tests/<test>.passed`); when nothing needs to run, `check` prints
+  "all checks up to date". `-O3` is now only used by `release`; `build`, `check`, `test` and the
+  test programs use `-O0 -g`. The `mupen64plus` step skips its `make` / `cmake` calls when every
+  output in `mupen_bins` is newer than the sources of its project and of mupen64plus-core.
+
 - **Connected tip for every controller.** The legend-bar tip "<pad> connected (Player N)" now shows
   for any newly connected pad, not only an N64-typed one, with that pad's own mini picture. It uses
   the same live pad list as the bottom bar; pads already connected at startup show nothing. Pads
