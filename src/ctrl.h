@@ -922,7 +922,8 @@ static inline bool Ctrl_DbSave(const CtrlDb *db, const char *cfgPath)
 
 /* ---- bluetoothctl ---- */
 
-typedef struct { char mac[18], name[64]; bool gaming, paired, trusted, connected; } BtDev;
+typedef struct { char mac[18], name[64]; bool gaming, paired, trusted, connected;
+                 bool pad;   /* a gamepad / joystick, from its Class, Appearance or Icon (Bt_Parse) */ } BtDev;
 
 static inline bool Bt_IsMac(const char *s)
 {
@@ -933,9 +934,27 @@ static inline bool Bt_IsMac(const char *s)
     return s[17] == '\0' || s[17] == ' ' || s[17] == '\n' || s[17] == '\r';
 }
 
+/* Bluetooth Class of Device (bluetoothctl "Class: 0x..."): major Peripheral (5) whose minor says joystick
+ * (bits 5-2 = 1) or gamepad (2); keyboards / pointing devices (minor bits 7-6) are not. */
+static inline bool Bt_ClassIsPad(unsigned cod)
+{
+    unsigned major = (cod >> 8) & 0x1f, minor = (cod >> 2) & 0x3f;
+    if (major != 0x05 || (minor & 0x30)) return false;
+    return (minor & 0x0f) == 0x01 || (minor & 0x0f) == 0x02;
+}
+
+/* GAP Appearance (bluetoothctl "Appearance: 0x..." when it prints it): 0x03C3 joystick, 0x03C4 gamepad. */
+static inline bool Bt_AppearanceIsPad(unsigned appearance)
+{
+    return appearance == 0x03c3 || appearance == 0x03c4;
+}
+
 /* `bluetoothctl devices` lines ("Device <mac> <name>") and `bluetoothctl info` blocks (Name, Icon,
- * Paired, Trusted, Connected). Games pads (Icon input-gaming) first. Returns the count. */
-static inline int Bt_Parse(const char *text, BtDev *out, int max)
+ * Class, Appearance, Paired, Trusted, Connected). Only gamepads / joysticks are returned: Icon input-gaming,
+ * a Peripheral Class with the joystick / gamepad minor, or the joystick / gamepad Appearance; a device with
+ * none of these is left out. Returns the count. */
+#define BT_PARSE_MAX 128   /* bluetoothctl devices read before the gamepad filter */
+static int Bt_ParseAll(const char *text, BtDev *out, int max)
 {
     int n = 0, cur = -1;
     const char *p = text;
@@ -971,7 +990,9 @@ static inline int Bt_Parse(const char *text, BtDev *out, int max)
             BtDev *d = &out[cur];
             if (!strncmp(s, "Name: ", 6)) Ctrl_Copy(d->name, sizeof(d->name), s + 6);
             else if (!strncmp(s, "Alias: ", 7) && !d->name[0]) Ctrl_Copy(d->name, sizeof(d->name), s + 7);
-            else if (!strncmp(s, "Icon: ", 6)) d->gaming = !strncmp(s + 6, "input-gaming", 12);
+            else if (!strncmp(s, "Icon: ", 6)) { d->gaming = !strncmp(s + 6, "input-gaming", 12); if (d->gaming) d->pad = true; }
+            else if (!strncmp(s, "Class: ", 7)) { if (Bt_ClassIsPad((unsigned)strtoul(s + 7, NULL, 0))) d->pad = true; }
+            else if (!strncmp(s, "Appearance: ", 12)) { if (Bt_AppearanceIsPad((unsigned)strtoul(s + 12, NULL, 0))) d->pad = true; }
             else if (!strncmp(s, "Paired: ", 8)) d->paired = !strncmp(s + 8, "yes", 3);
             else if (!strncmp(s, "Trusted: ", 9)) d->trusted = !strncmp(s + 9, "yes", 3);
             else if (!strncmp(s, "Connected: ", 11)) d->connected = !strncmp(s + 11, "yes", 3);
@@ -984,8 +1005,29 @@ static inline int Bt_Parse(const char *text, BtDev *out, int max)
         while (j > 0 && t.gaming && !out[j - 1].gaming) { out[j] = out[j - 1]; j--; }
         out[j] = t;
     }
-    for (int i = 0; i < n; i++) if (!out[i].name[0]) Ctrl_Copy(out[i].name, sizeof(out[i].name), out[i].mac);
+    for (int i = 0; i < n;) {   /* only gamepads / joysticks: others and devices without such info are left out */
+        if (out[i].pad) { i++; continue; }
+        memmove(&out[i], &out[i + 1], sizeof(out[0]) * (size_t)(n - i - 1));
+        n--;
+    }
     return n;
+}
+
+/* Bt_ParseAll into a buffer of its own, then the first `max` gamepads go to out: devices that are not
+ * gamepads never take a place in the list. */
+static inline int Bt_Parse(const char *text, BtDev *out, int max)
+{
+    BtDev *all;
+    int n, m;
+    if (max <= 0) return 0;
+    all = malloc(sizeof(*all) * BT_PARSE_MAX);
+    if (!all) return 0;
+    n = Bt_ParseAll(text, all, BT_PARSE_MAX);
+    m = n < max ? n : max;
+    memcpy(out, all, sizeof(*out) * (size_t)m);
+    free(all);
+    for (int i = 0; i < m; i++) if (!out[i].name[0]) Ctrl_Copy(out[i].name, sizeof(out[i].name), out[i].mac);
+    return m;
 }
 
 enum { BT_STEP_NONE = 0, BT_STEP_PAIR, BT_STEP_TRUST, BT_STEP_CONNECT };

@@ -407,11 +407,10 @@ int main(void)
             "\x1b[0;94m[bluetooth]\x1b[0m# Device aa:bb:cc:dd:ee:ff\n"
             "Device 11:22:33:44:55:66 (random)\n\tIcon: input-gaming\n";
         int n = Bt_Parse(text, bt, 8);
-        CHECK(n == 3);
+        CHECK(n == 2);   /* the headset is not a gamepad: left out */
         CHECK(!strcmp(bt[0].mac, "AA:BB:CC:00:11:22") && bt[0].gaming && bt[0].paired && bt[0].trusted && !bt[0].connected);
         CHECK(!strcmp(bt[0].name, "Pad One"));
         CHECK(!strcmp(bt[1].mac, "11:22:33:44:55:66") && bt[1].gaming && !strcmp(bt[1].name, "11:22:33:44:55:66"));
-        CHECK(!strcmp(bt[2].name, "AirPods") && !bt[2].gaming && bt[2].paired);
         CHECK(Bt_Parse("", bt, 8) == 0 && Bt_Parse("Device zz\n", bt, 8) == 0);
         CHECK(Bt_Parse(text, bt, 1) == 1);
 
@@ -424,6 +423,29 @@ int main(void)
         CHECK(step == BT_STEP_PAIR && result == -1);
         Bt_ParseProgress("", &step, &result);
         CHECK(step == BT_STEP_NONE && result == 0);
+    }
+
+    /* Search for Controllers: only gamepads / joysticks, from Class, Appearance or Icon */
+    {
+        BtDev bt[8];
+        const char *text =
+            "Device C8:91:43:5E:CC:EB (public)\n\tName: SNES Controller\n\tClass: 0x00000508 (1288)\n\tIcon: input-gaming\n"
+            "Device E4:17:D8:9D:E2:06 (public)\n\tName: N64 Controller\n\tClass: 0x00002508 (9480)\n"
+            "Device AA:00:00:00:00:01 (public)\n\tName: Joystick\n\tClass: 0x00000504 (1284)\n"
+            "Device AA:00:00:00:00:02 (public)\n\tName: LE Pad\n\tAppearance: 0x03c4 (964)\n"
+            "Device AA:00:00:00:00:03 (public)\n\tName: Keyboard\n\tClass: 0x00000540 (1344)\n\tIcon: input-keyboard\n"
+            "Device AA:00:00:00:00:04 (public)\n\tName: Mouse\n\tClass: 0x00000580 (1408)\n\tIcon: input-mouse\n"
+            "Device C0:B2:2F:82:DF:DA (public)\n\tName: AirPods\n\tClass: 0x00240418 (2360344)\n\tIcon: audio-headphones\n"
+            "Device AA:00:00:00:00:05 (public)\n\tName: Phone\n\tClass: 0x005a020c (5898764)\n\tIcon: phone\n"
+            "Device D7:CB:80:91:E4:77\n\tPaired: no\n"
+            "Device AA:00:00:00:00:06 (public)\n\tName: HID thing\n\tUUID: Human Interface Device (00001124-0000-1000-8000-00805f9b34fb)\n";
+        int n = Bt_Parse(text, bt, 8);
+        CHECK(n == 4);
+        CHECK(!strcmp(bt[0].name, "SNES Controller") && !strcmp(bt[1].name, "N64 Controller"));
+        CHECK(!strcmp(bt[2].name, "Joystick") && !strcmp(bt[3].name, "LE Pad"));
+        CHECK(Bt_ClassIsPad(0x508) && Bt_ClassIsPad(0x2508) && Bt_ClassIsPad(0x504));
+        CHECK(!Bt_ClassIsPad(0x540) && !Bt_ClassIsPad(0x580) && !Bt_ClassIsPad(0x240418) && !Bt_ClassIsPad(0));
+        CHECK(Bt_AppearanceIsPad(0x03c3) && Bt_AppearanceIsPad(0x03c4) && !Bt_AppearanceIsPad(0x03c1) && !Bt_AppearanceIsPad(0));
     }
 
     if (fails) { fprintf(stderr, "%d failure(s)\n", fails); return 1; }
