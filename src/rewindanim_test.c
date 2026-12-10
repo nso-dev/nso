@@ -71,31 +71,11 @@ int main(void)
     near("re-press scale", RewindAnim_Look(&a).scale, before, 0.01f);
     if (a.phase != 1) { fprintf(stderr, "FAIL re-press phase\n"); fails++; }
 
-    /* strip: thumbnails in order, one step apart, the newest before the frame at 1 (no gap) */
+    /* strip, in seconds: the entries the game can go to, a tap moves the chosen point one second */
     {
-        const uint32_t sl[5] = { 60, 120, 180, 0, 240 };
-        near("rank newest", (float)RewindStrip_Rank(sl, 5, 180, 214.0f), 1.0f, 0.001f);
-        near("rank older", (float)RewindStrip_Rank(sl, 5, 60, 214.0f), 3.0f, 0.001f);
-        near("rank at the frame", (float)RewindStrip_Rank(sl, 5, 240, 240.0f), 0.0f, 0.001f);
-        near("frac mid", RewindStrip_Frac(sl, 5, 210.0f, 60), 0.5f, 0.001f);
-        near("frac on a thumbnail", RewindStrip_Frac(sl, 5, 240.0f, 60), 1.0f, 0.001f);
-        near("frac just past one", RewindStrip_Frac(sl, 5, 241.0f, 60), 1.0f / 60.0f, 0.001f);
-        near("x", RewindStrip_X(640, 176, 2.0f), 640 - 352, 0.01f);
-        near("x right side", RewindStrip_X(640, 176, -2.0f), 640 + 352, 0.01f);
-        /* rewound to 150: 120 and 60 are before it, 180 and 240 after it */
-        near("rank past", (float)RewindStrip_Rank(sl, 5, 120, 150.0f), 1.0f, 0.001f);
-        near("rank later nearest", (float)RewindStrip_Rank(sl, 5, 180, 150.0f), -1.0f, 0.001f);
-        near("rank later", (float)RewindStrip_Rank(sl, 5, 240, 150.0f), -2.0f, 0.001f);
-        near("pos past at rest", RewindStrip_Pos(2, 1.0f), 2.0f, 0.001f);
-        near("pos later at rest", RewindStrip_Pos(-2, 1.0f), -2.0f, 0.001f);
-        near("pos past sliding", RewindStrip_Pos(1, 0.5f), 0.5f, 0.001f);
-        near("pos later sliding", RewindStrip_Pos(-1, 0.5f), -0.5f, 0.001f);
-        near("pos at the frame", RewindStrip_Pos(0, 1.0f), 0.0f, 0.001f);
-    }
-    {   /* browsing: the thumbnails before the game's frame, then the frame; a tap moves one along */
         uint32_t sl[8] = { 120, 0, 60, 300, 180, 30, 240, 360 }, ent[9];
         int idx[9];
-        int n = RewindStrip_Entries(sl, 8, 300, 300, ent, idx);   /* history 300: 300 and 360 are not before the frame */
+        int n = RewindStrip_Entries(sl, 8, 300, 300, ent, idx);   /* 300 and 360 are not before the frame 300 */
         near("entries count", (float)n, 6.0f, 0.0f);
         near("entries oldest", (float)ent[0], 30.0f, 0.0f);
         near("entries slot of oldest", (float)idx[0], 5.0f, 0.0f);
@@ -105,15 +85,38 @@ int main(void)
         n = RewindStrip_Entries(sl, 8, 300, 100, ent, idx);   /* only the last 100 frames can be reached */
         near("entries within history", (float)n, 2.0f, 0.0f);
         near("entries first within history", (float)ent[0], 240.0f, 0.0f);
-        n = RewindStrip_Entries(sl, 8, 300, 300, ent, idx);
-        near("back from the frame", (float)RewindStrip_Neighbour(ent, n, 300, 1), 240.0f, 0.0f);
-        near("forward from the frame stays", (float)RewindStrip_Neighbour(ent, n, 300, 2), 300.0f, 0.0f);
-        near("back from the oldest stays", (float)RewindStrip_Neighbour(ent, n, 30, 1), 30.0f, 0.0f);
-        near("forward from a thumbnail", (float)RewindStrip_Neighbour(ent, n, 120, 2), 180.0f, 0.0f);
-        near("back from a thumbnail", (float)RewindStrip_Neighbour(ent, n, 120, 1), 60.0f, 0.0f);
-        /* 3 on each side of a thumbnail with 3 after it: the 7 slots are all filled */
-        near("3 before 180", (float)RewindStrip_Rank(ent, n, 30, 180.0f), 3.0f, 0.0f);
-        near("3 after 120", (float)RewindStrip_Rank(ent, n, 300, 120.0f), -3.0f, 0.0f);
+
+        /* three taps back from frame 1147 (history 599, 60 frames a second): 1087, 1027, 967 */
+        int off = 0;
+        for (int i = 0; i < 3; i++) off = RewindStrip_Step(off, 599, 60, REWIND_STRIP_SIDE, 1);
+        near("3 taps back", (float)(1147 - off), 967.0f, 0.0f);
+        near("1 tap back", (float)(1147 - RewindStrip_Step(0, 599, 60, REWIND_STRIP_SIDE, 1)), 1087.0f, 0.0f);
+        near("2 taps back", (float)(1147 - RewindStrip_Step(60, 599, 60, REWIND_STRIP_SIDE, 1)), 1027.0f, 0.0f);
+        /* clamped to the oldest frame the history allows: 548, then it stays */
+        off = 0;
+        for (int i = 0; i < 12; i++) off = RewindStrip_Step(off, 599, 60, REWIND_STRIP_SIDE, 1);
+        near("clamp to the oldest", (float)(1147 - off), 548.0f, 0.0f);
+        near("clamp stays", (float)RewindStrip_Step(599, 599, 60, REWIND_STRIP_SIDE, 1), 599.0f, 0.0f);
+        near("no history", (float)RewindStrip_Step(0, 0, 60, REWIND_STRIP_SIDE, 1), 0.0f, 0.0f);
+        near("short history", (float)RewindStrip_Step(0, 25, 60, REWIND_STRIP_SIDE, 1), 25.0f, 0.0f);
+        /* forward: one second a tap, at most REWIND_STRIP_SIDE seconds ahead of the game even with no future */
+        off = 0;
+        for (int i = 0; i < 3; i++) off = RewindStrip_Step(off, 599, 60, REWIND_STRIP_SIDE, 2);
+        near("3 taps forward", (float)(1147 - off), 1147.0f + 180.0f, 0.0f);
+        near("forward cap", (float)RewindStrip_Step(-180, 599, 60, REWIND_STRIP_SIDE, 2), -180.0f, 0.0f);
+        near("forward from the past", (float)(1147 - RewindStrip_Step(180, 599, 60, REWIND_STRIP_SIDE, 2)), 1147.0f - 120.0f, 0.0f);
+        near("back then forward", (float)RewindStrip_Step(RewindStrip_Step(0, 599, 60, REWIND_STRIP_SIDE, 1), 599, 60, REWIND_STRIP_SIDE, 2), 0.0f, 0.0f);
+        near("forward after a clamp", (float)RewindStrip_Step(25, 25, 60, REWIND_STRIP_SIDE, 2), -35.0f, 0.0f);
+
+        /* the thumbnail nearest to each second; ahead of the game a placeholder; older than the history, nothing */
+        n = RewindStrip_Entries(sl, 8, 300, 300, ent, idx);   /* 30 60 120 180 240 300 */
+        near("pick exact", (float)ent[RewindStrip_Pick(ent, n, 120, 0)], 120.0f, 0.0f);
+        near("pick nearest below", (float)ent[RewindStrip_Pick(ent, n, 140, 0)], 120.0f, 0.0f);
+        near("pick nearest above", (float)ent[RewindStrip_Pick(ent, n, 160, 0)], 180.0f, 0.0f);
+        near("pick the frame", (float)ent[RewindStrip_Pick(ent, n, 300, 0)], 300.0f, 0.0f);
+        near("pick ahead", (float)RewindStrip_Pick(ent, n, 301, 0), -1.0f, 0.0f);
+        near("pick older than the history", (float)RewindStrip_Pick(ent, n, 10, 20), -2.0f, 0.0f);
+        near("pick the oldest", (float)ent[RewindStrip_Pick(ent, n, 20, 20)], 30.0f, 0.0f);
     }
     near("strip side", REWIND_STRIP_SIDE, 3.0f, 0.0f);
     /* opacity: under the selected frame opaque (covered), opaque at one step, fading to the 4th */

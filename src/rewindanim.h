@@ -157,44 +157,38 @@ static inline void RewindAnim_Step(RewindAnim *a, bool rewinding, float dt)
     }
 }
 
-/* Thumbnail strip: the selected (live) frame sits at cx. The thumbnails Mednafen took before it lie to its
- * left in order, one step (width + gap) apart; the ones after it (kept while the game is rewound, until
- * play resumes) lie to its right the same way. RewindStrip_Rank is the signed position: +n = the n-th
- * thumbnail before the frame, -n = the n-th after it, 0 = a slot at the frame itself. `p` is that position
- * as drawn: at rest (frac 1) the n-th past thumbnail is at p = n and the n-th later one at p = -n; `frac`
- * (RewindStrip_Frac, 0..1 over the `stride` frames since the newest thumbnail) moves every thumbnail by
- * frac - 1 towards the past side. RewindStrip_X puts +p to the left of cx, -p to the right. */
-#define REWIND_STRIP_SIDE 3      /* thumbnails on each side of the centre: 3 + centre + 3 = 7; they fade out over one more step */
-static inline int RewindStrip_Rank(const volatile uint32_t *slots, int n, uint32_t slotFrame, float frame)
-{
-    int r = 0;
-    if (!slotFrame) return 0;
-    if ((float)slotFrame < frame) {   /* thumbnails from slotFrame up to (not including) the frame */
-        for (int i = 0; i < n; i++)
-            if (slots[i] && slots[i] >= slotFrame && (float)slots[i] < frame) r++;
-        return r;
-    }
-    for (int i = 0; i < n; i++)       /* thumbnails after the frame, up to slotFrame */
-        if (slots[i] && (float)slots[i] > frame && slots[i] <= slotFrame) r++;
-    return -r;
-}
-/* The drawn position p of a thumbnail whose signed rank is `rank`. */
-static inline float RewindStrip_Pos(int rank, float frac)
-{
-    if (rank > 0) return (float)rank - 1.0f + frac;
-    if (rank < 0) return (float)rank + 1.0f - frac;
-    return 0.0f;
-}
-static inline float RewindStrip_Frac(const volatile uint32_t *slots, int n, float frame, int stride)
-{
-    uint32_t newest = 0;
-    for (int i = 0; i < n; i++)
-        if (slots[i] && (float)slots[i] < frame && slots[i] > newest) newest = slots[i];
-    if (!newest || stride <= 0) return 1.0f;
-    float f = (frame - (float)newest) / (float)stride;
-    return f < 0.0f ? 0.0f : f > 1.0f ? 1.0f : f;
-}
+/* Thumbnail strip, in seconds: the chosen point sits at cx and the strip's slots are one second (`stride`
+ * frames) apart, REWIND_STRIP_SIDE of them on each side: the past ones to the left, the ones ahead to the
+ * right. Slot j (j > 0 before, j < 0 ahead) shows the thumbnail nearest to the frame chosen - j * stride
+ * (RewindStrip_Pick). A tap moves the chosen point by a second (RewindStrip_Step) and the strip slides one
+ * slot: a slot is drawn at p = j + (SnapFrame - chosen) / stride, so at rest p = j. RewindStrip_X puts
+ * +p to the left of cx, -p to the right. */
+#define REWIND_STRIP_SIDE 3      /* slots on each side of the centre: 3 + centre + 3 = 7; they fade out over one more step */
 static inline float RewindStrip_X(float cx, float step, float p) { return cx - step * p; }
+/* A tap: the chosen point's distance `off` before the game's current frame (negative: ahead of it) one second
+ * further back (dir 1) or forward (dir 2). Back at most `history` frames (the oldest the game can go to); forward
+ * at most `side` seconds ahead of the current frame, there being no history there. */
+static inline int RewindStrip_Step(int off, uint32_t history, int stride, int side, int dir)
+{
+    int hi = (int)history, lo = -side * stride;
+    if (dir == 1) { int v = off + stride; return v > hi ? (off > hi ? off : hi) : v; }
+    if (dir == 2) { int v = off - stride; return v < lo ? (off < lo ? off : lo) : v; }
+    return off;
+}
+/* Which thumbnail belongs to frame X: the index of the nearest entry (older on a tie); -1 when X is ahead of the
+ * game's current frame (the last entry): no picture yet, a placeholder; -2 when it is older than the game can go
+ * (`oldest`): nothing to show. */
+static inline int RewindStrip_Pick(const uint32_t *ent, int n, int X, int oldest)
+{
+    if (n < 1 || X > (int)ent[n - 1]) return -1;
+    if (X < oldest) return -2;
+    int best = 0, bd = -1;
+    for (int i = 0; i < n; i++) {
+        int d = X > (int)ent[i] ? X - (int)ent[i] : (int)ent[i] - X;
+        if (bd < 0 || d < bd) { bd = d; best = i; }
+    }
+    return best;
+}
 /* The frames the strip can choose: the thumbnails (slot frames, 0 = empty) before the game's current frame `f` and
  * not older than its history, oldest first (idx: the slot of each), then `f` itself (idx -1). Returns the count;
  * out / idx hold n + 1 entries. */
@@ -215,15 +209,6 @@ static inline int RewindStrip_Entries(const volatile uint32_t *slots, int n, uin
     idx[m] = -1;
     return m + 1;
 }
-/* A tap: the entry one thumbnail back (dir 1) or forward (2) of `sel`; `sel` itself at either end. */
-static inline uint32_t RewindStrip_Neighbour(const uint32_t *ent, int n, uint32_t sel, int dir)
-{
-    int at = n - 1;
-    for (int i = 0; i < n; i++) if (ent[i] == sel) at = i;
-    int to = at + (dir == 1 ? -1 : dir == 2 ? 1 : 0);
-    return to < 0 || to >= n ? ent[at] : ent[to];
-}
-
 /* Opacity of a thumbnail |p| steps from the centre, either side: 0 at the centre (the selected frame is
  * there), opaque up to one step, half at the outermost slot (REWIND_STRIP_SIDE) so all of them can be seen,
  * then gone one step further out (where a thumbnail slides in or out). */

@@ -4,10 +4,11 @@
  * commands sit on F13 / F14 / F15 (launch.h), which NSO presses with XTest. A tap of ZL or ZR on the
  * pad, or of Backspace or Insert on the keyboard (read with XQueryKeymap; the emulator does not act on
  * them), pauses the game and opens the rewind screen, which stays open. Inside it each tap of ZL /
- * Backspace moves the selection one thumbnail back along the strip and each tap of ZR / Insert one
- * forward; the game does not move while browsing. A (pad) or keyboard B applies the chosen frame: the
- * game goes back to it (rewind at fast-forward speed, Mednafen stopping there by itself: stop_at), the
- * screen closes and the game resumes once the button is released. The pad's B closes it without applying
+ * Backspace moves the chosen point one second (the game's stride) back and each tap of ZR / Insert one
+ * second forward, up to REWIND_STRIP_SIDE seconds ahead of the game's frame; the game does not move while
+ * browsing. A (pad) or keyboard B applies the chosen frame: the game goes to it (rewind or fast-forward
+ * speed, Mednafen stopping there by itself: stop_at), the screen closes and the game resumes once the
+ * button is released. The pad's B closes it without applying
  * (the game resumes at the frame it was paused at). A tap of ZL+ZR opens
  * the Suspend Menu, as on Switch Online. A small patch in the Mednafen tree
  * (src/drivers/main.cpp, NSO_REWIND_SHM) publishes every emulated frame, the number of frames
@@ -126,8 +127,9 @@ static struct {
     int run;         /* inside the screen: 0 paused, 3 / 4 the game goes back / forward to the chosen frame */
     int gestDir;     /* closed: direction of the tap being watched: 1 back, 2 forward */
     int applyState;  /* A pressed: 1 waiting for the pause, 2 the game is going to the chosen frame */
-    uint32_t sel;    /* the chosen frame: the game's own while selLive, else a thumbnail's */
-    bool selLive;    /* nothing chosen yet: the selection follows the game's current frame */
+    int off;         /* the chosen point: frames before the game's current frame (negative: ahead of it) */
+    uint32_t sel;    /* the chosen frame (the game's current one less off); kept while the game goes to it */
+    uint32_t entF, entOld;   /* the game's frame and the oldest it can go to, when ent was made */
     uint32_t ent[RW_SLOTS + 1];   /* the strip's frames, oldest first, the game's current frame last */
     int entTex[RW_SLOTS + 1];     /* their textures: a slot index, or -1 for the live frame */
     int entN;
@@ -146,7 +148,6 @@ static struct {
     RewindAnim anim;
     Texture2D liveTex, slotTex[RW_SLOTS];
     uint32_t slotLoaded[RW_SLOTS], seenSeq, liveW, liveH;
-    float frac;      /* the strip's offset within a slot (RewindStrip_Frac), 1 at rest */   /* liveW / liveH: the frame in liveTex */
     float gestT, retry, startT, pressAlpha;
     int picX, picY, picW, picH;
     bool local;      /* in-process game: the header below lives in memory, keys are flags */
@@ -212,7 +213,7 @@ static void Rewind_KeysUp(void)
     rw.gestDir = 0;
     rw.run = 0;
     rw.applyState = 0;
-    rw.selLive = true;
+    rw.off = 0;
     rw.prevRwIn = rw.prevFfIn = rw.prevBack = rw.prevCancel = false;
     rw.snap = false;
     if (rw.shm) rw.shm->stop_at = 0;
@@ -246,30 +247,41 @@ static void Rewind_Pause(bool want, float dt)
     rw.pauseCool = 0.25f;
 }
 
-/* The strip's frames: the thumbnails the game can still go back to (not older than its history), oldest first,
- * then the game's current frame (drawn from the live texture). Not updated while the game goes to the chosen
- * frame, so the strip does not change under it. */
+/* The thumbnails the game can still go back to (not older than its history), oldest first, then the game's
+ * current frame (drawn from the live texture); the chosen frame follows the game's until the game is paused.
+ * Not updated while the game goes to the chosen frame, so the strip does not change under it. */
 static void Rewind_Entries(void)
 {
     if (!rw.shm || rw.applyState || rw.run >= 3) return;
     volatile RewindShm *s = rw.shm;
     rw.entN = RewindStrip_Entries(s->slot_frame, RW_SLOTS, s->frame, s->history, rw.ent, rw.entTex);
-    if (rw.selLive) rw.sel = s->frame;
+    rw.entF = s->frame;
+    rw.entOld = s->frame > s->history ? s->frame - s->history : 0;
+    rw.sel = (uint32_t)((int)s->frame - rw.off);
 }
 
-/* Moves the chosen frame one thumbnail back (1) or forward (2) along the strip. The game does not move. */
+/* The game's frames per second of the strip (a thumbnail's spacing). */
+static int Rewind_Stride(void) { return rw.shm && rw.shm->stride ? (int)rw.shm->stride : 60; }
+
+/* The slide's chosen frame now (the strip draws at it while it moves). */
+static float Rewind_SelAnim(void)
+{
+    return rw.snap ? RewindStrip_SnapFrame(rw.stepFrom, rw.stepTo, rw.snapT) : (float)rw.sel;
+}
+
+/* Moves the chosen point one second back (1) or forward (2). The game does not move. */
 static void Rewind_Move(int dir)
 {
-    if (!rw.shm || dir < 1 || dir > 2 || rw.entN < 1) return;
-    uint32_t to = RewindStrip_Neighbour(rw.ent, rw.entN, rw.sel, dir);
-    if (to == rw.sel) return;
-    rw.stepFrom = (int)rw.sel;
-    rw.stepTo = (int)to;
+    if (!rw.shm || dir < 1 || dir > 2) return;
+    int to = RewindStrip_Step(rw.off, rw.shm->history, Rewind_Stride(), REWIND_STRIP_SIDE, dir);
+    if (to == rw.off) return;
+    float from = Rewind_SelAnim();   /* a tap during a slide goes on from where the strip is */
+    rw.off = to;
+    rw.stepFrom = (int)(from + (from < 0.0f ? -0.5f : 0.5f));
+    rw.sel = (uint32_t)((int)rw.shm->frame - rw.off);
+    rw.stepTo = (int)rw.sel;
     rw.snapT = 0.0f;
     rw.snap = true;
-    rw.frac = 1.0f;
-    rw.sel = to;
-    rw.selLive = to == rw.ent[rw.entN - 1];
 }
 
 /* A: the game goes to the chosen frame `to` (a thumbnail's), back at fast-forward speed, stopping there by itself. */
@@ -324,7 +336,6 @@ void Rewind_Begin(const char *shmPath, const char *menuDir, bool pixel, bool sca
     rw.crtgeom = crtgeom;
     rw.showControls = showControls;
     rw.session = true;
-    rw.frac = 1.0f;
     RewindAnim_Init(&rw.anim);
 }
 
@@ -434,7 +445,7 @@ void Rewind_Frame(float dt, bool inGame, bool zl, bool zr, bool padA, bool padB)
                 rw.open = true;
                 rw.run = 0;
                 rw.applyState = 0;
-                rw.selLive = true;
+                rw.off = 0;
                 Rewind_Entries();
                 Rewind_Move(rw.gestDir);
             }
@@ -443,8 +454,8 @@ void Rewind_Frame(float dt, bool inGame, bool zl, bool zr, bool padA, bool padB)
             rw.gestDir = 0;
         }
     } else {
-        /* inside: the screen stays open. Each tap (press) of ZL / Backspace or ZR / Insert moves the chosen frame one
-         * thumbnail back / forward (the game does not move); A applies it; B closes without applying */
+        /* inside: the screen stays open. Each tap (press) of ZL / Backspace or ZR / Insert moves the chosen point one
+         * second back / forward (the game does not move); A applies it; B closes without applying */
         int tapDir = (rwIn && !rw.prevRwIn && !ffIn) ? 1 : (ffIn && !rw.prevFfIn && !rwIn) ? 2 : 0;
         if (rw.snap) {
             rw.snapT += dt;
@@ -455,7 +466,8 @@ void Rewind_Frame(float dt, bool inGame, bool zl, bool zr, bool padA, bool padB)
             /* it ran: unpaused, or already past its first frame (an in-process game can make a short
              * step, unpause to stop_at, within one NSO frame) */
             if (!rw.shm->paused || (int)rw.shm->frame != rw.seekFrom) rw.stepRan = true;
-            float limit = 2.0f + (float)(rw.seekFrom > (int)rw.sel ? rw.seekFrom - (int)rw.sel : 0) / 60.0f;
+            int far = rw.seekFrom > (int)rw.sel ? rw.seekFrom - (int)rw.sel : (int)rw.sel - rw.seekFrom;
+            float limit = 2.0f + (float)far / (float)Rewind_Stride();
             bool stuck = rw.stepT > limit || (rw.run == 3 && rw.stepRan && rw.shm->history == 0);
             if ((rw.stepRan && rw.shm->paused) || stuck) { rw.shm->stop_at = 0; rw.run = 0; }
         }
@@ -465,17 +477,22 @@ void Rewind_Frame(float dt, bool inGame, bool zl, bool zr, bool padA, bool padB)
             else if (cancel && !rw.prevCancel) {   /* close at the frame the game was paused at */
                 rw.open = false;
                 rw.holdPause = true;
-                rw.selLive = true;
+                rw.off = 0;
                 rw.sel = rw.shm->frame;
             }
         }
         if (rw.applyState == 1 && rw.run == 0 && rw.shm->paused) {   /* the game is still: go to the chosen frame */
-            if (rw.selLive) rw.applyState = 3;
-            else { Rewind_Seek((int)rw.sel); rw.applyState = rw.run ? 2 : 3; }
+            int to = (int)rw.sel;
+            if (rw.tap && rw.off > 0) {   /* an N64 port's history is one snapshot a second: the nearest one */
+                int at = RewindStrip_Pick(rw.ent, rw.entN, to, (int)rw.entOld);
+                to = at >= 0 && rw.entTex[at] >= 0 ? (int)rw.ent[at] : (int)rw.entF;
+            }
+            if (rw.off == 0) rw.applyState = 3;
+            else { rw.sel = (uint32_t)to; Rewind_Seek(to); rw.applyState = rw.run ? 2 : 3; }
         }
         if (rw.applyState == 3 || (rw.applyState == 2 && rw.run == 0)) {   /* there: close, resume once A is released */
             rw.applyState = 0;
-            rw.selLive = true;
+            rw.off = 0;
             rw.sel = rw.shm->frame;
             rw.open = false;
             rw.holdPause = true;
@@ -513,9 +530,6 @@ void Rewind_Frame(float dt, bool inGame, bool zl, bool zr, bool padA, bool padB)
     }
     Rewind_SetHidden(!RewindAnim_RealWindowShows(&rw.anim));
     if (RewindAnim_Active(&rw.anim) && rw.shm && rw.texOk) Rewind_UploadLive();
-    if (rw.shm) {   /* at rest the strip eases back into whole slots */
-        if (rw.frac < 1.0f) rw.frac = fminf(1.0f, rw.frac + dt / REWIND_SNAP_SEC);
-    }
 }
 
 #ifdef NSO_RUNAHEAD
@@ -602,7 +616,6 @@ void Rewind_BeginLocal(bool pixel, bool scanlines, bool crtgeom, bool showContro
     rw.crtgeom = crtgeom;
     rw.showControls = showControls;
     rw.session = true;
-    rw.frac = 1.0f;
     RewindAnim_Init(&rw.anim);
 }
 
@@ -821,8 +834,8 @@ void Rewind_Draw(Font font, const char *capSuspend, const char *capRewind, const
         Rectangle src = { 0, 0, (float)rw.liveW, (float)rw.liveH };
         bool crt = rw.crtgeom && CrtGeom_Ready();
         const uint8_t *base = (const uint8_t *)rw.map + RW_HEAD;
-        int selI = -1;   /* the chosen frame's place in the strip (none: the game's own picture) */
-        for (int i = 0; i < rw.entN; i++) if (rw.ent[i] == rw.sel) selI = i;
+        /* the thumbnail nearest to the chosen frame (none, ahead of the game: its own picture) */
+        int selI = RewindStrip_Pick(rw.ent, rw.entN, (int)rw.sel, (int)rw.entOld);
         Texture2D selTex = selI >= 0 ? Rw_EntryTex(selI, base) : rw.liveTex;
         if (RewindAnim_RealWindowShows(&rw.anim) == false) {
             if (crt) CrtGeom_Draw(selTex, src, (Rectangle){ x, y, w, h }, rw.scanlines, WHITE);
@@ -840,9 +853,10 @@ void Rewind_Draw(Font font, const char *capSuspend, const char *capRewind, const
         if (look.panelAlpha > 0.003f)
             DrawRectangle(0, (int)top, (int)W, (int)(H - top) + 1,
                           Fade((Color){ REWIND_PANEL_GRAY, REWIND_PANEL_GRAY, REWIND_PANEL_GRAY, 255 }, look.panelAlpha));
-        /* thumbnails: the selected (live) frame centred, REWIND_STRIP_SIDE thumbnails before it on its left and
-         * REWIND_STRIP_SIDE after it on its right, the farther ones fading; they slide right while rewinding and
-         * left while fast-forwarding. The whole strip (2 * SIDE + 1 thumbnails) fits the screen width. */
+        /* thumbnails: the chosen frame centred, REWIND_STRIP_SIDE seconds before it on its left and REWIND_STRIP_SIDE
+         * after it on its right, each the thumbnail nearest to its second (ahead of the game: a dim placeholder), the
+         * farther ones fading; they slide right while rewinding and left while fast-forwarding. The whole strip
+         * (2 * SIDE + 1 thumbnails) fits the screen width. */
         if (look.thumbAlpha > 0.003f) {
             float th = REWIND_THUMB_H * k * look.thumbScale, tw = th * aspect, gap = REWIND_GAP * k;
             float full = (2.0f * REWIND_STRIP_SIDE + 1.0f) * tw + 2.0f * REWIND_STRIP_SIDE * gap, margin = 8.0f * k;
@@ -851,28 +865,24 @@ void Rewind_Draw(Font font, const char *capSuspend, const char *capRewind, const
                 tw *= f; th *= f; gap *= f;
             }
             float step = tw + gap, cx = W * 0.5f, ty = top + REWIND_THUMB_DY * k;
-            int frame = (int)rw.sel;
-            /* a tap's move: the strip slides to the chosen frame in REWIND_SNAP_SEC */
-            float e = RewindStrip_Ease(rw.snapT / REWIND_SNAP_SEC);
-            for (int i = 0; i < rw.entN; i++) {
-                uint32_t sf = rw.ent[i];
-                float p;
-                if (rw.snap) {   /* from its place before the move to its place after it */
-                    float pa = RewindStrip_Pos(RewindStrip_Rank(rw.ent, rw.entN, sf, (float)rw.stepFrom), 1.0f);
-                    float pb = RewindStrip_Pos(RewindStrip_Rank(rw.ent, rw.entN, sf, (float)rw.stepTo), 1.0f);
-                    p = pa + (pb - pa) * e;
-                } else {
-                    p = RewindStrip_Pos(RewindStrip_Rank(rw.ent, rw.entN, sf, (float)frame), rw.frac);
-                }
-                float mx = RewindStrip_X(cx, step, p);
+            int stride = Rewind_Stride(), chosen = (int)rw.sel;
+            /* a tap's move: the strip slides one second in REWIND_SNAP_SEC */
+            float lag = (Rewind_SelAnim() - (float)chosen) / (float)stride;
+            for (int j = -(REWIND_STRIP_SIDE + 1); j <= REWIND_STRIP_SIDE + 1 && rw.entN > 0; j++) {
+                float p = (float)j + lag;
                 float a = RewindStrip_Alpha(p) * look.thumbAlpha;
                 if (a <= 0.003f) continue;
-                DrawTexturePro(Rw_EntryTex(i, base), src, (Rectangle){ mx - tw * 0.5f, ty, tw, th }, (Vector2){ 0, 0 }, 0.0f, Fade(WHITE, a));
+                int at = RewindStrip_Pick(rw.ent, rw.entN, chosen - j * stride, (int)rw.entOld);
+                if (at == -2) continue;
+                Rectangle dst = { RewindStrip_X(cx, step, p) - tw * 0.5f, ty, tw, th };
+                if (at < 0) DrawRectangleRec(dst, Fade((Color){ 24, 24, 24, 255 }, a));   /* ahead of the game */
+                else DrawTexturePro(Rw_EntryTex(at, base), src, dst, (Vector2){ 0, 0 }, 0.0f, Fade(WHITE, a));
             }
             float bw = 2.0f * k;
             Rectangle sel = { cx - tw * 0.5f, ty, tw, th };
             DrawRectangleRec((Rectangle){ sel.x - bw, sel.y - bw, sel.width + 2 * bw, sel.height + 2 * bw }, Fade(WHITE, look.thumbAlpha));
-            DrawTexturePro(selTex, src, sel, (Vector2){ 0, 0 }, 0.0f, Fade(WHITE, look.thumbAlpha));
+            if (selI >= 0) DrawTexturePro(selTex, src, sel, (Vector2){ 0, 0 }, 0.0f, Fade(WHITE, look.thumbAlpha));
+            else DrawRectangleRec(sel, Fade((Color){ 24, 24, 24, 255 }, look.thumbAlpha));
         }
     }
     if (!rw.showControls) return;

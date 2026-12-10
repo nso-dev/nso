@@ -175,14 +175,16 @@ Save are hidden for this game.
 
 **Rewind and fast forward (NES, SNES):** tap ZL or ZR on the pad (Backspace or Insert on the
 keyboard) to pause the game and open the rewind screen; it stays open. Inside it, each tap of ZL
-moves the selection one thumbnail (about a second) back and each tap of ZR one forward; the game
-does not move while you browse. A (keyboard B) applies the chosen frame: the game goes back to it,
-the screen closes and the game resumes. The pad's B closes the screen without applying, and the
-game resumes where it was paused. Holding a trigger does not repeat. A tap of ZL + ZR opens the
-Suspend Menu (Home on the keyboard). The game shrinks and a panel rises with the chosen frame in
-the middle and, on each side, 3 thumbnails (one per second of history: the ones before it on the
-left, the ones after it, up to the game's current frame, on the right; the farther ones faded);
-they slide one slot on a tap. A caption bar (with "Show controls in game", on by default) shows at
+moves the chosen point exactly one second back from where it is (as far as the game's history
+reaches) and each tap of ZR one second forward, up to 3 seconds ahead of the game's current frame
+(there is no picture there yet: a dim placeholder); the game does not move while you browse. A
+(keyboard B) applies the chosen frame: the game rewinds (or fast-forwards) to it, the screen closes
+and the game resumes. The pad's B closes the screen without applying, and the game resumes where it
+was paused. Holding a trigger does not repeat. A tap of ZL + ZR opens the Suspend Menu (Home on the
+keyboard). The game shrinks and a panel rises with the chosen frame in the middle and, on each side,
+3 slots one second apart (each the thumbnail nearest to its second; the farther ones faded); they
+slide one slot on a tap. N64 ports keep one snapshot a second, so A lands on the nearest snapshot.
+A caption bar (with "Show controls in game", on by default) shows at
 game start and while the screen
 is open. Shots of it show game frames, so they are not included here.
 

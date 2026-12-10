@@ -24,13 +24,16 @@ All notable changes to NSO. Newest first. Versions follow the Git tags.
   `./nobuild test` closes a running NSO first (SIGTERM, so it ends through its own cleanup and
   closes a running game; SIGKILL after 5 s). SIGTERM, SIGHUP and SIGINT end NSO the same way.
 
-- **Rewind: browse with ZL / ZR, apply with A.** A tap of ZL / ZR (Backspace / Insert) pauses the
-  game and opens the rewind screen, which stays open. Each tap of ZL moves the selection one
-  thumbnail back and each tap of ZR one forward; the game does not seek while you browse. A
-  (keyboard B) applies the chosen frame, closes the screen and resumes the game; the pad's B
-  closes it without applying. The strip shows 3 thumbnails on each side of the chosen frame (the
-  ones after it up to the game's current frame), the outermost at half opacity so all 7 are visible.
-  Holding a trigger no longer repeats. Works for Mednafen (NES / SNES) and in-process games (N64 ports).
+- **Rewind: browse by seconds with ZL / ZR, apply with A.** A tap of ZL / ZR (Backspace / Insert)
+  pauses the game and opens the rewind screen, which stays open. Each tap of ZL moves the chosen
+  point exactly one second back from where it is (clamped to the oldest frame the history
+  allows: three taps from frame 1147 give 1087, 1027, 967) and each tap of ZR one second
+  forward, up to 3 seconds ahead of the game's current frame; the game does not seek while you
+  browse. The strip shows 3 slots on each side of the chosen point, one second apart, each the
+  thumbnail nearest to its second; slots ahead of the game, where there is no picture yet, are
+  dim placeholders. A (keyboard B) applies the chosen frame (rewind, or fast-forward to it),
+  closes the screen and resumes the game; the pad's B closes it without applying. Holding a
+  trigger does not repeat. N64 ports keep one snapshot a second, so A lands on the nearest one.
 
 ## [0.2.2] - 2026-12-05
 
