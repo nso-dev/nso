@@ -915,13 +915,14 @@ static void Ctl_Draw(float sw, float sh) {
     }
     /* the left pane and the right list, apart */
     DrawLineEx((Vector2){ divX, 184.0f * k }, (Vector2){ divX, sh - 144.0f * k }, fmaxf(1.0f, 1.5f * k), CTL_SEP);
-    {   /* section titles, centred over their tiles; a line above the controllers */
-        float w1 = tileW, w2 = np > 0 ? (float)np * tileW + (float)(np - 1) * tileGap : tileW, lfs = 30.0f * k;
+    {   /* section titles, centred across the whole left pane (its left edge to the vertical divider);
+         * a line above the controllers */
+        float lfs = 30.0f * k, secCx = divX * 0.5f;
         Vector2 m1 = MeasureTextEx(f, T(S_CTL_SEC_CONSOLE), lfs, 0.0f), m2 = MeasureTextEx(f, T(S_CTL_SEC_PADS), lfs, 0.0f);
         float sepY = row0 + tileH + secGap;
-        StatusDrawText(f, T(S_CTL_SEC_CONSOLE), left + (w1 - m1.x) * 0.5f, row0 - secTitle * 0.55f, lfs, MENU_BAR_ICON_COL);
+        StatusDrawText(f, T(S_CTL_SEC_CONSOLE), secCx - m1.x * 0.5f, row0 - secTitle * 0.55f, lfs, MENU_BAR_ICON_COL);
         DrawLineEx((Vector2){ left, sepY }, (Vector2){ paneR, sepY }, fmaxf(1.0f, 1.5f * k), CTL_SEP);
-        StatusDrawText(f, T(S_CTL_SEC_PADS), left + (w2 - m2.x) * 0.5f, row1 - secTitle * 0.55f, lfs, MENU_BAR_ICON_COL);
+        StatusDrawText(f, T(S_CTL_SEC_PADS), secCx - m2.x * 0.5f, row1 - secTitle * 0.55f, lfs, MENU_BAR_ICON_COL);
     }
 
     /* keyboard, then the connected pads */
