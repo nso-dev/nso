@@ -349,7 +349,7 @@ static void build_norumble(int release)
 static const Cstr mupen_bins[] = {
     "mupen64plus/mupen64plus-ui-console/projects/unix/mupen64plus",
     "mupen64plus/mupen64plus-core/projects/unix/libmupen64plus.so.2",
-    "GLideN64/build/plugin/Release/mupen64plus-video-GLideN64.so",
+    "mupen64plus/GLideN64/build/plugin/Release/mupen64plus-video-GLideN64.so",
     "mupen64plus/mupen64plus-audio-sdl/projects/unix/mupen64plus-audio-sdl.so",
     "mupen64plus/mupen64plus-input-sdl/projects/unix/mupen64plus-input-sdl.so",
     "mupen64plus/mupen64plus-rsp-hle/projects/unix/mupen64plus-rsp-hle.so", NULL
@@ -357,7 +357,7 @@ static const Cstr mupen_bins[] = {
 
 static const Cstr mupen_data[] = {
     "mupen64plus/mupen64plus-core/data/mupen64plus.ini", "mupen64plus/mupen64plus-core/data/font.ttf",
-    "mupen64plus/mupen64plus-input-sdl/data/InputAutoCfg.ini", "GLideN64/ini/GLideN64.custom.ini", NULL
+    "mupen64plus/mupen64plus-input-sdl/data/InputAutoCfg.ini", "mupen64plus/GLideN64/ini/GLideN64.custom.ini", NULL
 };
 
 static void build_mupen64plus(void)
@@ -370,9 +370,9 @@ static void build_mupen64plus(void)
         Cstr dir = PATH("mupen64plus", CONCAT("mupen64plus-", projects[i]), "projects", "unix");
         CMD_IN(dir, "make", "all", api);
     }
-    CMD("cmake", "-S", "GLideN64/src", "-B", "GLideN64/build", "-DMUPENPLUSAPI=On",
+    CMD("cmake", "-S", "mupen64plus/GLideN64/src", "-B", "mupen64plus/GLideN64/build", "-DMUPENPLUSAPI=On",
         "-DCMAKE_BUILD_TYPE=Release");
-    CMD("cmake", "--build", "GLideN64/build", "--parallel");
+    CMD("cmake", "--build", "mupen64plus/GLideN64/build", "--parallel");
 }
 
 static void package_mupen64plus(void)
@@ -394,7 +394,7 @@ static void package_mupen64plus(void)
         CMD("cp", "-f", PATH("mupen64plus", CONCAT("mupen64plus-", licenses[i]), "LICENSES"),
             PATH("build-release", "mupen64plus", "LICENSES", name));
     }
-    CMD("cp", "-f", "GLideN64/LICENSE", "build-release/mupen64plus/LICENSES/GLideN64.txt");
+    CMD("cp", "-f", "mupen64plus/GLideN64/LICENSE", "build-release/mupen64plus/LICENSES/GLideN64.txt");
 }
 
 static void build_mednafen(void)
