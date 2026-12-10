@@ -4,6 +4,11 @@ All notable changes to NSO. Newest first. Versions follow the Git tags.
 
 ## [Unreleased]
 
+- **Status panel: tabs with Left / Right.** Left / Right (keyboard arrows, pad d-pad or stick on
+  the nav pad) go to the previous / next tab shown (hidden tabs skipped), stopping at the ends
+  like the system row. Y no longer changes tabs, and the "Y Change tabs" item is gone from the
+  panel's legend (EN / PT). The box-art picker and Select games keep their own Left / Right.
+
 - **Controllers screen.** A controller icon between Downloads and Power opens it: the
   keyboard and only the connected pads (player LEDs, battery when reported), Change
   Grip/Order (saved per pad, used by Mednafen ports 1-4, mupen64plus Control1-4 and the

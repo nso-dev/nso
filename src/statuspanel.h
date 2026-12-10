@@ -1,6 +1,6 @@
 /* statuspanel.h - status + scraper overlay (grid S key). Included by main.c
  * after the X Details card and drawn on the same card frame (Details_DrawFrame):
- * same fade, dimming, colors and text style. Four tabs (Y cycles them).
+ * same fade, dimming, colors and text style. Four tabs (Left / Right go to the previous / next one).
  * Statistics is the original port-status content. Emulated holds the image
  * scraping page (moved from the sidebar), scoped to ROMs in roms/<System>/.
  * PC Ports lists the system's ports NSO can build (repos.h, list only for now;
@@ -264,10 +264,6 @@ static int Status_Visible(void) {
     return n < 1 ? 1 : n;
 }
 
-static bool Status_YPressed(void) {
-    return IsKeyPressed(KEY_Y) || padCDown
-        || (IsGamepadAvailable(nsoNavPad) && IsGamepadButtonPressed(nsoNavPad, NSO_BTN_Y));
-}
 
 static bool Status_XPressed(void) {
     return IsKeyPressed(KEY_X) || padCUp
@@ -291,14 +287,18 @@ static const char *Status_LegendText(void) {
     return T(S_STATUS_LEGEND);
 }
 
-static void Status_CycleTab(void) {
-    for (int n = 0; n < STATUS_TAB_COUNT; n++) {   /* the next tab shown */
-        statusTab = (statusTab + 1) % STATUS_TAB_COUNT;
-        if (Status_TabShown(statusTab)) break;
+/* The previous (dir -1) / next (dir 1) tab shown, skipping hidden ones; stops at the first / last, as the
+ * system row does. false if there is none that way. */
+static bool Status_StepTab(int dir) {
+    for (int t = statusTab + dir; t >= 0 && t < STATUS_TAB_COUNT; t += dir) {
+        if (!Status_TabShown(t)) continue;
+        statusTab = (StatusTab)t;
+        if (statusTab == STATUS_TAB_EMU) statusEmuNeedRefresh = 1;
+        if (statusTab == STATUS_TAB_PORTS) statusPortNeedRefresh = 1;
+        Sfx_Play(SFX_PLUCK);
+        return true;
     }
-    if (statusTab == STATUS_TAB_EMU) statusEmuNeedRefresh = 1;
-    if (statusTab == STATUS_TAB_PORTS) statusPortNeedRefresh = 1;
-    Sfx_Play(SFX_PLUCK);
+    return false;
 }
 
 static void Status_HandleInput(bool gpUp, bool gpDown, bool gpBack,
@@ -309,7 +309,6 @@ static void Status_HandleInput(bool gpUp, bool gpDown, bool gpBack,
     bool down = IsKeyPressed(KEY_DOWN) || IsKeyPressedRepeat(KEY_DOWN) || gpDown;
     bool left = IsKeyPressed(KEY_LEFT) || gpLeft;
     bool right = IsKeyPressed(KEY_RIGHT) || gpRight;
-    bool y = Status_YPressed();
     if (!statusOpen) return;   /* sliding out */
 
     /* The box-art picker comes first: Select games stays open (gsOpen) while
@@ -326,15 +325,16 @@ static void Status_HandleInput(bool gpUp, bool gpDown, bool gpBack,
     }
     if (scrapeBusy) {
         if (back) { ScrapeMenu_Cancel(); Sfx_Play(SFX_CLICK); return; }
-        if (y) Status_CycleTab();
+        if (left) Status_StepTab(-1);
+        else if (right) Status_StepTab(1);
         return;
     }
     if (back) {
         Status_Close();
         return;
     }
-    if (y) {
-        Status_CycleTab();
+    if (left || right) {   /* tabs: Left the previous, Right the next */
+        Status_StepTab(left ? -1 : 1);
         return;
     }
 

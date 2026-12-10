@@ -277,7 +277,7 @@ needed.
 | Move a game (hold to sort, arrows move it) | Y (hold) | Y |
 | Game details panel | X | X |
 | Status menu (tabs, including Emulated scraping) | S | (also from the in-game Home menu) |
-| Cycle status-menu tabs | Y | Y |
+| Status-menu tabs: previous / next (stops at the ends, skips hidden tabs) | Left / Right | D-pad / stick Left / Right |
 | Organization sidebar | O | |
 | Sort panel | T (or hold Y) | C-Right on the N64 pad |
 
