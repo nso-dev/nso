@@ -567,6 +567,77 @@ static int Ctl_BarPads(int out[CTL_PADS]) {
     return m;
 }
 
+/* The controller-connected tip: every newly connected pad (any type) is queued, from the same live pad
+ * list as the bottom bar (Ctl_Pads: raylib availability). Pads already connected on the first check
+ * (startup) are only recorded. Each queued pad is shown for PAD_NOTICE_SEC, one after another. */
+typedef struct CtlTip CtlTip;
+static CtlTip ctlTipQ[CTL_PADS * 2];
+static int ctlTipN;
+static double ctlTipUntil;
+static bool ctlTipBase, ctlTipShowing, ctlTipSeen[CTL_PADS];
+static char ctlTipSeenName[CTL_PADS][128];
+
+static void Ctl_TipPush(int gp) {
+    CtlTip *t;
+    int type = Ctl_TypeOfPad(gp);
+    if (ctlTipN >= (int)(sizeof ctlTipQ / sizeof ctlTipQ[0])) return;
+    t = &ctlTipQ[ctlTipN++];
+    snprintf(t->name, sizeof t->name, "%s", GetGamepadName(gp) ? GetGamepadName(gp) : "");
+    t->player = Ctl_PlayerOfPad(gp);
+    if (type == CTRL_TYPE_GENERIC) {   /* its js device is not matched yet: the type from raylib's name */
+        Ctl_WordsInit();
+        type = Ctrl_TypeOfName(t->name, ctlWords, ctlWordsN);
+    }
+    t->type = type;
+}
+
+static void Ctl_TipPoll(void) {
+    int pads[CTL_PADS], n = Ctl_Pads(pads);
+    bool now[CTL_PADS] = { false }, fresh[CTL_PADS] = { false };
+    const char *name[CTL_PADS] = { NULL };
+    bool rescan = false;
+    for (int i = 0; i < n; i++) {
+        int p = pads[i];
+        now[p] = true;
+        name[p] = GetGamepadName(p);
+    }
+    for (int p = 0; p < CTL_PADS; p++) {
+        if (now[p] == ctlTipSeen[p] && (!now[p] || strcmp(name[p] ? name[p] : "", ctlTipSeenName[p]) == 0)) continue;
+        rescan = true;
+    }
+    if (rescan) Ctl_Rescan();   /* match the new pad to its device now, for its player and type */
+    n = Ctl_Pads(pads);         /* player order after the match */
+    for (int i = 0; i < n; i++) {
+        int p = pads[i];
+        const char *nm = GetGamepadName(p) ? GetGamepadName(p) : "";
+        if (!ctlTipSeen[p] || strcmp(nm, ctlTipSeenName[p]) != 0) fresh[p] = true;
+    }
+    if (ctlTipBase)
+        for (int i = 0; i < n; i++) if (fresh[pads[i]]) Ctl_TipPush(pads[i]);
+    ctlTipBase = true;
+    for (int p = 0; p < CTL_PADS; p++) {
+        ctlTipSeen[p] = now[p];
+        snprintf(ctlTipSeenName[p], sizeof ctlTipSeenName[p], "%s", now[p] && name[p] ? name[p] : "");
+    }
+}
+
+/* The tip being shown (false: none). The next queued one starts when this one ends. */
+static bool Ctl_TipCurrent(const CtlTip **out) {
+    double now = GetTime();
+    if (ctlTipShowing && now >= ctlTipUntil) {
+        memmove(&ctlTipQ[0], &ctlTipQ[1], (size_t)(ctlTipN - 1) * sizeof ctlTipQ[0]);
+        ctlTipN--;
+        ctlTipShowing = false;
+    }
+    if (!ctlTipShowing && ctlTipN > 0) {
+        ctlTipShowing = true;
+        ctlTipUntil = now + (double)PAD_NOTICE_SEC;
+    }
+    if (!ctlTipShowing) return false;
+    *out = &ctlTipQ[0];
+    return true;
+}
+
 static void Ctl_GripFinish(void) {
     int pads[CTL_PADS], n = Ctl_Pads(pads), next = ctlGripNext;
     for (int i = 0; i < n; i++) if (!ctlGripSlot[pads[i]]) ctlGripSlot[pads[i]] = next++;

@@ -4,6 +4,10 @@ All notable changes to NSO. Newest first. Versions follow the Git tags.
 
 ## [Unreleased]
 
+- **Connected tip for every controller.** The legend-bar tip "<pad> connected (Player N)" now shows
+  for any newly connected pad, not only an N64-typed one, with that pad's own mini picture. It uses
+  the same live pad list as the bottom bar; pads already connected at startup show nothing. Pads
+  that connect together are shown one after another, a few seconds each.
 - **Player bar on every screen.** The bottom-left bar of the home / system menu showed only the
   N64 pad, so when that pad left it went empty even with other pads connected. It now shows one
   mini pad with its player lights per connected pad, in player order, the same list as the

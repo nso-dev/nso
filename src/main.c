@@ -2723,6 +2723,11 @@ static int Ctl_N64Pad(void);
 static NsoPadLink Ctl_LinkOfPad(int gp);
 static int Ctl_TypeOfPad(int gp);
 static void Ctl_DrawType(Rectangle a, int type, bool dim, Color bg);
+static void Ctl_TipPoll(void);
+static void Ctl_TipPush(int gp);
+struct CtlTip { char name[128]; int player, type; };
+typedef struct CtlTip CtlTip;
+static bool Ctl_TipCurrent(const CtlTip **out);
 static void Ctl_DrawPlayerBar(float cx0, float bot, float boxW, float boxH, float step, float scale,
                               float ledGap, float sq, float g, Color bg);
 static Font statusNerdFont;
@@ -3300,7 +3305,6 @@ static void DrawSystemMenu(float offsetX) {
  * INFO_BAR_SLIDE_PX) when the hint labels change. fade starts at 1 so a
  * frame before the first Pad_Update stays pixel-identical. */
 static NsoPadWatch padWatch = { .fade = 1.0f };
-static double padNoticeUntil;
 static const float PAD_NOTICE_SEC = 4.0f;
 
 static NsoPadLink Pad_LinkNow(void);
@@ -3314,41 +3318,12 @@ static NsoPadProfile Pad_Detect(void) {
     return Nso_PadProfileFromLink(Pad_LinkNow());
 }
 
-static char padNoticeName[128];
-static int padNoticePlayer;
-
-static void PadNotice_Remember(void) {
-    int gp = Pad_N64Index();
-    snprintf(padNoticeName, sizeof padNoticeName, "%s", gp >= 0 ? GetGamepadName(gp) : "");
-    padNoticePlayer = gp >= 0 ? Ctl_PlayerOfPad(gp) : 0;
-}
-
-static void PadNotice_Show(void) {
-    padNoticeUntil = GetTime() + (double)PAD_NOTICE_SEC;
-    PadNotice_Remember();
-}
-
+/* The controller-connected tip comes from the live pad list (Ctl_TipPoll, ctl_ui.h): any newly connected
+ * pad, not the ones already connected at startup. */
 static void Pad_Update(float dt) {
-    static NsoPadLink seen;
-    static bool inited;
-    NsoPadLink link = Pad_LinkNow();
-    bool shown = false;
-
     Nso_PadWatchUpdate(&padWatch, Pad_Detect(), dt, INFO_BAR_FADE_SEC);
-    if (!inited) {
-        seen = link;
-        inited = true;
-    } else if (link != seen) {
-        if (link == NSO_PAD_LINK_USB || link == NSO_PAD_LINK_BT) {
-            PadNotice_Show();
-            shown = true;
-        }
-        seen = link;
-    }
-    if (padWatch.notice) {
-        padWatch.notice = false;
-        if (!shown) PadNotice_Show();
-    }
+    padWatch.notice = false;
+    Ctl_TipPoll();
 }
 
 static NsoPadProfile Pad_ActiveProfile(void) {
@@ -5205,22 +5180,18 @@ static void Repo_NoticeDraw(Font font) {
  * a small picture of the pad plus "<pad> connected (Player N)", in the middle of the legend bar, for
  * PAD_NOTICE_SEC. No panel and no drop animation. */
 static void PadNotice_Draw(Font font) {
-    if (GetTime() >= padNoticeUntil) return;
+    const CtlTip *tip;
+    if (!Ctl_TipCurrent(&tip)) return;
     float sw = (float)GetScreenWidth(), sh = (float)GetScreenHeight();
     const float k = StatusHudK(sw, sh), fs = 44.0f * k, midBot = sh - 61.0f * k;
     Font f = slotFont.texture.id ? slotFont : font;
-    const char *name = padNoticeName[0] ? padNoticeName : T(S_PAD_CONTROLLER);
-    const char *text = padNoticePlayer > 0 ? TextFormat(T(S_PAD_CONNECTED_PLAYER), name, padNoticePlayer)
-                                           : TextFormat(T(S_PAD_CONNECTED), name);
+    const char *name = tip->name[0] ? tip->name : T(S_PAD_CONTROLLER);
+    const char *text = tip->player > 0 ? TextFormat(T(S_PAD_CONNECTED_PLAYER), name, tip->player)
+                                       : TextFormat(T(S_PAD_CONNECTED), name);
     Vector2 tm = MeasureTextEx(f, text, fs, 0.0f);
     float iconW = 64.0f * k, iconH = 44.0f * k, gap = 16.0f * k;
     float total = iconW + gap + tm.x, x = (sw - total) * 0.5f;
-    int type = 0;   /* CTRL_TYPE_GENERIC */
-    {
-        int gp = Pad_N64Index();
-        if (gp >= 0) type = Ctl_TypeOfPad(gp);
-    }
-    Ctl_DrawType((Rectangle){ x, midBot - iconH * 0.5f, iconW, iconH }, type, false, MENU_BG);
+    Ctl_DrawType((Rectangle){ x, midBot - iconH * 0.5f, iconW, iconH }, tip->type, false, MENU_BG);
     StatusDrawText(f, text, x + iconW + gap, midBot, fs, STATUS_INK);
 }
 
@@ -10028,8 +9999,11 @@ int main(int argc, char **argv) {
             const char *force = getenv("NSO_PAD_NOTICE");
             if (!padNoticeEnvDone && force && force[0] && force[0] != '0'
                 && currentState == MOSAIC && !InfoBar_IsHidden()) {
+                int pads[CTL_PADS], n;
                 padNoticeEnvDone = true;
-                PadNotice_Show();
+                Ctl_TipPoll();
+                n = Ctl_Pads(pads);
+                for (int i = 0; i < n; i++) Ctl_TipPush(pads[i]);
             }
         }
 
