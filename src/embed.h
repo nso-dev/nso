@@ -699,8 +699,7 @@ static int embedPlayerPad[4] = { 0, 1, 2, 3 };
 
 [[maybe_unused]] static void Embed_SetPlayerPads(const int pads[4])
 {
-    for (int i = 0; i < 4; i++) embedPlayerPad[i] = pads ? pads[i] : i;
-    if (embedPlayerPad[0] < 0) embedPlayerPad[0] = 0;   /* player 1 always reads a pad slot */
+    for (int i = 0; i < 4; i++) embedPlayerPad[i] = pads ? pads[i] : i;   /* -1: no controller (keyboard only) */
 }
 
 /* Gamepads 2-4 (default layout; the keyboard and pad remapping stay player 1's). */

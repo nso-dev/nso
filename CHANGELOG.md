@@ -4,15 +4,16 @@ All notable changes to NSO. Newest first. Versions follow the Git tags.
 
 ## [Unreleased]
 
-- **Bottom controller bar / Controllers tiles: presence from the js devices.** The mini pads at the
-  bottom (home, system pages, Controllers) and the Controllers tiles listed raylib's gamepad slots.
-  GLFW counts any evdev device with absolute axes (keyboards, mice, touchpads) as a joystick and keeps
-  only 4 slots, so on this notebook those 4 slots were peripherals that never go away and the real pads
-  never got one: the bar kept showing mini pads after a pad was powered down. The shown controllers are
-  now the `/dev/input/jsN` devices that exist: each frame NSO checks that their node still opens, and a
-  js node that is not in the list yet triggers a scan at once. Players come from the saved order, else
-  js order. The connected / disconnected tips diff the same list, by device uid. Change Grip/Order takes
-  the pads' presses from raw js. Nothing depends on names, vendors or addresses.
+- **One controller list, from raylib.** The js-based pad presence (24c55c0) is gone: raylib (GLFW)
+  already drops a pad on unplug and on an abrupt close, so the bottom bar, Controllers screen, tips,
+  menus and game input all use raylib's slots again. A real controller is a raylib slot matched to a
+  kernel joystick device (jsN), so a touchpad, mouse or other abs-axis input never takes a player or
+  drives menus. NSO now expects raylib built with `MAX_GAMEPADS=16` (GLFW's 16 joysticks; `CTL_PADS`
+  16) and warns on stderr when raylib has fewer slots. Players are given among controllers only
+  (saved order, else slot order); an in-process game (N64, ports) refreshes its player pads every
+  frame, so a pad that comes or goes mid-game takes or frees its player. A system map made on another
+  pad model now hands the live pad its own default positions (the map's keys kept) instead of the
+  other model's joystick id, so any controller works in Mednafen without Map Controller.
 - **Search for Controllers: saved devices.** Y Remove now works on every row BlueZ has, paired or not
   (RemoveDevice on the device's own adapter, same confirmation). Devices BlueZ only has saved (no RSSI,
   not connected) are labelled "Saved" (PT "Salvo") and listed after the ones in range. A on a paired or

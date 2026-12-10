@@ -2717,8 +2717,11 @@ static bool ctlOpen;   /* the Controllers screen (ctl_ui.h) */
 static void Ctl_Draw(float sw, float sh);
 static void Ctl_DrawSmooth(float sw, float sh);
 static bool uiInRt;   /* drawing into an offscreen target already (the home cross-fade) */
+static int Ctl_PlayerOfPad(int gp);
+static int Ctl_BatteryOfPad(int gp);
 static int Ctl_N64Pad(void);
 static NsoPadLink Ctl_LinkOfPad(int gp);
+static int Ctl_TypeOfPad(int gp);
 static void Ctl_DrawType(Rectangle a, int type, bool dim, Color bg);
 static void Ctl_TipPoll(void);
 static void Ctl_TipPush(int gp);
@@ -9736,6 +9739,11 @@ int main(int argc, char **argv) {
             JsPad_Update();
         }
         Ctl_Tick();   /* connected pads and their mappings, player order, the menu pad (ctl_ui.h) */
+        if (currentState == EMBED) {   /* a controller that came or left mid-game takes / frees its player */
+            int pads[4];
+            Ctl_PlayerPads(pads);
+            Embed_SetPlayerPads(pads);
+        }
         bool gp = IsGamepadAvailable(nsoNavPad);
         static bool padWasAvail = false;
         static int padWasNav = 0;
