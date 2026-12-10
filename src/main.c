@@ -2725,7 +2725,7 @@ static int Ctl_TypeOfPad(int gp);
 static void Ctl_DrawType(Rectangle a, int type, bool dim, Color bg);
 static void Ctl_TipPoll(void);
 static void Ctl_TipPush(int gp);
-struct CtlTip { char name[128]; int player, type; };
+struct CtlTip { char name[128]; int player, type; bool gone; };   /* gone: a disconnect tip */
 typedef struct CtlTip CtlTip;
 static bool Ctl_TipCurrent(const CtlTip **out);
 static void Ctl_DrawPlayerBar(float cx0, float bot, float boxW, float boxH, float step, float scale,
@@ -5186,8 +5186,8 @@ static void PadNotice_Draw(Font font) {
     const float k = StatusHudK(sw, sh), fs = 44.0f * k, midBot = sh - 61.0f * k;
     Font f = slotFont.texture.id ? slotFont : font;
     const char *name = tip->name[0] ? tip->name : T(S_PAD_CONTROLLER);
-    const char *text = tip->player > 0 ? TextFormat(T(S_PAD_CONNECTED_PLAYER), name, tip->player)
-                                       : TextFormat(T(S_PAD_CONNECTED), name);
+    const char *text = tip->player > 0 ? TextFormat(T(tip->gone ? S_PAD_DISCONNECTED_PLAYER : S_PAD_CONNECTED_PLAYER), name, tip->player)
+                                       : TextFormat(T(tip->gone ? S_PAD_DISCONNECTED : S_PAD_CONNECTED), name);
     Vector2 tm = MeasureTextEx(f, text, fs, 0.0f);
     float iconW = 64.0f * k, iconH = 44.0f * k, gap = 16.0f * k;
     float total = iconW + gap + tm.x, x = (sw - total) * 0.5f;

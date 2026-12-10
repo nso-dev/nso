@@ -567,33 +567,44 @@ static int Ctl_BarPads(int out[CTL_PADS]) {
     return m;
 }
 
-/* The controller-connected tip: every newly connected pad (any type) is queued, from the same live pad
- * list as the bottom bar (Ctl_Pads: raylib availability). Pads already connected on the first check
- * (startup) are only recorded. Each queued pad is shown for PAD_NOTICE_SEC, one after another. */
-typedef struct CtlTip CtlTip;
+/* The controller tips: every newly connected pad and every disconnected pad (any type) is queued, from
+ * the same per-frame diff of the live pad list as the bottom bar (Ctl_Pads: raylib availability). Pads
+ * already connected on the first check (startup) are only recorded. Each queued tip is shown for
+ * PAD_NOTICE_SEC, one after another, in the order the changes were seen. */
 static CtlTip ctlTipQ[CTL_PADS * 2];
 static int ctlTipN;
 static double ctlTipUntil;
 static bool ctlTipBase, ctlTipShowing, ctlTipSeen[CTL_PADS];
 static char ctlTipSeenName[CTL_PADS][128];
+static int ctlTipSeenPlayer[CTL_PADS], ctlTipSeenType[CTL_PADS];
 
-static void Ctl_TipPush(int gp) {
-    CtlTip *t;
+static int Ctl_TipType(int gp, const char *name) {
     int type = Ctl_TypeOfPad(gp);
+    if (type == CTRL_TYPE_GENERIC) {   /* its js device is not matched: the type from the pad's name */
+        Ctl_WordsInit();
+        type = Ctrl_TypeOfName(name, ctlWords, ctlWordsN);
+    }
+    return type;
+}
+
+static void Ctl_TipQueue(const char *name, int player, int type, bool gone) {
+    CtlTip *t;
     if (ctlTipN >= (int)(sizeof ctlTipQ / sizeof ctlTipQ[0])) return;
     t = &ctlTipQ[ctlTipN++];
-    snprintf(t->name, sizeof t->name, "%s", GetGamepadName(gp) ? GetGamepadName(gp) : "");
-    t->player = Ctl_PlayerOfPad(gp);
-    if (type == CTRL_TYPE_GENERIC) {   /* its js device is not matched yet: the type from raylib's name */
-        Ctl_WordsInit();
-        type = Ctrl_TypeOfName(t->name, ctlWords, ctlWordsN);
-    }
+    snprintf(t->name, sizeof t->name, "%s", name ? name : "");
+    t->player = player;
     t->type = type;
+    t->gone = gone;
+}
+
+static void Ctl_TipPush(int gp) {
+    const char *name = IsGamepadAvailable(gp) ? GetGamepadName(gp) : NULL;
+    Ctl_TipQueue(name, Ctl_PlayerOfPad(gp), Ctl_TipType(gp, name), false);
 }
 
 static void Ctl_TipPoll(void) {
     int pads[CTL_PADS], n = Ctl_Pads(pads);
-    bool now[CTL_PADS] = { false }, fresh[CTL_PADS] = { false };
+    bool now[CTL_PADS] = { false }, fresh[CTL_PADS] = { false }, left[CTL_PADS] = { false };
     const char *name[CTL_PADS] = { NULL };
     bool rescan = false;
     for (int i = 0; i < n; i++) {
@@ -602,22 +613,33 @@ static void Ctl_TipPoll(void) {
         name[p] = GetGamepadName(p);
     }
     for (int p = 0; p < CTL_PADS; p++) {
-        if (now[p] == ctlTipSeen[p] && (!now[p] || strcmp(name[p] ? name[p] : "", ctlTipSeenName[p]) == 0)) continue;
-        rescan = true;
+        bool renamed = now[p] && ctlTipSeen[p] && strcmp(name[p] ? name[p] : "", ctlTipSeenName[p]) != 0;
+        if (now[p] != ctlTipSeen[p] || renamed) rescan = true;
+        if (ctlTipSeen[p] && (!now[p] || renamed)) left[p] = true;    /* the pad that was in this slot left */
     }
-    if (rescan) Ctl_Rescan();   /* match the new pad to its device now, for its player and type */
+    if (rescan) Ctl_Rescan();   /* match the pads to their devices now, for their player and type */
     n = Ctl_Pads(pads);         /* player order after the match */
     for (int i = 0; i < n; i++) {
         int p = pads[i];
         const char *nm = GetGamepadName(p) ? GetGamepadName(p) : "";
         if (!ctlTipSeen[p] || strcmp(nm, ctlTipSeenName[p]) != 0) fresh[p] = true;
     }
-    if (ctlTipBase)
-        for (int i = 0; i < n; i++) if (fresh[pads[i]]) Ctl_TipPush(pads[i]);
+    if (ctlTipBase) {
+        for (int p = 0; p < CTL_PADS; p++)   /* disconnects: what the slot showed while the pad was there */
+            if (left[p]) Ctl_TipQueue(ctlTipSeenName[p], ctlTipSeenPlayer[p], ctlTipSeenType[p], true);
+        for (int i = 0; i < n; i++)
+            if (fresh[pads[i]]) Ctl_TipPush(pads[i]);
+    }
     ctlTipBase = true;
     for (int p = 0; p < CTL_PADS; p++) {
         ctlTipSeen[p] = now[p];
-        snprintf(ctlTipSeenName[p], sizeof ctlTipSeenName[p], "%s", now[p] && name[p] ? name[p] : "");
+        if (!now[p]) { ctlTipSeenName[p][0] = '\0'; continue; }
+        if (fresh[p] || !ctlTipSeenName[p][0] || left[p]) {
+            const char *nm = GetGamepadName(p) ? GetGamepadName(p) : "";
+            snprintf(ctlTipSeenName[p], sizeof ctlTipSeenName[p], "%s", nm);
+            ctlTipSeenType[p] = Ctl_TipType(p, nm);
+        }
+        ctlTipSeenPlayer[p] = Ctl_PlayerOfPad(p);   /* kept current while the pad is connected */
     }
 }
 

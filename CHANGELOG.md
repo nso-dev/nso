@@ -4,6 +4,9 @@ All notable changes to NSO. Newest first. Versions follow the Git tags.
 
 ## [Unreleased]
 
+- **Disconnected tip.** When any controller disconnects, a tip "<pad> disconnected (Player N)" with
+  its mini picture shows in the bottom legend bar, in the same style and queue as the connected tip,
+  4 seconds each. It comes from the same per-frame diff of the live pad list (EN / PT).
 - **Faster `./nobuild check` and dev builds.** Each test program (and `sharedrl_test` /
   `sharedrl_testmod.so`) is now built incrementally like the NSO objects, with its own depfile and
   flags signature under `build/tests/`. A test runs only when it was just rebuilt or did not pass
