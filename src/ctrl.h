@@ -948,7 +948,8 @@ static inline bool Ctrl_DbSave(const CtrlDb *db, const char *cfgPath)
 
 /* ---- Bluetooth (bluez.h fills these from BlueZ) ---- */
 
-typedef struct { char mac[18], name[64], path[128], adapter[64]; bool gaming, paired, trusted, connected;
+typedef struct { char mac[18], name[64], path[128], adapter[64]; bool gaming, paired, bonded, trusted, connected;
+                 bool seen;     /* in range: BlueZ has an RSSI for it (found by the current discovery) */
                  bool pad;      /* a gamepad / joystick, from its Class, Appearance or Icon */
                  int battery;   /* BlueZ Battery1 percentage, -1 unknown */ } BtDev;
 

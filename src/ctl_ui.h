@@ -9,7 +9,7 @@
  * (ctrl.h), so raylib reads any pad; a pad raylib still cannot read moves the menus
  * from /dev/input/js* (Ctl_RawEdge). Data and parsing are in ctrl.h; Bluetooth is BlueZ on the
  * system bus (bluez.h, a worker thread while the screen is open): the search list, pairing, and Y
- * on a paired / connected pad removes it (after a confirmation). */
+ * on any listed pad removes it (after a confirmation). */
 #include "ctrl.h"
 #include "bluez.h"
 
@@ -503,16 +503,21 @@ static void Ctl_BtPoll(void) {
     ctlBtBusy = ctlBtOp != BZ_OP_NONE && result == 0;
     if (seq != ctlBtSeq) {
         ctlBtSeq = seq;
-        if (ctlBtOp == BZ_OP_REMOVE) Ctl_Message(TextFormat(T(result > 0 ? S_CTL_BT_REMOVED : S_CTL_BT_REMOVE_FAIL), ctlBtName));
-        else Ctl_Message(TextFormat(T(result > 0 ? S_CTL_BT_OK : S_CTL_BT_FAIL), ctlBtName));
+        const char *msg = ctlBtOp == BZ_OP_REMOVE ? TextFormat(T(result > 0 ? S_CTL_BT_REMOVED : S_CTL_BT_REMOVE_FAIL), ctlBtName)
+                                                  : TextFormat(T(result > 0 ? S_CTL_BT_OK : S_CTL_BT_FAIL), ctlBtName);
+        if (result < 0) {   /* with BlueZ's reason */
+            char why[128];
+            Bz_OpError(why, sizeof(why));
+            if (why[0]) msg = TextFormat("%s: %s", msg, why);
+        }
+        Ctl_Message(msg);
         ctlNextScan = 0.0;   /* the pad shows (or leaves) at once */
     }
 }
 
-/* The highlighted search row can be removed: BlueZ has it paired or connected. */
+/* The highlighted search row can be removed: any device BlueZ has, paired or not, in range or saved. */
 static bool Ctl_BtRemovable(void) {
-    return ctlView == CTL_VIEW_BT && !ctlBtConfirm && !ctlBtBusy && ctlBtRow < ctlBtN
-           && (ctlBt[ctlBtRow].paired || ctlBt[ctlBtRow].connected);
+    return ctlView == CTL_VIEW_BT && !ctlBtConfirm && !ctlBtBusy && ctlBtRow < ctlBtN;
 }
 
 static void Ctl_Open(void) {
@@ -1126,7 +1131,8 @@ static void Ctl_Draw(float sw, float sh) {
             int last;
             Ctrl_ListTop(&ctlBtTop, ctlBtRow, ctlBtN, bh, step, 0.0f, 1 << 20, avail);
             for (last = ctlBtTop; last < ctlBtN && Ctrl_RowOff(last - ctlBtTop, step, 0.0f, 1 << 20) + bh <= avail; last++) {
-                const char *st = ctlBt[last].connected ? T(S_CTL_BT_CONNECTED) : ctlBt[last].paired ? T(S_CTL_BT_PAIRED) : "";
+                const char *st = ctlBt[last].connected ? T(S_CTL_BT_CONNECTED) : ctlBt[last].paired ? T(S_CTL_BT_PAIRED)
+                               : !ctlBt[last].seen ? T(S_CTL_BT_SAVED) : "";   /* saved: BlueZ has it, nothing in range */
                 Ctl_DrawRow(f, (Rectangle){ listX, y + (float)(last - ctlBtTop) * step, listW, bh }, Ctl_Fit(f, ctlBt[last].name, 40.0f * k, listW * 0.6f), st, last == ctlBtRow, k);
             }
             Ctl_DrawMore(listX + listW * 0.5f, y - 10.0f * k, sh - 126.0f * k, ctlBtTop > 0, last < ctlBtN, k);
@@ -1195,7 +1201,7 @@ static void Ctl_Draw(float sw, float sh) {
         StatusDrawText(f, T(S_CTL_BACK), x, midBot, lfs, STATUS_INK);
         x -= 15.0f * k + StatusMeasureCp(f, 0x1F151, gs).x;
         StatusDrawCp(f, 0x1F151, x, midBot, gs, STATUS_INK);
-        if (Ctl_BtRemovable()) {   /* Y Remove: only on a paired / connected search row */
+        if (Ctl_BtRemovable()) {   /* Y Remove: on any search row */
             x -= 43.0f * k + MeasureTextEx(f, T(S_CTL_BT_REMOVE), lfs, 0.0f).x;
             StatusDrawText(f, T(S_CTL_BT_REMOVE), x, midBot, lfs, STATUS_INK);
             x -= 15.0f * k + StatusMeasureCp(f, 0x1F168, gs).x;

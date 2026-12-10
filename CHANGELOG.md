@@ -4,6 +4,12 @@ All notable changes to NSO. Newest first. Versions follow the Git tags.
 
 ## [Unreleased]
 
+- **Search for Controllers: saved devices.** Y Remove now works on every row BlueZ has, paired or not
+  (RemoveDevice on the device's own adapter, same confirmation). Devices BlueZ only has saved (no RSSI,
+  not connected) are labelled "Saved" (PT "Salvo") and listed after the ones in range. A on a paired or
+  bonded device goes straight to Connect. A failed Pair / Connect / Remove shows BlueZ's reason in the
+  message and logs it to stderr. New `tests/bluez_test` runs the worker against a fake BlueZ on a
+  private bus socket (`bluez_test --serve <socket>` serves a demo list for the GUI).
 - **Disconnected tip.** When any controller disconnects, a tip "<pad> disconnected (Player N)" with
   its mini picture shows in the bottom legend bar, in the same style and queue as the connected tip,
   4 seconds each. It comes from the same per-frame diff of the live pad list (EN / PT).
