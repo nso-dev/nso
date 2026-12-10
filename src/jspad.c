@@ -18,6 +18,7 @@
 #define JS_AXES 24
 #define JS_FAR 24000     /* an axis counts as pressed this far from its rest */
 #define JS_NEAR 12000
+#define JS_REST 3000     /* a first report this close to 0 is a centred stick */
 
 typedef struct {
     int fd, js;   /* js: the N of /dev/input/jsN */
@@ -26,6 +27,7 @@ typedef struct {
     unsigned char btn[JS_BTN];
     int rest[JS_AXES], val[JS_AXES];
     bool engaged[JS_AXES];
+    bool moved[JS_AXES];   /* an event after the open's initial state */
     unsigned presses;   /* button presses since opened (Controllers: which device was pressed) */
     unsigned seq;       /* presses of buttons and axes; last: the latest one */
     int lastKind, lastIdx;
@@ -108,6 +110,12 @@ void JsPad_Update(void)
                 int dv, k = e.number;
                 d->val[k] = e.value;
                 if (init) { d->rest[k] = e.value; continue; }
+                /* A pad opened before its first report shows every axis at its minimum; a stick's first
+                 * real report is its centre: that is its rest, not a press. (A trigger at its minimum
+                 * moves up from there, it does not jump to the middle.) */
+                if (!d->moved[k] && (d->rest[k] < -JS_FAR || d->rest[k] > JS_FAR) && e.value > -JS_REST && e.value < JS_REST)
+                    d->rest[k] = 0;
+                d->moved[k] = true;
                 dv = e.value - d->rest[k];
                 if (!d->engaged[k] && (dv > JS_FAR || dv < -JS_FAR)) {
                     d->engaged[k] = true;

@@ -9,7 +9,9 @@ All notable changes to NSO. Newest first. Versions follow the Git tags.
   taught (C-Up `+a3` gives C-Down `-a3`), so all four work and NSO rebuilds the right stick from
   them. Map Controller for an N64 pad now also asks for ZR (before Star and Home). An extra event
   of the same press (a button that also moves an axis) within 0.25 s no longer fills the next
-  prompt, which shifted every later button.
+  prompt, which shifted every later button. A pad opened before its first report (every axis at its
+  minimum) now takes a stick's first centred report as its rest, so its negative directions are
+  captured instead of lost.
 - **Any pad drives the menus at once.** When another connected pad took the menus, its first press
   or stick push was swallowed (the 0.3 s connect settle and the stick re-arm ran on every menu-pad
   change), so with two pads the second often seemed dead. Now a pad that takes the menus with its own
