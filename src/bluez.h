@@ -307,29 +307,33 @@ static inline void Bz_DoRemove(DbusConn *c, const char *mac, char *adapter, size
 
 /* ---- connected in BlueZ, but no input node (the HID driver gave up setting the pad up) ---- */
 
-#define BZ_INPUT_WAIT   6.0   /* seconds after BlueZ says connected before the input node must exist */
-#define BZ_INPUT_TRIES  2     /* reconnects tried for one such episode */
+#define BZ_INPUT_WAIT   15.0  /* seconds after BlueZ says connected before the input node must exist
+                                 (a HID driver's setup can take several seconds of retries) */
+#define BZ_INPUT_TRIES  1     /* reconnects tried for one connection */
 
 typedef struct { char mac[18]; double since; int tries; bool reported; } BzWatch;
 
-/* True when some /sys/class/input/{event,js}* has this Bluetooth address as its uniq. */
-static inline bool Bz_HasInputNode(const char *mac)
+/* True when some <root>/{event,js}* (root: /sys/class/input) has this Bluetooth address as its uniq.
+ * A uniq is "aa:bb:cc:dd:ee:ff" (17 characters): read it whole, or no pad would ever match. */
+static inline bool Bz_HasInputNodeIn(const char *root, const char *mac)
 {
-    char want[13], have[13], got[13], path[320];
+    char want[13], have[64], got[13], path[320];
     DIR *dir;
     struct dirent *e;
     bool found = false;
     if (!Ctrl_MacHex(mac, want)) return false;
-    dir = opendir("/sys/class/input");
-    if (!dir) return false;
+    dir = opendir(root);
+    if (!dir) return true;   /* nothing to look at: never treat the pad as missing */
     while (!found && (e = readdir(dir))) {
         if (strncmp(e->d_name, "event", 5) && strncmp(e->d_name, "js", 2)) continue;
-        snprintf(path, sizeof(path), "/sys/class/input/%s/device/uniq", e->d_name);
+        snprintf(path, sizeof(path), "%s/%s/device/uniq", root, e->d_name);
         if (Ctrl_ReadLine(path, have, sizeof(have)) && Ctrl_MacHex(have, got) && !strcmp(got, want)) found = true;
     }
     closedir(dir);
     return found;
 }
+
+static inline bool Bz_HasInputNode(const char *mac) { return Bz_HasInputNodeIn("/sys/class/input", mac); }
 
 static inline BzWatch *Bz_WatchFor(BzWatch *w, int *n, const char *mac)
 {
@@ -360,7 +364,9 @@ static inline void Bz_ReportNoInput(const BtDev *d)
 }
 
 /* Every paired pad BlueZ reports connected must get an input node within BZ_INPUT_WAIT; otherwise
- * disconnect and connect again (up to BZ_INPUT_TRIES), then tell the player. Generic: any pad. */
+ * disconnect and connect again (up to BZ_INPUT_TRIES), then tell the player. Generic: any pad.
+ * Conservative: a pad with an input node is never touched, and the wait starts again at every
+ * connection (a pad that is not connected is forgotten). */
 static inline void Bz_CheckInputs(DbusConn *c, BzWatch *w, int *wn)
 {
     BtDev devs[BZ_MAX];
@@ -373,9 +379,12 @@ static inline void Bz_CheckInputs(DbusConn *c, BzWatch *w, int *wn)
     busy = bz.op != BZ_OP_NONE && bz.opResult == 0;
     pthread_mutex_unlock(&bz.mu);
     if (busy) return;
-    for (int i = 0; i < *wn; ) {   /* forget pads BlueZ no longer knows */
+    for (int i = 0; i < *wn; ) {   /* forget pads BlueZ no longer knows or that are not connected (kept a
+                                      minute after our own reconnect, so it is tried only once) */
         bool still = false;
-        for (int k = 0; k < n; k++) if (!strcasecmp(devs[k].mac, w[i].mac)) still = true;
+        for (int k = 0; k < n; k++)
+            if (!strcasecmp(devs[k].mac, w[i].mac)
+                && (devs[k].connected || (w[i].tries > 0 && now - w[i].since < 60.0))) still = true;
         if (still) i++; else Bz_WatchDrop(w, wn, i);
     }
     for (int k = 0; k < n; k++) {

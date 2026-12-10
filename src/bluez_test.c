@@ -298,6 +298,29 @@ static void Demo(void)
     FkAdd("Gamepad paired, away", "AA:BB:CC:00:00:04", "input-gaming", "/org/bluez/hci0", true, true, true, false, false);
 }
 
+/* The input-node check reads a whole uniq ("aa:bb:cc:dd:ee:ff", 17 characters): with a short buffer
+ * no pad ever matched and every connected pad was disconnected and connected again. */
+static void TestInputNode(void)
+{
+    char root[64], path[160];
+    FILE *f;
+    snprintf(root, sizeof(root), "/tmp/nso-bz-input-%d", (int)getpid());
+    snprintf(path, sizeof(path), "%s", root); mkdir(path, 0700);
+    snprintf(path, sizeof(path), "%s/event25", root); mkdir(path, 0700);
+    snprintf(path, sizeof(path), "%s/event25/device", root); mkdir(path, 0700);
+    snprintf(path, sizeof(path), "%s/event25/device/uniq", root);
+    f = fopen(path, "w");
+    CHECK(f != NULL);
+    if (f) { fputs("C8:91:43:5E:CC:EB\n", f); fclose(f); }
+    CHECK(Bz_HasInputNodeIn(root, "C8:91:43:5E:CC:EB"));
+    CHECK(Bz_HasInputNodeIn(root, "c8:91:43:5e:cc:eb"));
+    CHECK(!Bz_HasInputNodeIn(root, "E4:17:D8:9D:E2:06"));
+    unlink(path);
+    snprintf(path, sizeof(path), "%s/event25/device", root); rmdir(path);
+    snprintf(path, sizeof(path), "%s/event25", root); rmdir(path);
+    rmdir(root);
+}
+
 int main(int argc, char **argv)
 {
     char sock[108];
@@ -313,6 +336,7 @@ int main(int argc, char **argv)
         return 0;
     }
 
+    TestInputNode();
     snprintf(sock, sizeof(sock), "/tmp/nso-bluez-test-%d.sock", (int)getpid());
     FkAdd("Near", "AA:BB:CC:00:00:01", "input-gaming", "/org/bluez/hci0", false, false, false, false, true);
     FkAdd("Saved", "AA:BB:CC:00:00:02", "input-gaming", "/org/bluez/hci1", false, false, true, false, false);

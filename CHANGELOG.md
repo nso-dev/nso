@@ -4,6 +4,12 @@ All notable changes to NSO. Newest first. Versions follow the Git tags.
 
 ## [Unreleased]
 
+- **Fix: Bluetooth pads disconnected right after connecting.** The "connected but no input node"
+  check read only 12 characters of each input device's uniq (a Bluetooth address is 17), so it never
+  found any pad's input node and disconnected / reconnected every connected pad 6 seconds after it
+  connected. It now reads the whole address, waits 15 seconds, reconnects at most once per connection,
+  never touches a pad that has an input node, and starts its wait again at each connection.
+  `tests/bluez_test` covers the address match.
 - **One controller list, from raylib.** The js-based pad presence (24c55c0) is gone: raylib (GLFW)
   already drops a pad on unplug and on an abrupt close, so the bottom bar, Controllers screen, tips,
   menus and game input all use raylib's slots again. A real controller is a raylib slot matched to a
