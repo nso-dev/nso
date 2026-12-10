@@ -264,7 +264,7 @@ int main(void)
             CHECK(Dbus_Is(q.member, "StartDiscovery") && Dbus_Is(q.dest, "org.bluez"));
         }
 
-        /* the agent: a confirmation accepted, a PIN refused, someone else's method unknown */
+        /* the agent: a confirmation accepted, a PIN answered 0000, someone else's method unknown */
         {
             static const char *const members[3] = { "RequestConfirmation", "RequestPinCode", "Introspect" };
             for (int i = 0; i < 3; i++) {
@@ -279,7 +279,7 @@ int main(void)
                 ssize_t k = read(sv[1], in, sizeof(in));
                 CHECK(k > 0 && Dbus_Parse(in, (size_t)k, &q) && q.reply == 50 + (uint32_t)i && Dbus_Is(q.dest, ":1.2"));
                 if (i == 0) CHECK(q.type == DBUS_RETURN);
-                if (i == 1) CHECK(q.type == DBUS_ERROR && Dbus_Is(q.error, "org.bluez.Error.Rejected"));
+                if (i == 1) CHECK(q.type == DBUS_RETURN && q.sig && !strcmp(q.sig, "s") && !strcmp(Dbus_RStr(&q.body), "0000"));
                 if (i == 2) CHECK(q.type == DBUS_ERROR && Dbus_Is(q.error, "org.freedesktop.DBus.Error.UnknownMethod"));
             }
         }

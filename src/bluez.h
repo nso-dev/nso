@@ -12,6 +12,7 @@
 #ifndef NSO_BLUEZ_H
 #define NSO_BLUEZ_H
 
+#include <dirent.h>
 #include <pthread.h>
 #include <strings.h>
 #include "ctrl.h"
@@ -115,15 +116,25 @@ static struct {
 } bz = { .mu = PTHREAD_MUTEX_INITIALIZER };
 
 /* The agent: pairing needs no PIN or passkey on a NoInputNoOutput agent; confirmations and
- * authorizations are accepted (the player chose the device), PIN / passkey requests refused. */
+ * authorizations are accepted (the player chose the device), legacy PIN / passkey requests get 0000. */
 static inline void Bz_OnMsg(DbusConn *c, const DbusMsg *m, void *ctx)
 {
     (void)ctx;
     if (m->type != DBUS_CALL) return;
     if (Dbus_Is(m->path, BZ_AGENT) && Dbus_Is(m->iface, "org.bluez.Agent1")) {
-        if (Dbus_Is(m->member, "RequestPinCode") || Dbus_Is(m->member, "RequestPasskey"))
-            Dbus_Reply(c, m, "org.bluez.Error.Rejected", NULL, NULL);
-        else
+        /* Legacy PIN pairing (some pads, e.g. when they reconnect and ask again): answer the Bluetooth
+         * default PIN "0000" / passkey 0 instead of refusing, so pairing is not aborted. */
+        if (Dbus_Is(m->member, "RequestPinCode")) {
+            DbusW w = { 0 };
+            Dbus_WStr(&w, "0000");
+            Dbus_Reply(c, m, NULL, "s", &w);
+            Dbus_WFree(&w);
+        } else if (Dbus_Is(m->member, "RequestPasskey")) {
+            DbusW w = { 0 };
+            Dbus_WU32(&w, 0);
+            Dbus_Reply(c, m, NULL, "u", &w);
+            Dbus_WFree(&w);
+        } else
             Dbus_Reply(c, m, NULL, NULL, NULL);
         return;
     }
@@ -294,12 +305,111 @@ static inline void Bz_DoRemove(DbusConn *c, const char *mac, char *adapter, size
     Bz_OpEnd(ok ? 1 : -1, "Remove", mac);
 }
 
+/* ---- connected in BlueZ, but no input node (the HID driver gave up setting the pad up) ---- */
+
+#define BZ_INPUT_WAIT   6.0   /* seconds after BlueZ says connected before the input node must exist */
+#define BZ_INPUT_TRIES  2     /* reconnects tried for one such episode */
+
+typedef struct { char mac[18]; double since; int tries; bool reported; } BzWatch;
+
+/* True when some /sys/class/input/{event,js}* has this Bluetooth address as its uniq. */
+static inline bool Bz_HasInputNode(const char *mac)
+{
+    char want[13], have[13], got[13], path[320];
+    DIR *dir;
+    struct dirent *e;
+    bool found = false;
+    if (!Ctrl_MacHex(mac, want)) return false;
+    dir = opendir("/sys/class/input");
+    if (!dir) return false;
+    while (!found && (e = readdir(dir))) {
+        if (strncmp(e->d_name, "event", 5) && strncmp(e->d_name, "js", 2)) continue;
+        snprintf(path, sizeof(path), "/sys/class/input/%s/device/uniq", e->d_name);
+        if (Ctrl_ReadLine(path, have, sizeof(have)) && Ctrl_MacHex(have, got) && !strcmp(got, want)) found = true;
+    }
+    closedir(dir);
+    return found;
+}
+
+static inline BzWatch *Bz_WatchFor(BzWatch *w, int *n, const char *mac)
+{
+    for (int i = 0; i < *n; i++) if (!strcasecmp(w[i].mac, mac)) return &w[i];
+    if (*n >= BZ_MAX) return NULL;
+    w[*n] = (BzWatch){ 0 };
+    Ctrl_Copy(w[*n].mac, sizeof(w[*n].mac), mac);
+    w[*n].since = Dbus_Now();
+    return &w[(*n)++];
+}
+
+static inline void Bz_WatchDrop(BzWatch *w, int *n, int i)
+{
+    w[i] = w[--*n];
+}
+
+/* Report to the Controllers screen (same path as a failed connect) and stderr. */
+static inline void Bz_ReportNoInput(const BtDev *d)
+{
+    fprintf(stderr, "NSO: bluetooth input %s failed: connected, but no controller input appeared\n", d->mac);
+    pthread_mutex_lock(&bz.mu);
+    Ctrl_Copy(bz.opErr, sizeof(bz.opErr), "connected, but no controller input appeared");
+    Ctrl_Copy(bz.opName, sizeof(bz.opName), d->name);
+    bz.op = BZ_OP_PAIR;
+    bz.opResult = -1;
+    bz.opSeq++;
+    pthread_mutex_unlock(&bz.mu);
+}
+
+/* Every paired pad BlueZ reports connected must get an input node within BZ_INPUT_WAIT; otherwise
+ * disconnect and connect again (up to BZ_INPUT_TRIES), then tell the player. Generic: any pad. */
+static inline void Bz_CheckInputs(DbusConn *c, BzWatch *w, int *wn)
+{
+    BtDev devs[BZ_MAX];
+    int n;
+    bool busy;
+    double now = Dbus_Now();
+    pthread_mutex_lock(&bz.mu);
+    n = bz.n;
+    memcpy(devs, bz.dev, sizeof(BtDev) * (size_t)n);
+    busy = bz.op != BZ_OP_NONE && bz.opResult == 0;
+    pthread_mutex_unlock(&bz.mu);
+    if (busy) return;
+    for (int i = 0; i < *wn; ) {   /* forget pads BlueZ no longer knows */
+        bool still = false;
+        for (int k = 0; k < n; k++) if (!strcasecmp(devs[k].mac, w[i].mac)) still = true;
+        if (still) i++; else Bz_WatchDrop(w, wn, i);
+    }
+    for (int k = 0; k < n; k++) {
+        BtDev *d = &devs[k];
+        BzWatch *e;
+        if (!d->pad || !d->connected || !(d->paired || d->bonded)) continue;
+        if (Bz_HasInputNode(d->mac)) {
+            for (int i = 0; i < *wn; i++) if (!strcasecmp(w[i].mac, d->mac)) { Bz_WatchDrop(w, wn, i); break; }
+            continue;
+        }
+        e = Bz_WatchFor(w, wn, d->mac);
+        if (!e || now - e->since < BZ_INPUT_WAIT) continue;
+        if (e->tries < BZ_INPUT_TRIES) {
+            e->tries++;
+            e->since = now;
+            fprintf(stderr, "NSO: bluetooth input %s: connected but no input node, reconnecting (%d/%d)\n",
+                    d->mac, e->tries, BZ_INPUT_TRIES);
+            Bz_Call(c, d->path, "org.bluez.Device1", "Disconnect", NULL, NULL, 10000, NULL, 0);
+            Bz_Call(c, d->path, "org.bluez.Device1", "Connect", NULL, NULL, 30000, NULL, 0);
+        } else if (!e->reported) {
+            e->reported = true;
+            Bz_ReportNoInput(d);
+        }
+    }
+}
+
 static inline void *Bz_Main(void *arg)
 {
     DbusConn c;
     char path[256], adapter[64] = "";
     bool scanning = false, powered = false;
-    double next = 0.0;
+    double next = 0.0, nextInput = 0.0;
+    BzWatch watch[BZ_MAX];
+    int nwatch = 0;
     (void)arg;
     Dbus_SystemPath(path, sizeof(path));
     if (!Dbus_Open(&c, path)) {
@@ -339,6 +449,10 @@ static inline void *Bz_Main(void *arg)
         }
         if (pair[0]) Bz_DoPair(&c, pair, adapter, sizeof(adapter), &powered);
         if (rem[0]) Bz_DoRemove(&c, rem, adapter, sizeof(adapter), &powered);
+        if (Dbus_Now() >= nextInput) {
+            Bz_CheckInputs(&c, watch, &nwatch);
+            nextInput = Dbus_Now() + 1.0;
+        }
         {   /* agent calls between requests */
             size_t len;
             unsigned char *b = Dbus_Recv(&c, 100, &len);
