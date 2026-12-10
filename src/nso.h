@@ -168,23 +168,6 @@ typedef enum {
     NSO_PAD_PROFILE_N64,
 } NsoPadProfile;
 
-/* main.c sets it to n64pad.h's N64Pad_IsSwitchName: the 8BitDo in S mode on USB
- * is named "... Pro Controller", so it is told apart by its layout, not its name. */
-static bool (*Nso_PadIsN64Hook)(const char *name);
-
-static inline bool Nso_PadNameIsN64(const char *name)
-{
-    return name && (strstr(name, "N64") || strstr(name, "8BitDo 64") || (Nso_PadIsN64Hook && Nso_PadIsN64Hook(name)));
-}
-
-static inline NsoPadProfile Nso_PadProfileFromName(const char *name)
-{
-    if (Nso_PadNameIsN64(name)) {
-        return NSO_PAD_PROFILE_N64;
-    }
-    return NSO_PAD_PROFILE_DEFAULT;
-}
-
 /* NSO_PAD_STYLE=n64 or =default overrides auto-detection (tests). */
 static inline bool Nso_PadStyleEnvOverride(NsoPadProfile *out)
 {
@@ -203,22 +186,10 @@ static inline bool Nso_PadStyleEnvOverride(NsoPadProfile *out)
     return false;
 }
 
-/* Live profile: N64 if any connected pad's name matches, unless NSO_PAD_STYLE overrides. */
 #define NSO_PAD_MAX 4
 
-static inline NsoPadProfile Nso_PadProfileFromConnected(void)
-{
-    NsoPadProfile env;
-    if (Nso_PadStyleEnvOverride(&env)) {
-        return env;
-    }
-    for (int i = 0; i < NSO_PAD_MAX; i++) {
-        if (IsGamepadAvailable(i) && Nso_PadNameIsN64(GetGamepadName(i))) {
-            return NSO_PAD_PROFILE_N64;
-        }
-    }
-    return NSO_PAD_PROFILE_DEFAULT;
-}
+/* The raylib pad the menus read: the one pressed last (ctl_ui.h Ctl_Tick sets it). */
+[[maybe_unused]] static int nsoNavPad;
 
 /* Tracks a live profile change so the hint bar can close, then reopen.
  * fade is 1 when the current labels are fully shown, 0 at the mid-switch.
@@ -297,7 +268,7 @@ typedef enum {
     NSO_PAD_LINK_BT,
 } NsoPadLink;
 
-/* Hint-bar profile from the evdev link of the N64 pad. USB and Bluetooth
+/* Hint-bar profile from the link of the pad typed N64 (ctl_ui.h). USB and Bluetooth
  * both switch to N64 labels; no pad keeps the default bar. */
 static inline NsoPadProfile Nso_PadProfileFromLink(NsoPadLink link)
 {
@@ -328,68 +299,6 @@ static inline bool Nso_PadTextHasMac(const char *s, const char *mac)
     }
     b[nb] = 0;
     return na && strstr(b, a) != NULL;
-}
-
-/* Classify an 8BitDo N64 entry in a /proc/bus/input/devices dump.
- * If mac is set, a device with a different Uniq is skipped; an empty Uniq is kept. */
-static inline NsoPadLink Nso_PadLinkFromProc(const char *text, const char *mac)
-{
-    const char *p = text;
-    while (p && *p) {
-        const char *end = strstr(p, "\n\n");
-        size_t n = end ? (size_t)(end - p) : strlen(p);
-        char name[128] = { 0 }, sysfs[256] = { 0 }, phys[128] = { 0 }, uniq[64] = { 0 };
-        int bus = -1;
-        const char *line = p, *stop = p + n;
-        while (line < stop) {
-            const char *nl = memchr(line, 10, (size_t)(stop - line));
-            size_t ln = nl ? (size_t)(nl - line) : (size_t)(stop - line);
-            if (ln >= 8 && strncmp(line, "N: Name=", 8) == 0) {
-                const char *s = line + 8, *e;
-                if (*s == '"') {
-                    s++;
-                }
-                e = s;
-                while (e < line + ln && *e && *e != '"') {
-                    e++;
-                }
-                if ((size_t)(e - s) >= sizeof name) {
-                    e = s + sizeof name - 1;
-                }
-                memcpy(name, s, (size_t)(e - s));
-                name[e - s] = 0;
-            } else if (ln >= 9 && strncmp(line, "S: Sysfs=", 9) == 0) {
-                size_t L = ln - 9;
-                if (L >= sizeof sysfs) L = sizeof sysfs - 1;
-                memcpy(sysfs, line + 9, L);
-                sysfs[L] = 0;
-            } else if (ln >= 8 && strncmp(line, "P: Phys=", 8) == 0) {
-                size_t L = ln - 8;
-                if (L >= sizeof phys) L = sizeof phys - 1;
-                memcpy(phys, line + 8, L);
-                phys[L] = 0;
-            } else if (ln >= 8 && strncmp(line, "U: Uniq=", 8) == 0) {
-                size_t L = ln - 8;
-                if (L >= sizeof uniq) L = sizeof uniq - 1;
-                memcpy(uniq, line + 8, L);
-                uniq[L] = 0;
-            } else if (ln >= 7 && strncmp(line, "I: Bus=", 7) == 0) {
-                bus = (int)strtol(line + 7, NULL, 16);
-            }
-            line = nl ? nl + 1 : stop;
-        }
-        if (Nso_PadNameIsN64(name)
-            && !(mac && mac[0] && uniq[0] && !Nso_PadTextHasMac(uniq, mac))) {
-            if (bus == 3 || strstr(sysfs, "/usb") || strncmp(phys, "usb-", 4) == 0) {
-                return NSO_PAD_LINK_USB;
-            }
-            if (bus == 5 || strstr(sysfs, "uhid") || strchr(uniq, ':')) {
-                return NSO_PAD_LINK_BT;
-            }
-        }
-        p = end ? end + 2 : NULL;
-    }
-    return NSO_PAD_LINK_NONE;
 }
 
 /* Capacity 0..100, or -1. Ignores system packs (BAT*, AC, ucsi*). Matches hid-* or mac. */
@@ -510,18 +419,6 @@ static inline const char *Nso_HintTextForProfile(NsoPadProfile profile,
     buf[o] = '\0';
     return buf;
 }
-
-/* 8BitDo N64 Mod Kit (Bluetooth 05..., USB 03...). SDL's gamecontrollerdb
- * entry with a/b swapped so N64 A (b0) lands on NSO_BTN_A and N64 B (b1) on
- * NSO_BTN_B; C buttons stay the right stick (SM64), Z = left trigger,
- * star/home = guide (pause menu). Passed to SetGamepadMappings after InitWindow. */
-#define NSO_PAD_MAPPINGS \
-    "05000000c82d00006928000000010000,8BitDo N64,a:b1,b:b0,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,dpup:h0.1," \
-    "guide:b12,leftshoulder:b6,lefttrigger:b8,leftx:a0,lefty:a1,rightshoulder:b7,righttrigger:b9," \
-    "rightx:a2,righty:a3,start:b11,platform:Linux,\n" \
-    "03000000c82d00006928000011010000,8BitDo N64,a:b1,b:b0,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,dpup:h0.1," \
-    "guide:b12,leftshoulder:b6,lefttrigger:b8,leftx:a0,lefty:a1,rightshoulder:b7,righttrigger:b9," \
-    "rightx:a2,righty:a3,start:b11,platform:Linux,\n"
 
 #endif /* NSO_H */
 

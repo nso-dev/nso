@@ -1,0 +1,1043 @@
+/* ctl_ui.h - the Controllers screen (the dock's controller icon), included by main.c.
+ * Left: the keyboard, then only the pads connected now (player LEDs, the drawing of the pad's
+ * type, its name, the battery when Linux reports one). Right: Change Grip/Order, Search for
+ * Controllers, Button Mapping (Controller, Map Controller). A pad's type is found from the name it
+ * reports (Ctrl_TypeOfName) against NSO's own system list; no match draws the dock's controller glyph.
+ * Menus clamp at the first and last row (no wrap), as the rest of NSO; long lists scroll.
+ * Bottom left: the main controller (player 1, else the pad that last moved the menus).
+ * Every pad gets a gamepad mapping built from its own capabilities and taught buttons
+ * (ctrl.h), so raylib reads any pad; a pad raylib still cannot read moves the menus
+ * from /dev/input/js* (Ctl_RawEdge). Data and parsing are in ctrl.h; Bluetooth runs
+ * tools/bt_scan.sh and tools/bt_pair.sh (bluetoothctl) in the background. */
+#include "ctrl.h"
+#include <signal.h>
+
+#define CTL_PADS 4   /* raylib pads looked at (NSO_PAD_MAX) */
+
+static CtrlDev ctlDev[CTRL_MAX];   /* js devices, js order */
+static int ctlDevN;
+static int ctlPadDev[CTL_PADS] = { -1, -1, -1, -1 };    /* raylib pad -> ctlDev, -1 none */
+static int ctlPadPlayer[CTL_PADS];                      /* raylib pad -> player 1..4, 0 none */
+static int ctlLearnJs[CTL_PADS] = { -1, -1, -1, -1 };   /* js seen pressed with the pad */
+static bool ctlGuessed, ctlOrderSaved;
+static CtrlDb ctlDb;
+static double ctlNextScan;
+static unsigned ctlPress[CTRL_MAX];
+static double ctlJsHitT[CTRL_MAX], ctlPadHitT[CTL_PADS];
+static bool ctlJsChecked[CTRL_MAX], ctlDevRaw[CTRL_MAX];   /* a press raylib did not see: menus from raw js */
+static unsigned ctlJsSeq[CTRL_MAX];
+static double ctlJsAnyT[CTRL_MAX], ctlPadAnyT[CTL_PADS];   /* any press (buttons, axes) per device / raylib pad */
+static bool ctlRawDown[CTRL_MAX][CTRL_NAV_COUNT], ctlRawEdge[CTRL_NAV_COUNT];
+static char ctlNavUid[96];   /* the device that last moved the menus */
+static char ctlApplied[CTRL_MAX][1200];   /* mapping lines given to raylib, one per GUID */
+static int ctlAppliedN;
+
+enum { CTL_VIEW_MAIN = 0, CTL_VIEW_GRIP, CTL_VIEW_BT, CTL_VIEW_MAP, CTL_VIEW_TEACH };
+enum { CTL_ROW_GRIP = 0, CTL_ROW_SEARCH, CTL_ROW_MAPPING, CTL_ROW_COUNT };
+static bool ctlOpen;
+static int ctlView, ctlRow;
+static int ctlGripSlot[CTL_PADS], ctlGripNext;
+static char ctlMsg[160];
+static double ctlMsgUntil;
+
+/* Bluetooth */
+#define CTL_BT_MAX 16
+static NsoProc ctlBtScan = -1, ctlBtPair = -1;
+static char ctlBtDir[64];
+static BtDev ctlBt[CTL_BT_MAX];
+static int ctlBtN, ctlBtRow, ctlBtStep, ctlBtResult;
+static bool ctlBtMissing;
+static char ctlBtName[64];
+static double ctlBtNextRead;
+
+/* Button Mapping: 0 controller, 1 Map Controller */
+enum { CTL_MAP_PAD = 0, CTL_MAP_TEACH, CTL_MAP_ROWS };
+static int ctlMapTop, ctlBtTop;   /* first row drawn, when the list is longer than the screen */
+#define CTL_TEACH_SEC 6.0
+static int ctlMapRow, ctlMapPad;
+static int ctlTeachJs = -1, ctlTeachStep, ctlTeachN;
+static const CtrlStep *ctlTeachSteps;
+static char ctlTeachUid[96], ctlTeachName[128], ctlTeachMap[CTRL_MAP_LEN];
+static unsigned ctlTeachSeq;
+static double ctlTeachUntil;
+/* ---- data ---- */
+
+static void Ctl_ApplyMappings(void);
+
+static void Ctl_LoadDb(void) {
+    char cfg[2112];
+    Lang_ConfigPath(cfg, sizeof(cfg));
+    char *text = Cfg_ReadAll(cfg);
+    Ctrl_DbLoad(&ctlDb, text ? text : "");
+    free(text);
+}
+
+static void Ctl_SaveDb(void) {
+    char cfg[2112];
+    Lang_ConfigPath(cfg, sizeof(cfg));
+    if (!Ctrl_DbSave(&ctlDb, cfg)) fprintf(stderr, "NSO: cannot save %s\n", cfg);
+    Ctl_ApplyMappings();
+}
+
+static const CtrlRec *Ctl_RecOf(int d) {
+    return d >= 0 && d < ctlDevN ? Ctrl_DbFind(&ctlDb, ctlDev[d].uid, false) : NULL;
+}
+
+static const char *Ctl_TaughtOf(int d) {
+    const CtrlRec *r = Ctl_RecOf(d);
+    return r ? r->map : "";
+}
+
+/* The words a pad's name is matched with, from NSO's system list: for each system whose id is a pad
+ * type (nes, snes, n64, gamecube) its id, its name and its playlist name without the maker prefix. */
+#define CTL_WORDS_MAX 24
+static CtrlWord ctlWords[CTL_WORDS_MAX];
+static int ctlWordsN;
+
+static void Ctl_WordsInit(void) {
+    static bool done;
+    if (done) return;
+    done = true;
+    for (int s = 0; s < SYSTEM_COUNT; s++) {
+        const PlatformEntry *p = systems[s].platform;
+        int t = Ctrl_TypeParse(p->id);
+        const char *pl = Scrape_Playlist(p->id), *dash = pl ? strstr(pl, " - ") : NULL;
+        const char *w[3] = { p->id, p->name, dash ? dash + 3 : pl };
+        if (t <= CTRL_TYPE_GENERIC) continue;
+        for (int i = 0; i < 3; i++) if (w[i] && w[i][0] && ctlWordsN < CTL_WORDS_MAX) ctlWords[ctlWordsN++] = (CtrlWord){ w[i], t };
+    }
+}
+
+static int Ctl_TypeOfDev(int d) {
+    Ctl_WordsInit();
+    return d >= 0 && d < ctlDevN ? Ctrl_TypeOfName(ctlDev[d].name, ctlWords, ctlWordsN) : CTRL_TYPE_GENERIC;
+}
+
+/* Every connected pad's mapping (its capabilities + what was taught) to raylib, when it changed.
+ * Two pads of one model share a GUID, so the first one's mapping is used for both. */
+static void Ctl_ApplyMappings(void) {
+    char line[1200];
+    if (getenv("NSO_PAD_NOMAP")) return;   /* debug: raylib gets no mapping (tests the raw js menus) */
+    for (int d = 0; d < ctlDevN; d++) {
+        bool done = false;
+        if (Ctrl_GlfwMapping(&ctlDev[d], Ctl_TaughtOf(d), line, sizeof(line)) <= 0) continue;
+        for (int e = 0; e < d; e++)
+            if (ctlDev[e].bus == ctlDev[d].bus && ctlDev[e].vendor == ctlDev[d].vendor && ctlDev[e].product == ctlDev[d].product
+                && ctlDev[e].version == ctlDev[d].version) done = true;
+        for (int i = 0; i < ctlAppliedN && !done; i++) {
+            if (strncmp(ctlApplied[i], line, 32) != 0) continue;
+            done = true;
+            if (strcmp(ctlApplied[i], line) != 0) {
+                SetGamepadMappings(line);
+                Ctrl_Copy(ctlApplied[i], sizeof(ctlApplied[i]), line);
+                fprintf(stderr, "NSO: pad %s (%s): %s\n", ctlDev[d].name, ctlDev[d].uid, line);
+            }
+        }
+        if (done) continue;
+        SetGamepadMappings(line);   /* also remaps a pad that is connected now */
+        fprintf(stderr, "NSO: pad %s (%s): %s\n", ctlDev[d].name, ctlDev[d].uid, line);
+        if (ctlAppliedN < CTRL_MAX) Ctrl_Copy(ctlApplied[ctlAppliedN++], sizeof(ctlApplied[0]), line);
+        else Ctrl_Copy(ctlApplied[CTRL_MAX - 1], sizeof(ctlApplied[0]), line);
+    }
+}
+
+static void Ctl_Match(void) {
+    const char *names[CTL_PADS];
+    int saved[CTL_PADS], idx[CTL_PADS], pl[CTL_PADS], n = 0;
+    for (int p = 0; p < CTL_PADS; p++) names[p] = IsGamepadAvailable(p) ? GetGamepadName(p) : NULL;
+    Ctrl_MatchPads(ctlDev, ctlDevN, names, CTL_PADS, ctlLearnJs, ctlPadDev, &ctlGuessed);
+    ctlOrderSaved = false;
+    for (int p = 0; p < CTL_PADS; p++) {
+        ctlPadPlayer[p] = 0;
+        if (!names[p]) continue;
+        const CtrlRec *r = ctlPadDev[p] >= 0 ? Ctrl_DbFind(&ctlDb, ctlDev[ctlPadDev[p]].uid, false) : NULL;
+        saved[n] = r ? r->player : 0;
+        if (saved[n]) ctlOrderSaved = true;
+        idx[n++] = p;
+    }
+    Ctrl_AssignPlayers(saved, idx, n, pl);
+    for (int i = 0; i < n; i++) ctlPadPlayer[idx[i]] = pl[i];
+}
+
+static void Ctl_Rescan(void) {
+    int js[CTRL_MAX];
+    char ids[CTRL_MAX][40];
+    int n = JsPad_ListDevs(js, ids, CTRL_MAX);
+    ctlDevN = Ctrl_Scan("/sys", js, ids, n, ctlDev);
+    for (int p = 0; p < CTL_PADS; p++) {   /* a link to a js device that left is void */
+        bool found = false;
+        for (int d = 0; d < ctlDevN; d++) if (ctlDev[d].js == ctlLearnJs[p]) found = true;
+        if (!found || !IsGamepadAvailable(p)) ctlLearnJs[p] = -1;
+    }
+    for (int d = 0; d < ctlDevN; d++) {
+        static int seenJs[CTRL_MAX] = { -1, -1, -1, -1, -1, -1, -1, -1 };
+        ctlPress[d] = JsPad_Presses(ctlDev[d].js);
+        if (seenJs[d] != ctlDev[d].js) {   /* another device at this place: forget the old one's state */
+            int kind, idx;
+            seenJs[d] = ctlDev[d].js;
+            ctlDevRaw[d] = ctlJsChecked[d] = false;
+            ctlJsSeq[d] = JsPad_LastPress(ctlDev[d].js, &kind, &idx);
+            for (int n = 0; n < CTRL_NAV_COUNT; n++) ctlRawDown[d][n] = false;
+        }
+    }
+    Ctl_ApplyMappings();
+    Ctl_Match();
+}
+
+/* Equal names: the pad pressed within 0.15 s of exactly one js device's press is that device. */
+static void Ctl_Learn(void) {
+    double now = GetTime();
+    bool hit = false;
+    for (int d = 0; d < ctlDevN; d++) {
+        unsigned c = JsPad_Presses(ctlDev[d].js), seq;
+        int kind, idx;
+        if (c != ctlPress[d]) { ctlPress[d] = c; ctlJsHitT[d] = now; hit = true; }
+        seq = JsPad_LastPress(ctlDev[d].js, &kind, &idx);
+        if (seq != ctlJsSeq[d]) { ctlJsSeq[d] = seq; ctlJsAnyT[d] = now; ctlJsChecked[d] = false; }
+    }
+    for (int p = 0; p < CTL_PADS; p++) {
+        static bool pushed[CTL_PADS];
+        bool push;
+        if (!IsGamepadAvailable(p)) continue;
+        for (int b = 1; b <= GAMEPAD_BUTTON_RIGHT_THUMB; b++)
+            if (IsGamepadButtonPressed(p, b)) { ctlPadHitT[p] = ctlPadAnyT[p] = now; hit = true; break; }
+        push = fabsf(GetGamepadAxisMovement(p, GAMEPAD_AXIS_LEFT_X)) > 0.5f || fabsf(GetGamepadAxisMovement(p, GAMEPAD_AXIS_LEFT_Y)) > 0.5f;
+        if (push && !pushed[p]) ctlPadAnyT[p] = now;
+        pushed[p] = push;
+    }
+    /* a js press its raylib pad did not show within 0.3 s: raylib cannot read that pad, the menus
+     * take it from js; one it did show: raylib can */
+    for (int d = 0; d < ctlDevN; d++) {
+        int pad = -1;
+        if (ctlJsChecked[d] || ctlJsAnyT[d] <= 0.0 || now - ctlJsAnyT[d] < 0.3) continue;
+        ctlJsChecked[d] = true;
+        for (int p = 0; p < CTL_PADS; p++) if (ctlPadDev[p] == d && IsGamepadAvailable(p)) pad = p;
+        ctlDevRaw[d] = pad < 0 || fabs(ctlPadAnyT[pad] - ctlJsAnyT[d]) > 0.3;
+    }
+    if (!hit || !ctlGuessed) return;
+    for (int p = 0; p < CTL_PADS; p++) {
+        int dj = -1, nd = 0, np = 0;
+        if (now - ctlPadHitT[p] > 0.15) continue;
+        for (int q = 0; q < CTL_PADS; q++) if (now - ctlPadHitT[q] <= 0.15) np++;
+        for (int d = 0; d < ctlDevN; d++) if (now - ctlJsHitT[d] <= 0.15) { dj = ctlDev[d].js; nd++; }
+        if (np == 1 && nd == 1 && ctlLearnJs[p] != dj) {
+            for (int q = 0; q < CTL_PADS; q++) if (ctlLearnJs[q] == dj) ctlLearnJs[q] = -1;
+            ctlLearnJs[p] = dj;
+            Ctl_Match();
+        }
+    }
+}
+
+/* Menu edges from raw js for the pads raylib cannot read (no raylib pad, or presses it missed). */
+static void Ctl_RawTick(void) {
+    for (int n = 0; n < CTRL_NAV_COUNT; n++) ctlRawEdge[n] = false;
+    for (int d = 0; d < ctlDevN; d++) {
+        CtrlRaw nav[CTRL_NAV_COUNT];
+        bool hasPad = false;
+        for (int p = 0; p < CTL_PADS; p++) if (ctlPadDev[p] == d && IsGamepadAvailable(p)) hasPad = true;
+        Ctrl_RawNav(&ctlDev[d].caps, Ctl_TaughtOf(d), nav);
+        for (int n = 0; n < CTRL_NAV_COUNT; n++) {
+            bool down = nav[n].kind && JsPad_DownOn(ctlDev[d].js, nav[n].kind, nav[n].idx);
+            if (down && !ctlRawDown[d][n] && (ctlDevRaw[d] || !hasPad)) {
+                ctlRawEdge[n] = true;
+                Ctrl_Copy(ctlNavUid, sizeof(ctlNavUid), ctlDev[d].uid);
+            }
+            ctlRawDown[d][n] = down;
+        }
+    }
+}
+
+/* nsoNavPad: the raylib pad pressed (or its stick pushed) last; another one when it leaves. */
+static void Ctl_NavTick(void) {
+    static bool pushed[CTL_PADS];
+    for (int p = 0; p < CTL_PADS; p++) {
+        bool press = false, push;
+        if (!IsGamepadAvailable(p)) { pushed[p] = false; continue; }
+        for (int b = 1; b <= GAMEPAD_BUTTON_RIGHT_THUMB && !press; b++) press = IsGamepadButtonPressed(p, b);
+        push = fabsf(GetGamepadAxisMovement(p, GAMEPAD_AXIS_LEFT_X)) > 0.5f || fabsf(GetGamepadAxisMovement(p, GAMEPAD_AXIS_LEFT_Y)) > 0.5f;
+        if (press || (push && !pushed[p])) {
+            nsoNavPad = p;
+            if (ctlPadDev[p] >= 0) Ctrl_Copy(ctlNavUid, sizeof(ctlNavUid), ctlDev[ctlPadDev[p]].uid);
+        }
+        pushed[p] = push;
+    }
+    if (!IsGamepadAvailable(nsoNavPad)) {
+        int pick = 0;
+        for (int p = CTL_PADS - 1; p >= 0; p--) if (IsGamepadAvailable(p) && (ctlPadPlayer[p] == 1 || !IsGamepadAvailable(pick))) pick = p;
+        nsoNavPad = pick;
+    }
+    padMapNavPad = nsoNavPad;
+}
+
+static bool Ctl_RawEdge(int nav) { return nav >= 0 && nav < CTRL_NAV_COUNT && ctlRawEdge[nav]; }
+
+/* A menu action: edge (raylib's pad, the system map's js bindings) or this module's raw js edge,
+ * which can see the same press a frame apart; one press within 0.15 s counts once. */
+static bool Ctl_NavOnce(int nav, bool edge) {
+    static double last[CTRL_NAV_COUNT];
+    double now = GetTime();
+    if (nav < 0 || nav >= CTRL_NAV_COUNT || !(edge || Ctl_RawEdge(nav)) || now - last[nav] < 0.15) return false;
+    last[nav] = now;
+    return true;
+}
+
+/* The main controller's device: player 1's pad when an order is saved, else the one that last
+ * moved the menus, else nsoNavPad's. -1: no pad. */
+static int Ctl_MainDev(void) {
+    if (ctlOrderSaved) {
+        for (int p = 0; p < CTL_PADS; p++) if (IsGamepadAvailable(p) && ctlPadPlayer[p] == 1 && ctlPadDev[p] >= 0) return ctlPadDev[p];
+    }
+    for (int d = 0; d < ctlDevN; d++) if (ctlNavUid[0] && !strcmp(ctlDev[d].uid, ctlNavUid)) return d;
+    return IsGamepadAvailable(nsoNavPad) ? ctlPadDev[nsoNavPad] : (ctlDevN > 0 ? 0 : -1);
+}
+
+/* Every frame: the device list about once a second (sysfs reads), press links, menu pads. */
+static void Ctl_Tick(void) {
+    static bool loaded;
+    if (!loaded) { loaded = true; Ctl_LoadDb(); }
+    if (GetTime() >= ctlNextScan) {
+        int main;
+        ctlNextScan = GetTime() + 1.0;
+        Ctl_Rescan();
+        main = Ctl_MainDev();
+        N64Pad_PreferJs(main >= 0 ? ctlDev[main].js : -1);
+    }
+    Ctl_Learn();
+    Ctl_NavTick();
+    Ctl_RawTick();
+}
+
+static int Ctl_PlayerOfPad(int gp) {
+    if (gp < 0 || gp >= CTL_PADS) return 0;
+    return ctlPadPlayer[gp] ? ctlPadPlayer[gp] : Nso_PadPlayerFromIndex(gp);
+}
+
+static int Ctl_BatteryOfPad(int gp) {
+    if (gp < 0 || gp >= CTL_PADS || ctlPadDev[gp] < 0) return -1;
+    return ctlDev[ctlPadDev[gp]].battery;
+}
+
+static int Ctl_PadOfPlayer(int player) {
+    for (int p = 0; p < CTL_PADS; p++) if (IsGamepadAvailable(p) && ctlPadPlayer[p] == player) return p;
+    return -1;
+}
+
+static int Ctl_DevOfPlayer(int player) {
+    int p = Ctl_PadOfPlayer(player);
+    return p >= 0 ? ctlPadDev[p] : -1;
+}
+
+static int Ctl_PadOfDev(int d) {
+    for (int p = 0; p < CTL_PADS; p++) if (d >= 0 && ctlPadDev[p] == d && IsGamepadAvailable(p)) return p;
+    return -1;
+}
+
+static int Ctl_TypeOfPad(int gp) {
+    return gp >= 0 && gp < CTL_PADS && IsGamepadAvailable(gp) ? Ctl_TypeOfDev(ctlPadDev[gp]) : CTRL_TYPE_GENERIC;
+}
+
+/* The first connected pad detected as an N64 one (-1 none): the N64 hint bar and notice. */
+static int Ctl_N64Pad(void) {
+    for (int p = 0; p < CTL_PADS; p++) if (IsGamepadAvailable(p) && ctlPadDev[p] >= 0 && Ctl_TypeOfDev(ctlPadDev[p]) == CTRL_TYPE_N64) return p;
+    return -1;
+}
+
+/* USB or Bluetooth, from the pad's sysfs bus. */
+static NsoPadLink Ctl_LinkOfPad(int gp) {
+    int d = gp >= 0 && gp < CTL_PADS ? ctlPadDev[gp] : -1;
+    if (d < 0) return NSO_PAD_LINK_NONE;
+    return ctlDev[d].bus == 0x05 ? NSO_PAD_LINK_BT : NSO_PAD_LINK_USB;
+}
+
+/* n64pad.h N64Pad_RightAxes: an N64-typed pad with taught C buttons. */
+static bool Ctl_PadUsesCButtons(int gp) {
+    int d = gp >= 0 && gp < CTL_PADS ? ctlPadDev[gp] : -1;
+    return d >= 0 && Ctl_TypeOfDev(d) == CTRL_TYPE_N64 && Ctrl_HasCButtons(Ctl_TaughtOf(d));
+}
+
+/* The main pad's taught Star button (raw js), for the N64 rewind; false when none was taught. */
+static bool Ctl_StarDown(void) {
+    int d = Ctl_MainDev();
+    char raw[16];
+    CtrlRaw r;
+    if (d < 0 || !Ctrl_MapGet(Ctl_TaughtOf(d), "star", raw, sizeof(raw))) return false;
+    r = Ctrl_RawParse(raw);
+    return r.kind && JsPad_DownOn(ctlDev[d].js, r.kind, r.idx);
+}
+
+/* SDL_GAMECONTROLLERCONFIG for an SDL port (env word N64PAD_SDL): the connected N64-typed pads
+ * with taught C buttons; 0 when there is none. */
+static int Ctl_SdlN64Config(char *out, size_t cap) {
+    int o = 0;
+    if (cap) out[0] = '\0';
+    Ctl_Rescan();
+    for (int d = 0; d < ctlDevN && (size_t)o < cap; d++)
+        if (Ctl_TypeOfDev(d) == CTRL_TYPE_N64 && Ctrl_HasCButtons(Ctl_TaughtOf(d)))
+            o += Ctrl_SdlN64Mapping(&ctlDev[d], Ctl_TaughtOf(d), out + o, cap - (size_t)o);
+    return (size_t)o < cap ? o : (int)cap - 1;
+}
+
+/* The raylib pad of each player for the in-process games (embed.h); 0, 1, 2, 3 with no order saved. */
+static void Ctl_EmbedPads(int pads[4]) {
+    Ctl_Rescan();
+    for (int i = 0; i < 4; i++) pads[i] = ctlOrderSaved ? Ctl_PadOfPlayer(i + 1) : i;
+}
+
+/* Words appended at words[n] / buf + *used; the new count. */
+static int Ctl_Append(int n, int k, char **words, char *buf, size_t *used) {
+    if (k > 0) *used = (size_t)(words[n + k - 1] + strlen(words[n + k - 1]) + 1 - buf);
+    return n + (k > 0 ? k : 0);
+}
+
+typedef struct { const CtrlCaps *caps; const char *taught; } CtlRawCtx;
+
+static bool Ctl_RawOf(void *ctx, const char *sdl, bool onlyTaught, int *kind, int *idx) {
+    const CtlRawCtx *c = ctx;
+    CtrlRaw r = Ctrl_RawOfSdl(c->caps, c->taught, sdl, onlyTaught);
+    *kind = r.kind;
+    *idx = r.idx;
+    return r.kind != 0;
+}
+
+/* A system's map for the pad of device d (-1: none), the one mapping of every system: a pad with
+ * Map Controller done takes its buttons from it (over the system's own map, keys kept); a pad
+ * without, and a system without a map of the player's own, takes the pad's default positions;
+ * a system map the player made stays for a pad that was not mapped (bound to it when it is the model it was
+ * recorded on; needLive: false when it is not). false: nothing to hand to the emulator. */
+static bool Ctl_LiveMap(const PadSys *sys, const PadSysMap *map, int d, bool needLive, PadSysMap *live) {
+    if (d >= 0 && (Ctl_TaughtOf(d)[0] || !map->custom)) {
+        CtlRawCtx ctx = { &ctlDev[d].caps, Ctl_TaughtOf(d) };
+        if (map->custom) *live = *map;
+        else PadMap_Defaults(sys, live);
+        PadMap_DeriveJs(sys, live, Ctl_RawOf, &ctx);
+        Ctrl_Copy(live->joyId, sizeof(live->joyId), ctlDev[d].joyId);
+        live->custom = true;
+        return true;
+    }
+    if (!map->custom) return false;
+    *live = *map;
+    return d < 0 ? !needLive : PadMap_BindLive(live, ctlDev[d].joyId) || !needLive;
+}
+
+/* The map the games NSO runs itself read (embed.h) for the main pad; NULL: their built-in controls. */
+static const PadSysMap *Ctl_GameMap(const PadSys *sys, const PadSysMap *map) {
+    static PadSysMap live;
+    int d = Ctl_MainDev();
+    if (d >= 0 && Ctl_TaughtOf(d)[0] && Ctl_LiveMap(sys, map, d, false, &live)) return &live;
+    return map->custom ? map : NULL;
+}
+
+/* Mednafen NES / SNES: player 1's map on port 1 (keyboard and pad), the same map on ports 2-4
+ * for the other players' pads (pad only). No order saved: port 1 only, on the main pad. */
+static int Ctl_MednafenWords(const PadSys *sys, const PadSysMap *map, char *buf, size_t cap, char **words, int max) {
+    int n = 0;
+    size_t used = 0;
+    Ctl_Rescan();
+    for (int p = 1; p <= 4; p++) {
+        PadSysMap live;
+        int d = p == 1 && !ctlOrderSaved ? Ctl_MainDev() : Ctl_DevOfPlayer(p);
+        if (p > 1 && (!ctlOrderSaved || d < 0)) continue;
+        if (!Ctl_LiveMap(sys, map, d, p > 1, &live)) continue;
+        if (p > 1) for (int i = 0; i < PAD_MAX_BTN; i++) live.b[i].key = 0;
+        n = Ctl_Append(n, PadMap_MednafenWordsPort(sys, &live, p, buf + used, cap - used, words + n, max - n),
+                       words, buf, &used);
+    }
+    return n;
+}
+
+/* mupen64plus: Control1 = player 1 (keyboard and pad), Control2-4 the other players' pads. SDL's
+ * joystick number is taken as the js order. No order saved: Control1 only, on the main pad. */
+static int Ctl_MupenWords(const PadSysMap *map, char *buf, size_t cap, char **words, int max) {
+    int n = 0;
+    size_t used = 0;
+    Ctl_Rescan();
+    if (!ctlOrderSaved) {
+        PadSysMap live;
+        if (!Ctl_LiveMap(&PADSYS_N64, map, Ctl_MainDev(), false, &live)) return 0;
+        return PadMap_MupenWords(&live, buf, cap, words, max);
+    }
+    for (int p = 1; p <= 4; p++) {
+        PadSysMap live;
+        int d = Ctl_DevOfPlayer(p);
+        if (!Ctl_LiveMap(&PADSYS_N64, map, d, p > 1, &live)) continue;
+        n = Ctl_Append(n, PadMap_MupenWordsCtl(&live, p, d >= 0 ? d : -2, p == 1, buf + used, cap - used,
+                                               words + n, max - n), words, buf, &used);
+    }
+    return n;
+}
+
+/* ---- screen state ---- */
+
+static void Ctl_Message(const char *s) {
+    Ctrl_Copy(ctlMsg, sizeof(ctlMsg), s);
+    ctlMsgUntil = GetTime() + 4.0;
+}
+
+static bool Ctl_HaveBluetoothctl(void) {
+    const char *path = getenv("PATH");
+    char dir[1024];
+    if (!path) path = "/usr/bin:/bin";
+    while (*path) {
+        size_t l = strcspn(path, ":");
+        if (l > 0 && l < 900) {
+            snprintf(dir, sizeof(dir), "%.*s/bluetoothctl", (int)l, path);
+            if (access(dir, X_OK) == 0) return true;
+        }
+        path += l + (path[l] == ':');
+    }
+    return false;
+}
+
+static void Ctl_Kill(NsoProc *p) {
+    if (*p > 0) {
+        int code;
+        kill(-*p, SIGTERM);
+        for (int i = 0; i < 50 && !NsoSpawnExited(p, &code); i++) WaitTime(0.002);
+    }
+    *p = -1;
+}
+
+static NsoProc Ctl_Spawn(const char *script, const char *a, const char *b) {
+    char path[2400];
+    snprintf(path, sizeof(path), "%s/tools/%s", GetBaseDirectory(), script);
+    char *argv[] = { "setsid", "sh", path, (char *)a, (char *)b, NULL };
+    return NsoSpawnArgv(GetBaseDirectory(), argv);
+}
+
+static void Ctl_BtStop(void) {
+    char f[128];
+    Ctl_Kill(&ctlBtScan);
+    Ctl_Kill(&ctlBtPair);
+    if (ctlBtDir[0]) {
+        static const char *names[] = { "scan", "scan.tmp", "pair" };
+        for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+            snprintf(f, sizeof(f), "%s/%s", ctlBtDir, names[i]);
+            remove(f);
+        }
+        rmdir(ctlBtDir);
+        ctlBtDir[0] = '\0';
+    }
+}
+
+static void Ctl_BtStart(void) {
+    char out[128], pid[24];
+    ctlBtN = ctlBtRow = 0;
+    ctlBtStep = BT_STEP_NONE;
+    ctlBtResult = 0;
+    ctlBtMissing = !Ctl_HaveBluetoothctl();
+    if (ctlBtMissing) return;
+    snprintf(ctlBtDir, sizeof(ctlBtDir), "/tmp/nso-bt-XXXXXX");
+    if (!mkdtemp(ctlBtDir)) { ctlBtDir[0] = '\0'; ctlBtMissing = true; return; }
+    snprintf(out, sizeof(out), "%s/scan", ctlBtDir);
+    snprintf(pid, sizeof(pid), "%d", (int)getpid());
+    ctlBtScan = Ctl_Spawn("bt_scan.sh", out, pid);
+    ctlBtNextRead = 0.0;
+}
+
+static void Ctl_BtPoll(void) {
+    char f[128];
+    int code = 0;
+    if (!ctlBtDir[0] || GetTime() < ctlBtNextRead) return;
+    ctlBtNextRead = GetTime() + 0.25;
+    if (ctlBtScan > 0 && NsoSpawnExited(&ctlBtScan, &code)) {
+        ctlBtScan = -1;
+        if (code == 127) ctlBtMissing = true;
+    }
+    snprintf(f, sizeof(f), "%s/scan", ctlBtDir);
+    if (FileExists(f)) {
+        char *text = LoadFileText(f);
+        if (text) {
+            char keep[18] = "";
+            if (ctlBtRow < ctlBtN) Ctrl_Copy(keep, sizeof(keep), ctlBt[ctlBtRow].mac);
+            ctlBtN = Bt_Parse(text, ctlBt, CTL_BT_MAX);
+            UnloadFileText(text);
+            ctlBtRow = 0;
+            for (int i = 0; i < ctlBtN; i++) if (strcmp(ctlBt[i].mac, keep) == 0) ctlBtRow = i;
+        }
+    }
+    if (ctlBtPair > 0) {
+        bool done = NsoSpawnExited(&ctlBtPair, &code);
+        snprintf(f, sizeof(f), "%s/pair", ctlBtDir);
+        char *text = FileExists(f) ? LoadFileText(f) : NULL;
+        Bt_ParseProgress(text ? text : "", &ctlBtStep, &ctlBtResult);
+        if (text) UnloadFileText(text);
+        if (done) {
+            ctlBtPair = -1;
+            if (code == 127) ctlBtMissing = true;
+            if (ctlBtResult == 0) ctlBtResult = code == 0 ? 1 : -1;
+            Ctl_Message(TextFormat(T(ctlBtResult > 0 ? S_CTL_BT_OK : S_CTL_BT_FAIL), ctlBtName));
+            ctlNextScan = 0.0;   /* the new pad shows at once */
+        }
+    }
+}
+
+static void Ctl_Open(void) {
+    ctlOpen = true;
+    ctlView = CTL_VIEW_MAIN;
+    ctlRow = 0;
+    ctlMsg[0] = '\0';
+    ctlNextScan = 0.0;
+    SetExitKey(KEY_NULL);   /* Esc is Back here */
+}
+
+static void Ctl_Close(void) {
+    Ctl_BtStop();
+    ctlOpen = false;
+    SetExitKey(KEY_ESCAPE);
+}
+
+/* The connected pads in player order (raylib indexes); the count. */
+static int Ctl_Pads(int out[CTL_PADS]) {
+    int n = 0;
+    for (int pl = 1; pl <= 4; pl++)
+        for (int p = 0; p < CTL_PADS; p++)
+            if (IsGamepadAvailable(p) && Ctl_PlayerOfPad(p) == pl) { out[n++] = p; break; }
+    for (int p = 0; p < CTL_PADS; p++) {   /* past 4 players: still listed */
+        bool in = false;
+        for (int i = 0; i < n; i++) if (out[i] == p) in = true;
+        if (!in && IsGamepadAvailable(p) && n < CTL_PADS) out[n++] = p;
+    }
+    return n;
+}
+
+static void Ctl_GripFinish(void) {
+    int pads[CTL_PADS], n = Ctl_Pads(pads), next = ctlGripNext;
+    for (int i = 0; i < n; i++) if (!ctlGripSlot[pads[i]]) ctlGripSlot[pads[i]] = next++;
+    for (int i = 0; i < ctlDb.n; i++) {   /* a pad not here keeps its slot unless one here took it */
+        bool here = false;
+        for (int j = 0; j < n; j++)
+            if (ctlPadDev[pads[j]] >= 0 && strcmp(ctlDev[ctlPadDev[pads[j]]].uid, ctlDb.r[i].uid) == 0) here = true;
+        for (int j = 0; j < n && !here; j++) if (ctlGripSlot[pads[j]] == ctlDb.r[i].player) ctlDb.r[i].player = 0;
+    }
+    for (int i = 0; i < n; i++) {
+        int d = ctlPadDev[pads[i]];
+        CtrlRec *r = d >= 0 ? Ctrl_DbFind(&ctlDb, ctlDev[d].uid, true) : NULL;
+        if (!r) continue;
+        r->player = ctlGripSlot[pads[i]];
+        Ctrl_Copy(r->joyId, sizeof(r->joyId), ctlDev[d].joyId);
+    }
+    Ctl_SaveDb();
+    Ctl_Match();
+    ctlView = CTL_VIEW_MAIN;
+    Sfx_Play(SFX_CLICK);
+}
+
+static void Ctl_GripInput(void) {
+    if (IsKeyPressed(KEY_B) || IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_A) || IsKeyPressed(KEY_ENTER)) {
+        Ctl_GripFinish();
+        return;
+    }
+    for (int p = 0; p < CTL_PADS; p++) {
+        if (!IsGamepadAvailable(p)) continue;
+        if (ctlGripSlot[p]) {
+            if (IsGamepadButtonPressed(p, NSO_BTN_B)) { Ctl_GripFinish(); return; }
+            continue;
+        }
+        for (int b = 1; b <= GAMEPAD_BUTTON_RIGHT_THUMB; b++) {
+            if (!IsGamepadButtonPressed(p, b)) continue;
+            if (ctlGripNext <= CTRL_PLAYERS) { ctlGripSlot[p] = ctlGripNext++; Sfx_Play(SFX_PLUCK); }
+            break;
+        }
+    }
+}
+
+static void Ctl_TeachStart(int gp) {
+    int d = gp >= 0 && gp < CTL_PADS ? ctlPadDev[gp] : -1, kind, idx;
+    if (d < 0) return;
+    JsPad_Open();
+    JsPad_Update();
+    ctlTeachJs = ctlDev[d].js;
+    Ctrl_Copy(ctlTeachUid, sizeof(ctlTeachUid), ctlDev[d].uid);
+    Ctrl_Copy(ctlTeachName, sizeof(ctlTeachName), ctlDev[d].name);
+    ctlTeachN = Ctrl_TeachSteps(Ctl_TypeOfDev(d), &ctlTeachSteps);
+    ctlTeachStep = 0;
+    ctlTeachMap[0] = '\0';
+    ctlTeachSeq = JsPad_LastPress(ctlTeachJs, &kind, &idx);
+    ctlTeachUntil = GetTime() + CTL_TEACH_SEC;
+    ctlView = CTL_VIEW_TEACH;
+}
+
+/* Map Controller: each prompt takes the pad's next press (raw js); none in CTL_TEACH_SEC skips it. */
+static void Ctl_TeachInput(void) {
+    int kind = 0, idx = 0;
+    unsigned seq;
+    if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE)) { ctlView = CTL_VIEW_MAP; Sfx_Play(SFX_CLICK); return; }
+    seq = JsPad_LastPress(ctlTeachJs, &kind, &idx);
+    if (seq != ctlTeachSeq) {
+        char raw[16], used[16];
+        bool dup = false;
+        ctlTeachSeq = seq;
+        snprintf(raw, sizeof(raw), kind == 1 ? "b%d" : kind == 2 ? "-a%d" : "+a%d", idx);
+        for (int i = 0; i < ctlTeachStep && !dup; i++)
+            dup = Ctrl_MapGet(ctlTeachMap, ctlTeachSteps[i].key, used, sizeof(used)) && !strcmp(used, raw);
+        if (dup) return;   /* the button of an earlier prompt: a bounce, wait */
+        Ctrl_MapPut(ctlTeachMap, sizeof(ctlTeachMap), ctlTeachSteps[ctlTeachStep].key, raw);
+        ctlTeachStep++;
+        ctlTeachUntil = GetTime() + CTL_TEACH_SEC;
+        Sfx_Play(SFX_PLUCK);
+    } else if (GetTime() >= ctlTeachUntil) {
+        ctlTeachStep++;
+        ctlTeachUntil = GetTime() + CTL_TEACH_SEC;
+    }
+    if (ctlTeachStep < ctlTeachN) return;
+    {
+        CtrlRec *r = Ctrl_DbFind(&ctlDb, ctlTeachUid, true);
+        if (r) {
+            Ctrl_Copy(r->map, sizeof(r->map), ctlTeachMap);
+            for (int d = 0; d < ctlDevN; d++) if (!strcmp(ctlDev[d].uid, ctlTeachUid)) Ctrl_Copy(r->joyId, sizeof(r->joyId), ctlDev[d].joyId);
+            Ctl_SaveDb();
+        }
+    }
+    Ctl_Message(TextFormat(T(S_CTL_TEACH_DONE), ctlTeachName));
+    ctlView = CTL_VIEW_MAP;
+    Sfx_Play(SFX_CLICK);
+}
+
+/* One frame of input while the screen is open (the systems menu's arrows / A / B). */
+static void Ctl_Input(bool up, bool down, bool left, bool right, bool ok, bool back) {
+    int pads[CTL_PADS], np = Ctl_Pads(pads);
+    back = back || IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE);
+    ok = ok || IsKeyPressed(KEY_ENTER);
+    if (ctlView == CTL_VIEW_GRIP) { Ctl_GripInput(); return; }
+    if (ctlView == CTL_VIEW_BT) {
+        Ctl_BtPoll();
+        if (ctlBtRow >= ctlBtN) ctlBtRow = ctlBtN > 0 ? ctlBtN - 1 : 0;
+        if (back) { Ctl_BtStop(); ctlView = CTL_VIEW_MAIN; Sfx_Play(SFX_CLICK); return; }
+        if (up && ctlBtRow > 0) { ctlBtRow--; Sfx_Play(SFX_PLUCK); }
+        if (down && ctlBtRow < ctlBtN - 1) { ctlBtRow++; Sfx_Play(SFX_PLUCK); }
+        if (ok && ctlBtRow < ctlBtN && ctlBtPair <= 0 && !ctlBtMissing) {
+            char log[128];
+            snprintf(log, sizeof(log), "%s/pair", ctlBtDir);
+            Ctrl_Copy(ctlBtName, sizeof(ctlBtName), ctlBt[ctlBtRow].name);
+            ctlBtStep = BT_STEP_PAIR;
+            ctlBtResult = 0;
+            ctlBtPair = Ctl_Spawn("bt_pair.sh", log, ctlBt[ctlBtRow].mac);
+            Sfx_Play(SFX_CLICK);
+        }
+        return;
+    }
+    if (ctlView == CTL_VIEW_TEACH) { Ctl_TeachInput(); return; }
+    if (ctlView == CTL_VIEW_MAP) {
+        int rows = CTL_MAP_ROWS, gp = np > 0 ? pads[ctlMapPad < np ? ctlMapPad : 0] : -1;
+        if (ctlMapPad >= np) ctlMapPad = np > 0 ? np - 1 : 0;
+        if (ctlMapRow > rows - 1) ctlMapRow = rows - 1;
+        if (back) { ctlView = CTL_VIEW_MAIN; Sfx_Play(SFX_CLICK); return; }
+        if (up && ctlMapRow > 0) { ctlMapRow--; Sfx_Play(SFX_PLUCK); }
+        if (down && ctlMapRow < rows - 1) { ctlMapRow++; Sfx_Play(SFX_PLUCK); }
+        if (ctlMapRow == CTL_MAP_PAD && np > 1 && (left || right)) {
+            ctlMapPad = (ctlMapPad + (right ? 1 : -1) + np) % np;
+            Sfx_Play(SFX_PLUCK);
+        }
+        if (ctlMapRow == CTL_MAP_TEACH && gp >= 0 && ok) { Sfx_Play(SFX_CLICK); Ctl_TeachStart(gp); }
+        return;
+    }
+    if (back) { Ctl_Close(); Sfx_Play(SFX_CLICK); return; }
+    if (up && ctlRow > 0) { ctlRow--; Sfx_Play(SFX_PLUCK); }
+    if (down && ctlRow < CTL_ROW_COUNT - 1) { ctlRow++; Sfx_Play(SFX_PLUCK); }
+    if (!ok) return;
+    Sfx_Play(SFX_CLICK);
+    if (ctlRow == CTL_ROW_GRIP) {
+        for (int p = 0; p < CTL_PADS; p++) ctlGripSlot[p] = 0;
+        ctlGripNext = 1;
+        ctlView = CTL_VIEW_GRIP;
+    } else if (ctlRow == CTL_ROW_SEARCH) {
+        ctlView = CTL_VIEW_BT;
+        ctlBtTop = 0;
+        Ctl_BtStart();
+    } else {
+        ctlView = CTL_VIEW_MAP;
+        ctlMapRow = ctlMapTop = 0;
+        ctlMapPad = 0;
+    }
+}
+
+/* ---- drawing ---- */
+
+static const Color CTL_CARD = { 44, 44, 44, 255 };
+static const Color CTL_LINE = { 78, 78, 78, 255 };
+
+/* Text cut to maxW with "..." */
+static const char *Ctl_Fit(Font f, const char *s, float fs, float maxW) {
+    static char buf[160];
+    size_t n;
+    Ctrl_Copy(buf, sizeof(buf), s ? s : "");
+    if (MeasureTextEx(f, buf, fs, 0.0f).x <= maxW) return buf;
+    for (n = strlen(buf); n > 0; n--) {
+        while (n > 0 && ((unsigned char)buf[n] & 0xC0) == 0x80) n--;   /* whole UTF-8 characters */
+        snprintf(buf + n, sizeof(buf) - n, "...");
+        if (MeasureTextEx(f, buf, fs, 0.0f).x <= maxW) break;
+        Ctrl_Copy(buf, sizeof(buf), s);
+    }
+    return buf;
+}
+
+/* The main menu's selection on a row: #4a4a4a fill and the pastel ring turning (MenuBarRingGrad),
+ * a gap outside the row. The ring is a texture recoloured each frame, like the dock's cursor. */
+static Texture2D ctlRingTex;
+static Color *ctlRingPix;
+static float *ctlRingAng, *ctlRingA;
+static int ctlRingW, ctlRingH;
+
+static bool Ctl_RingEnsure(int w, int h, float rw, float rh, float gap, float th) {
+    if (ctlRingTex.id && ctlRingW == w && ctlRingH == h) return true;
+    if (ctlRingTex.id) UnloadTexture(ctlRingTex);
+    free(ctlRingPix); free(ctlRingAng); free(ctlRingA);
+    ctlRingTex = (Texture2D){ 0 };
+    ctlRingPix = calloc((size_t)w * (size_t)h, sizeof(Color));
+    ctlRingAng = calloc((size_t)w * (size_t)h, sizeof(float));
+    ctlRingA = calloc((size_t)w * (size_t)h, sizeof(float));
+    if (!ctlRingPix || !ctlRingAng || !ctlRingA) return false;
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++) {   /* distance outside the row's stadium shape */
+            float px = (float)x + 0.5f - (float)w * 0.5f, py = (float)y + 0.5f - (float)h * 0.5f, rad = rh * 0.5f;
+            float qx = fmaxf(fabsf(px) - (rw * 0.5f - rad), 0.0f), d = sqrtf(qx * qx + py * py) - rad;
+            float a = fminf(fmaxf(d - gap + 0.75f, 0.0f), 1.5f) / 1.5f * fminf(fmaxf(gap + th - d + 0.75f, 0.0f), 1.5f) / 1.5f;
+            ctlRingA[y * w + x] = a;
+            ctlRingAng[y * w + x] = atan2f(py, px);
+        }
+    Image img = { ctlRingPix, w, h, 1, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8 };
+    ctlRingTex = LoadTextureFromImage(img);
+    if (!ctlRingTex.id) return false;
+    SetTextureFilter(ctlRingTex, TEXTURE_FILTER_BILINEAR);
+    ctlRingW = w;
+    ctlRingH = h;
+    return true;
+}
+
+static void Ctl_DrawSelect(Rectangle r, float k) {
+    float gap = 5.0f * k, th = 5.0f * k, m = gap + th + 2.0f;
+    int w = (int)ceilf(r.width + 2.0f * m), h = (int)ceilf(r.height + 2.0f * m);
+    float ang0 = (float)GetTime() * 3.0f;
+    DrawRectangleRounded(r, 1.0f, 24, MENU_BAR_CURSOR_FILL);
+    if (!Ctl_RingEnsure(w, h, r.width, r.height, gap, th)) return;
+    for (int i = 0; i < w * h; i++) {
+        Color c = { 0, 0, 0, 0 };
+        if (ctlRingA[i] > 0.0f) { c = MenuBarRingGrad(ctlRingAng[i] + ang0); c.a = (unsigned char)(ctlRingA[i] * 255.0f + 0.5f); }
+        ctlRingPix[i] = c;
+    }
+    UpdateTexture(ctlRingTex, ctlRingPix);
+    DrawTexture(ctlRingTex, (int)(r.x + r.width * 0.5f - (float)w * 0.5f), (int)(r.y + r.height * 0.5f - (float)h * 0.5f), WHITE);
+}
+
+static void Ctl_DrawKeyboard(Rectangle a, Color c) {
+    float w = a.width * 0.78f, h = w * 0.36f, x = a.x + (a.width - w) * 0.5f, y = a.y + (a.height - h) * 0.5f;
+    float th = fmaxf(2.0f, w * 0.02f), kw = (w - th * 2.0f) / 12.0f;
+    DrawRectangleRoundedLinesEx((Rectangle){ x, y, w, h }, 0.12f, 8, th, c);
+    for (int row = 0; row < 3; row++)
+        for (int i = 0; i < 11 - row; i++)
+            DrawRectangleRec((Rectangle){ x + th * 2.0f + kw * ((float)i + (float)row * 0.5f) + kw * 0.12f,
+                                          y + th * 2.0f + (float)row * h * 0.22f, kw * 0.76f, h * 0.15f }, c);
+    DrawRectangleRec((Rectangle){ x + w * 0.28f, y + h * 0.74f, w * 0.44f, h * 0.12f }, c);
+}
+
+/* A generic pad: body with two grips, D-pad, four face buttons. */
+static void Ctl_DrawPad(Rectangle a, Color c, Color bg) {
+    float w = a.width * 0.8f, h = w * 0.5f, x = a.x + (a.width - w) * 0.5f, y = a.y + (a.height - h) * 0.5f;
+    float u = w / 20.0f;
+    DrawRectangleRounded((Rectangle){ x, y, w, h * 0.72f }, 0.6f, 12, c);
+    DrawCircleV((Vector2){ x + w * 0.2f, y + h * 0.62f }, h * 0.36f, c);
+    DrawCircleV((Vector2){ x + w * 0.8f, y + h * 0.62f }, h * 0.36f, c);
+    DrawRectangleRec((Rectangle){ x + w * 0.2f - u * 2.0f, y + h * 0.36f - u * 0.6f, u * 4.0f, u * 1.2f }, bg);
+    DrawRectangleRec((Rectangle){ x + w * 0.2f - u * 0.6f, y + h * 0.36f - u * 2.0f, u * 1.2f, u * 4.0f }, bg);
+    for (int i = 0; i < 4; i++) {
+        float bx = x + w * 0.8f + (i == 1 ? u * 1.6f : i == 3 ? -u * 1.6f : 0.0f);
+        float by = y + h * 0.36f + (i == 0 ? -u * 1.6f : i == 2 ? u * 1.6f : 0.0f);
+        DrawCircleV((Vector2){ bx, by }, u * 0.75f, bg);
+    }
+    DrawRectangleRounded((Rectangle){ x + w * 0.42f, y + h * 0.3f, w * 0.16f, u * 0.8f }, 1.0f, 6, bg);
+}
+
+/* The generic pad: the dock's controller glyph (nf-md-google_controller), else the drawn pad. */
+static void Ctl_DrawGeneric(Rectangle a, Color c, Color bg) {
+    float size = fminf(a.height * 1.3f, a.width * 0.8f);   /* the glyph has padding: about the other icons' size */
+    Vector2 m;
+    if (!menuBarFontLoaded) { Ctl_DrawPad(a, c, bg); return; }
+    m = StatusMeasureCp(menuBarFont, MENU_BAR_CONTROLLERS, size);
+    StatusDrawCp(menuBarFont, MENU_BAR_CONTROLLERS, a.x + (a.width - m.x) * 0.5f, a.y + a.height * 0.5f, size, c);
+}
+
+/* The drawing of a pad's type: assets/images/ui/pad-<type>.png (the dock's art), else the generic glyph. */
+static Texture2D ctlTypeTex[CTRL_TYPE_COUNT];
+static bool ctlTypeTried[CTRL_TYPE_COUNT];
+
+static void Ctl_DrawType(Rectangle a, int type, bool dim, Color bg) {
+    if (type > CTRL_TYPE_GENERIC && type < CTRL_TYPE_COUNT && !ctlTypeTried[type]) {
+        const char *path = GetDataPath(TextFormat("assets/images/ui/pad-%s.png", ctrlTypeKey[type]));
+        ctlTypeTried[type] = true;
+        if (FileExists(path)) {
+            ctlTypeTex[type] = LoadTexture(path);
+            if (ctlTypeTex[type].id) {
+                GenTextureMipmaps(&ctlTypeTex[type]);
+                SetTextureFilter(ctlTypeTex[type], TEXTURE_FILTER_TRILINEAR);
+            }
+        }
+    }
+    if (type <= CTRL_TYPE_GENERIC || type >= CTRL_TYPE_COUNT || !ctlTypeTex[type].id) {
+        Ctl_DrawGeneric(a, dim ? CTL_LINE : MENU_BAR_ICON_COL, bg);
+        return;
+    }
+    Texture2D t = ctlTypeTex[type];
+    float sc = fminf(a.width * 0.8f / (float)t.width, a.height * 0.9f / (float)t.height);
+    float w = (float)t.width * sc, h = (float)t.height * sc;
+    DrawTexturePro(t, (Rectangle){ 0, 0, (float)t.width, (float)t.height },
+                   (Rectangle){ a.x + (a.width - w) * 0.5f, a.y + (a.height - h) * 0.5f, w, h }, (Vector2){ 0 }, 0.0f,
+                   dim ? Fade(WHITE, 0.35f) : WHITE);
+}
+
+static void Ctl_DrawLeds(float cx, float y, float sq, float g, int player) {
+    float x0 = cx - (4.0f * sq + 3.0f * g) * 0.5f;
+    for (int l = 0; l < 4; l++)
+        DrawRectangleRec((Rectangle){ x0 + (float)l * (sq + g), y, sq, sq }, Nso_PadPlayerLedOn(player, l + 1) ? STATUS_LED_ON : STATUS_LED_OFF);
+}
+
+static void Ctl_DrawRow(Font f, Rectangle r, const char *s, const char *right, bool sel, float k) {
+    float fs = 40.0f * k;
+    if (sel) Ctl_DrawSelect(r, k);
+    Vector2 m = MeasureTextEx(f, s, fs, 0.0f);
+    DrawTextEx(f, s, (Vector2){ r.x + 36.0f * k, r.y + (r.height - m.y) * 0.5f }, fs, 0.0f, sel ? WHITE : MENU_BAR_ICON_COL);
+    if (right && right[0]) {
+        Vector2 rm = MeasureTextEx(f, right, fs * 0.85f, 0.0f);
+        DrawTextEx(f, right, (Vector2){ r.x + r.width - 36.0f * k - rm.x, r.y + (r.height - rm.y) * 0.5f },
+                   fs * 0.85f, 0.0f, sel ? MENU_BAR_LABEL_COL : MENU_BAR_ICON_COL);
+    }
+}
+
+/* Small arrows when rows are hidden above / below the list. */
+static void Ctl_DrawMore(float cx, float yTop, float yBottom, bool above, bool below, float k) {
+    float s = 11.0f * k;
+    if (above) DrawTriangle((Vector2){ cx - s, yTop }, (Vector2){ cx + s, yTop }, (Vector2){ cx, yTop - s * 1.3f }, MENU_BAR_ICON_COL);
+    if (below) DrawTriangle((Vector2){ cx - s, yBottom }, (Vector2){ cx, yBottom + s * 1.3f }, (Vector2){ cx + s, yBottom }, MENU_BAR_ICON_COL);
+}
+
+static void Ctl_Draw(float sw, float sh) {
+    const float k = StatusHudK(sw, sh);
+    Font f = slotFont.texture.id ? slotFont : GetFontDefault();
+    int pads[CTL_PADS], np = Ctl_Pads(pads);
+    float left = 96.0f * k, top = 200.0f * k, listX = sw - 96.0f * k - 640.0f * k, listW = 640.0f * k;
+    float rowH = 92.0f * k, rowGap = 22.0f * k, tileW = 236.0f * k, tileH = 268.0f * k, tileGap = 28.0f * k;
+    float fs = 34.0f * k;
+
+    DrawRectangle(0, 0, (int)sw, (int)sh, MENU_BG);
+    {   /* title */
+        float x = left, midY = 96.0f * k;
+        if (menuBarFontLoaded) x += StatusDrawCp(menuBarFont, MENU_BAR_CONTROLLERS, x, midY, 72.0f * k, WHITE) + 24.0f * k;
+        StatusDrawText(f, T(S_CTL_TITLE), x, midY, 52.0f * k, WHITE);
+        DrawLineEx((Vector2){ left * 0.5f, 160.0f * k }, (Vector2){ sw - left * 0.5f, 160.0f * k }, 2.0f * k, CTL_LINE);
+    }
+
+    /* keyboard, then the connected pads */
+    for (int i = -1; i < np; i++) {
+        int col = i < 0 ? 0 : i, row = i < 0 ? 0 : 1, gp = i < 0 ? -1 : pads[i];
+        Rectangle t = { left + (float)col * (tileW + tileGap), top + (float)row * (tileH + tileGap), tileW, tileH };
+        Rectangle art = { t.x, t.y + 64.0f * k, t.width, 108.0f * k };   /* the player squares go above it */
+        bool gripSet = ctlView == CTL_VIEW_GRIP && gp >= 0 && ctlGripSlot[gp];
+        int player = gp < 0 ? 0 : ctlView == CTL_VIEW_GRIP ? ctlGripSlot[gp] : Ctl_PlayerOfPad(gp);
+        DrawRectangleRounded(t, 0.08f, 12, CTL_CARD);
+        if ((ctlView == CTL_VIEW_MAP || ctlView == CTL_VIEW_TEACH) && i == ctlMapPad && i >= 0) DrawRectangleRoundedLinesEx(t, 0.08f, 12, 3.0f * k, MENU_BAR_LABEL_COL);
+        if (gp < 0) Ctl_DrawKeyboard(art, MENU_BAR_ICON_COL);
+        else Ctl_DrawType(art, Ctl_TypeOfPad(gp), ctlView == CTL_VIEW_GRIP && !gripSet, CTL_CARD);
+        const char *name = gp < 0 ? T(S_CTL_KEYBOARD) : GetGamepadName(gp);
+        const char *fit = Ctl_Fit(f, name, fs * 0.8f, t.width - 24.0f * k);
+        Vector2 m = MeasureTextEx(f, fit, fs * 0.8f, 0.0f);
+        DrawTextEx(f, fit, (Vector2){ t.x + (t.width - m.x) * 0.5f, t.y + 200.0f * k }, fs * 0.8f, 0.0f, WHITE);
+        if (gp >= 0) {
+            Ctl_DrawLeds(t.x + t.width * 0.5f, t.y + 28.0f * k, 16.0f * k, 8.0f * k, player);
+            int bat = Ctl_BatteryOfPad(gp);
+            if (bat >= 0 && statusNerdLoaded) {
+                int cp = bat >= 88 ? STATUS_NERD_BAT_FULL : bat >= 63 ? STATUS_NERD_BAT_75 : bat >= 38 ? STATUS_NERD_BAT_50
+                       : bat >= 13 ? STATUS_NERD_BAT_25 : STATUS_NERD_BAT_0;
+                Vector2 bm = StatusMeasureCp(statusNerdFont, cp, 30.0f * k);
+                StatusDrawCp(statusNerdFont, cp, t.x + t.width - 14.0f * k - bm.x, t.y + 26.0f * k, 30.0f * k,
+                             bat < 13 ? (Color){ 230, 90, 80, 255 } : MENU_BAR_ICON_COL);
+            }
+        }
+    }
+
+    /* right column */
+    float y = top;
+    if (ctlView == CTL_VIEW_BT) {
+        const char *status = ctlBtMissing ? T(S_CTL_BT_MISSING)
+                           : ctlBtPair > 0 ? TextFormat(T(ctlBtStep == BT_STEP_CONNECT ? S_CTL_BT_CONNECTING
+                                                         : ctlBtStep == BT_STEP_TRUST ? S_CTL_BT_TRUSTING : S_CTL_BT_PAIRING), ctlBtName)
+                           : T(S_CTL_BT_SCANNING);
+        StatusDrawText(f, T(S_CTL_SEARCH), listX, y + 20.0f * k, 40.0f * k, WHITE);
+        StatusDrawText(f, Ctl_Fit(f, status, fs, listW), listX, y + 72.0f * k, fs, MENU_BAR_LABEL_COL);
+        y += 120.0f * k;
+        if (!ctlBtMissing && ctlBtN == 0) StatusDrawText(f, T(S_CTL_BT_NONE), listX, y + 30.0f * k, fs, MENU_BAR_ICON_COL);
+        {
+            float bh = rowH * 0.8f, step = bh + rowGap * 0.5f, avail = sh - 140.0f * k - y;
+            int last;
+            Ctrl_ListTop(&ctlBtTop, ctlBtRow, ctlBtN, bh, step, 0.0f, 1 << 20, avail);
+            for (last = ctlBtTop; last < ctlBtN && Ctrl_RowOff(last - ctlBtTop, step, 0.0f, 1 << 20) + bh <= avail; last++) {
+                const char *st = ctlBt[last].connected ? T(S_CTL_BT_CONNECTED) : ctlBt[last].paired ? T(S_CTL_BT_PAIRED) : "";
+                Ctl_DrawRow(f, (Rectangle){ listX, y + (float)(last - ctlBtTop) * step, listW, bh }, Ctl_Fit(f, ctlBt[last].name, 40.0f * k, listW * 0.6f), st, last == ctlBtRow, k);
+            }
+            Ctl_DrawMore(listX + listW * 0.5f, y - 10.0f * k, sh - 126.0f * k, ctlBtTop > 0, last < ctlBtN, k);
+        }
+    } else if (ctlView == CTL_VIEW_MAP) {
+        int rows = CTL_MAP_ROWS, last;
+        int gp = np > 0 ? pads[ctlMapPad < np ? ctlMapPad : 0] : -1, d = gp >= 0 ? ctlPadDev[gp] : -1;
+        float step = rowH + rowGap, avail = sh - 140.0f * k - y;
+        char a[200];
+        snprintf(a, sizeof(a), "‹ %s ›", gp >= 0 ? Ctl_Fit(f, GetGamepadName(gp), 34.0f * k, listW * 0.45f) : "-");
+        Ctrl_ListTop(&ctlMapTop, ctlMapRow, rows, rowH, step, 0.0f, 1 << 20, avail);
+        for (last = ctlMapTop; last < rows; last++) {
+            float ry = y + (float)(last - ctlMapTop) * step;
+            Rectangle r = { listX, ry, listW, rowH };
+            if (ry - y + rowH > avail) break;
+            if (last == CTL_MAP_PAD) Ctl_DrawRow(f, r, T(S_CTL_MAP_CONTROLLER), a, ctlMapRow == last, k);
+            else
+                Ctl_DrawRow(f, r, T(S_CTL_TEACH), T(d >= 0 && Ctl_TaughtOf(d)[0] ? S_CTL_TEACH_SET : S_CTL_TEACH_DEFAULT), ctlMapRow == last, k);
+        }
+        Ctl_DrawMore(listX + listW * 0.5f, y - 12.0f * k, sh - 128.0f * k, ctlMapTop > 0, last < rows, k);
+    } else if (ctlView == CTL_VIEW_TEACH) {
+        const char *label = ctlTeachStep < ctlTeachN ? ctlTeachSteps[ctlTeachStep].label : "";
+        float left01 = (float)((ctlTeachUntil - GetTime()) / CTL_TEACH_SEC);
+        StatusDrawText(f, T(S_CTL_TEACH), listX, y + 20.0f * k, 40.0f * k, WHITE);
+        StatusDrawText(f, Ctl_Fit(f, ctlTeachName, fs, listW), listX, y + 72.0f * k, fs, MENU_BAR_LABEL_COL);
+        y += 150.0f * k;
+        Ctl_DrawSelect((Rectangle){ listX, y, listW, rowH * 1.4f }, k);
+        {
+            const char *msg = TextFormat(T(S_CTL_TEACH_PRESS), label);
+            Vector2 m = MeasureTextEx(f, msg, 52.0f * k, 0.0f);
+            DrawTextEx(f, msg, (Vector2){ listX + (listW - m.x) * 0.5f, y + (rowH * 1.4f - m.y) * 0.5f }, 52.0f * k, 0.0f, WHITE);
+        }
+        y += rowH * 1.4f + 30.0f * k;
+        DrawRectangleRounded((Rectangle){ listX, y, listW, 10.0f * k }, 1.0f, 8, CTL_CARD);
+        DrawRectangleRounded((Rectangle){ listX, y, listW * fmaxf(0.0f, fminf(1.0f, left01)), 10.0f * k }, 1.0f, 8, MENU_BAR_ICON_COL);
+        y += 40.0f * k;
+        StatusDrawText(f, TextFormat("%d / %d", ctlTeachStep + 1 <= ctlTeachN ? ctlTeachStep + 1 : ctlTeachN, ctlTeachN), listX, y, fs, MENU_BAR_LABEL_COL);
+        StatusDrawText(f, Ctl_Fit(f, T(S_CTL_TEACH_HINT), fs * 0.85f, listW), listX, y + 50.0f * k, fs * 0.85f, MENU_BAR_ICON_COL);
+    } else {
+        static const StrId rows[CTL_ROW_COUNT] = { S_CTL_GRIP, S_CTL_SEARCH, S_CTL_MAPPING };
+        for (int i = 0; i < CTL_ROW_COUNT; i++, y += rowH + rowGap)
+            Ctl_DrawRow(f, (Rectangle){ listX, y, listW, rowH }, T(rows[i]), NULL, (ctlView == CTL_VIEW_MAIN && ctlRow == i) || (ctlView == CTL_VIEW_GRIP && i == CTL_ROW_GRIP), k);
+        if (ctlView == CTL_VIEW_GRIP) {
+            y += rowGap;
+            if (ctlGripNext <= CTRL_PLAYERS && ctlGripNext <= np)
+                StatusDrawText(f, Ctl_Fit(f, TextFormat(T(S_CTL_GRIP_PROMPT), ctlGripNext), fs, listW), listX, y, fs, MENU_BAR_LABEL_COL);
+            StatusDrawText(f, Ctl_Fit(f, T(S_CTL_GRIP_DONE), fs * 0.85f, listW), listX, y + 50.0f * k, fs * 0.85f, MENU_BAR_ICON_COL);
+        }
+    }
+    if (ctlMsg[0] && GetTime() < ctlMsgUntil)
+        StatusDrawText(f, Ctl_Fit(f, ctlMsg, fs, listW), listX, sh - 190.0f * k, fs, MENU_BAR_LABEL_COL);
+
+    {   /* bottom bar: the main controller (left); B Back, A OK */
+        float midBot = sh - 61.0f * k, lfs = 44.0f * k, gs = 40.0f * k, x = sw - 97.0f * k;
+        int md = Ctl_MainDev(), mp = Ctl_PadOfDev(md);
+        DrawLineEx((Vector2){ left * 0.5f, sh - 120.0f * k }, (Vector2){ sw - left * 0.5f, sh - 120.0f * k }, 2.0f * k, CTL_LINE);
+        if (md >= 0) {
+            Rectangle ic = { left, sh - 92.0f * k, 120.0f * k, 76.0f * k };
+            Ctl_DrawLeds(ic.x + ic.width * 0.5f, sh - 108.0f * k, 11.0f * k, 6.0f * k, mp >= 0 ? Ctl_PlayerOfPad(mp) : 0);
+            Ctl_DrawType(ic, Ctl_TypeOfDev(md), false, MENU_BG);
+        }
+        x -= MeasureTextEx(f, T(S_CTL_OK), lfs, 0.0f).x;
+        StatusDrawText(f, T(S_CTL_OK), x, midBot, lfs, STATUS_INK);
+        x -= 15.0f * k + StatusMeasureCp(f, STATUS_A_GLYPH, gs).x;
+        StatusDrawCp(f, STATUS_A_GLYPH, x, midBot, gs, STATUS_INK);
+        x -= 43.0f * k + MeasureTextEx(f, T(S_CTL_BACK), lfs, 0.0f).x;
+        StatusDrawText(f, T(S_CTL_BACK), x, midBot, lfs, STATUS_INK);
+        x -= 15.0f * k + StatusMeasureCp(f, 0x1F151, gs).x;
+        StatusDrawCp(f, 0x1F151, x, midBot, gs, STATUS_INK);
+    }
+}

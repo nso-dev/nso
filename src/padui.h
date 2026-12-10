@@ -71,17 +71,15 @@ static char padCandDev[40];
 static double padCandT = 0.0;
 
 static void Pad_LoadMaps(void) {
-    static char text[16384];
     char cfg[2112];
-    size_t n = 0;
     Lang_ConfigPath(cfg, sizeof(cfg));
-    FILE *f = fopen(cfg, "r");
-    if (f) { n = fread(text, 1, sizeof(text) - 1, f); fclose(f); }
-    text[n] = '\0';
+    char *text = Cfg_ReadAll(cfg);
+    if (!text) return;
     PadMap_Load(&PADSYS_NES, &nesPad, text);
     PadMap_Load(&PADSYS_SNES, &snesPad, text);
     PadMap_Load(&PADSYS_N64, &n64Pad, text);
     PadMap_Load(&PADSYS_GC, &gcPad, text);
+    free(text);
 }
 
 static void Pad_SaveMap(void) {
@@ -126,7 +124,7 @@ static void PadUi_Close(void) {
     padRingA = 0.0f;
     padRingZ = 0.0f;
     SetExitKey(KEY_ESCAPE);
-    JsPad_Close();
+    /* The js devices stay open: the menus read the same controls. */
 }
 
 /* Entering the screen shows the live controller; "Map Controls" starts the mapping. */
@@ -155,10 +153,10 @@ static void PadUi_Open(int kind) {
  * read by the games whatever the map says; they light their directions too. */
 static bool PadUi_N64Analog(int btn) {
     float lx, ly, rx, ry;
-    if (padSys != &PADSYS_N64 || !IsGamepadAvailable(0)) return false;
-    lx = GetGamepadAxisMovement(0, GAMEPAD_AXIS_LEFT_X);
-    ly = GetGamepadAxisMovement(0, GAMEPAD_AXIS_LEFT_Y);
-    N64Pad_RightAxes(0, &rx, &ry);
+    if (padSys != &PADSYS_N64 || !IsGamepadAvailable(nsoNavPad)) return false;
+    lx = GetGamepadAxisMovement(nsoNavPad, GAMEPAD_AXIS_LEFT_X);
+    ly = GetGamepadAxisMovement(nsoNavPad, GAMEPAD_AXIS_LEFT_Y);
+    N64Pad_RightAxes(nsoNavPad, &rx, &ry);
     switch (btn) {
         case N64_BTN_SUP: return ly < -0.5f;
         case N64_BTN_SDOWN: return ly > 0.5f;
@@ -175,13 +173,13 @@ static bool PadUi_N64Analog(int btn) {
 /* GameCube: the main stick, the C-stick and the analog L / R triggers light from the axes. */
 static bool PadUi_GcAnalog(int btn) {
     float lx, ly, rx, ry, lt, rt;
-    if (padSys != &PADSYS_GC || !IsGamepadAvailable(0)) return false;
-    lx = GetGamepadAxisMovement(0, GAMEPAD_AXIS_LEFT_X);
-    ly = GetGamepadAxisMovement(0, GAMEPAD_AXIS_LEFT_Y);
-    rx = GetGamepadAxisMovement(0, GAMEPAD_AXIS_RIGHT_X);
-    ry = GetGamepadAxisMovement(0, GAMEPAD_AXIS_RIGHT_Y);
-    lt = GetGamepadAxisMovement(0, GAMEPAD_AXIS_LEFT_TRIGGER);
-    rt = GetGamepadAxisMovement(0, GAMEPAD_AXIS_RIGHT_TRIGGER);
+    if (padSys != &PADSYS_GC || !IsGamepadAvailable(nsoNavPad)) return false;
+    lx = GetGamepadAxisMovement(nsoNavPad, GAMEPAD_AXIS_LEFT_X);
+    ly = GetGamepadAxisMovement(nsoNavPad, GAMEPAD_AXIS_LEFT_Y);
+    rx = GetGamepadAxisMovement(nsoNavPad, GAMEPAD_AXIS_RIGHT_X);
+    ry = GetGamepadAxisMovement(nsoNavPad, GAMEPAD_AXIS_RIGHT_Y);
+    lt = GetGamepadAxisMovement(nsoNavPad, GAMEPAD_AXIS_LEFT_TRIGGER);
+    rt = GetGamepadAxisMovement(nsoNavPad, GAMEPAD_AXIS_RIGHT_TRIGGER);
     switch (btn) {
         case GC_BTN_SUP: return ly < -0.5f;
         case GC_BTN_SDOWN: return ly > 0.5f;
@@ -200,7 +198,7 @@ static bool PadUi_GcAnalog(int btn) {
 static bool PadUi_Lit(int btn) {
     const PadBind *b = &PADCUR.b[btn];
     return PadUi_N64Analog(btn) || PadUi_GcAnalog(btn) || (b->key && IsKeyDown(b->key))
-        || (b->pad >= 0 && IsGamepadAvailable(0) && IsGamepadButtonDown(0, b->pad))
+        || (b->pad >= 0 && IsGamepadAvailable(nsoNavPad) && IsGamepadButtonDown(nsoNavPad, b->pad))
         || (b->jsKind != PAD_JS_NONE && JsPad_Down(b->jsKind, b->jsIdx));
 }
 
@@ -225,7 +223,7 @@ static void PadUi_Assigned(double now, bool skipped) {
 static bool PadUi_AnyHeld(void) {
     for (int i = 0; i < PADMAP_KEY_COUNT; i++) if (IsKeyDown(PADMAP_KEYS[i].key)) return true;
     for (int i = 0; i < PADMAP_PAD_COUNT; i++)
-        if (IsGamepadAvailable(0) && IsGamepadButtonDown(0, PADMAP_PADS[i].btn)) return true;
+        if (IsGamepadAvailable(nsoNavPad) && IsGamepadButtonDown(nsoNavPad, PADMAP_PADS[i].btn)) return true;
     return JsPad_AnyDown();
 }
 
@@ -244,7 +242,7 @@ static void PadUi_ListenPoll(void) {
     }
     if (padCand != PADCAND_NONE) {   /* a press is being judged: short = assign on release, long = skip */
         bool held = padCand == PADCAND_KEY ? IsKeyDown(padCandKey)
-                  : (padCandStd >= 0 && IsGamepadAvailable(0) && IsGamepadButtonDown(0, padCandStd))
+                  : (padCandStd >= 0 && IsGamepadAvailable(nsoNavPad) && IsGamepadButtonDown(nsoNavPad, padCandStd))
                     || (padCandJsKind != PAD_JS_NONE && JsPad_Down(padCandJsKind, padCandJsIdx));
         if (held) {
             if (now - padCandT >= PADUI_HOLD_SEC) PadUi_Assigned(now, true);   /* keeps the old mapping */
@@ -272,7 +270,7 @@ static void PadUi_ListenPoll(void) {
     }
     {
         for (int i = 0; i < PADMAP_PAD_COUNT && padPendStd < 0; i++)
-            if (IsGamepadAvailable(0) && IsGamepadButtonPressed(0, PADMAP_PADS[i].btn)) { padPendStd = PADMAP_PADS[i].btn; if (padPendT == 0.0) padPendT = now; }
+            if (IsGamepadAvailable(nsoNavPad) && IsGamepadButtonPressed(nsoNavPad, PADMAP_PADS[i].btn)) { padPendStd = PADMAP_PADS[i].btn; if (padPendT == 0.0) padPendT = now; }
         if (padPendKind == PAD_JS_NONE && JsPad_TakePress(&k, &idx, dev, sizeof(dev))) {
             padPendKind = k;
             padPendIdx = idx;
@@ -297,7 +295,7 @@ static void PadUi_ListenPoll(void) {
 static bool PadUi_BDown(void) {
     const PadBind *b = &PADCUR.b[padSys->btnB];
     if (IsKeyDown(KEY_B) || (b->key && IsKeyDown(b->key))) return true;
-    if (IsGamepadAvailable(0) && (IsGamepadButtonDown(0, NSO_BTN_B) || (b->pad >= 0 && IsGamepadButtonDown(0, b->pad)))) return true;
+    if (IsGamepadAvailable(nsoNavPad) && (IsGamepadButtonDown(nsoNavPad, NSO_BTN_B) || (b->pad >= 0 && IsGamepadButtonDown(nsoNavPad, b->pad)))) return true;
     return b->jsKind != PAD_JS_NONE && JsPad_Down(b->jsKind, b->jsIdx);
 }
 
@@ -323,7 +321,7 @@ static void PadUi_ExitTick(void) {
 static bool PadUi_ADown(void) {
     const PadBind *b = &PADCUR.b[padSys->btnA];
     if (IsKeyDown(KEY_A) || (b->key && IsKeyDown(b->key))) return true;
-    if (IsGamepadAvailable(0) && (IsGamepadButtonDown(0, NSO_BTN_A) || (b->pad >= 0 && IsGamepadButtonDown(0, b->pad)))) return true;
+    if (IsGamepadAvailable(nsoNavPad) && (IsGamepadButtonDown(nsoNavPad, NSO_BTN_A) || (b->pad >= 0 && IsGamepadButtonDown(nsoNavPad, b->pad)))) return true;
     return b->jsKind != PAD_JS_NONE && JsPad_Down(b->jsKind, b->jsIdx);
 }
 
@@ -357,7 +355,7 @@ static bool PadUi_RemapTick(void) {
  * itself) never resets. */
 static void PadUi_ResetTick(void) {
     float dt = GetFrameTime();
-    bool zr = IsGamepadAvailable(0) && IsGamepadButtonDown(0, GAMEPAD_BUTTON_RIGHT_TRIGGER_2);
+    bool zr = IsGamepadAvailable(nsoNavPad) && IsGamepadButtonDown(nsoNavPad, GAMEPAD_BUTTON_RIGHT_TRIGGER_2);
     bool shift = IsKeyDown(KEY_LEFT_SHIFT);
     bool down;
     for (int i = 0; i < padSys->count; i++) {   /* the system's own ZR button (SNES) is what this resets with */

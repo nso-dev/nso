@@ -429,7 +429,7 @@ static void GameSel_Input(bool up, bool down, bool ok, bool back, bool left) {
     int startCur = GameSel_StartCursor();
     int lastCur = startCur + gsCount;
     bool right = IsKeyPressed(KEY_RIGHT)
-        || (IsGamepadAvailable(0) && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_LEFT_FACE_RIGHT));
+        || (IsGamepadAvailable(nsoNavPad) && IsGamepadButtonPressed(nsoNavPad, GAMEPAD_BUTTON_LEFT_FACE_RIGHT));
     if (GameSel_Busy()) {
         if (back) { GameSel_Cancel(); Sfx_Play(SFX_CLICK); return; }
         if (up && gsCursor > 0) { gsCursor--; Sfx_Play(SFX_PLUCK); }

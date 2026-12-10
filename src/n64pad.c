@@ -1,5 +1,5 @@
-/* n64pad.c - the device side of n64pad.h: evdev FF_RUMBLE and the Switch-mode
- * N64 pad's GLFW mapping. No raylib.h here (<linux/input.h> KEY_* clash). */
+/* n64pad.c - the device side of n64pad.h: evdev FF_RUMBLE. No raylib.h here
+ * (<linux/input.h> KEY_* clash). */
 #define _POSIX_C_SOURCE 200809L
 #define N64PAD_NO_RAYLIB
 #include "n64pad.h"
@@ -14,8 +14,6 @@
 #include <time.h>
 #include <unistd.h>
 
-int SetGamepadMappings(const char *mappings);   /* raylib */
-
 #define N64PAD_MAX 8
 
 static struct {
@@ -27,11 +25,8 @@ static struct {
     struct timespec devTime;   /* /dev/input's mtime at the last scan */
     double settleUntil;
     bool playing;
-    char guids[N64PAD_MAX][33];
-    int guidCount;
-    char switchName[N64PAD_MAX][128];   /* evdev names of Switch-mode N64 pads */
-    int switchCount;
-} pad = { .enabled = true, .fd = -1, .effect = -1 };
+    int preferJs;           /* js number of the pad to rumble first, -1 none */
+} pad = { .enabled = true, .fd = -1, .effect = -1, .preferJs = -1 };
 
 /* Players 2-4's motors (nsomod_rumble_pad): the other FF_RUMBLE pads, in evdev order. Player 1
  * stays the pad above, so a one-player game rumbles exactly as before. */
@@ -58,12 +53,6 @@ static bool ReadSys(const char *dev, const char *file, char *out, size_t cap)
     char *nl = strchr(out, '\n');
     if (nl) *nl = '\0';
     return n > 0;
-}
-
-static unsigned ReadHex(const char *dev, const char *file)
-{
-    char v[32];
-    return ReadSys(dev, file, v, sizeof(v)) ? (unsigned)strtoul(v, NULL, 16) : 0;
 }
 
 static void CloseDevice(void)
@@ -106,43 +95,28 @@ void N64Pad_Poll(void)
     }
     DIR *d = opendir("/sys/class/input");
     if (!d) return;
-    char best[300] = { 0 };
-    bool bestN64 = false;
-    int switchCount = 0;
+    char best[300] = { 0 }, prefer[32] = "";
+    bool bestPreferred = false;
     struct dirent *e;
+    if (pad.preferJs >= 0) snprintf(prefer, sizeof(prefer), "js%d", pad.preferJs);
     while ((e = readdir(d))) {
         if (strncmp(e->d_name, "event", 5) != 0) continue;
-        char name[128] = { 0 }, ff[256] = { 0 }, key[1024] = { 0 }, abs[256] = { 0 };
-        ReadSys(e->d_name, "name", name, sizeof(name));
+        char ff[256] = { 0 }, key[1024] = { 0 }, js[600];
         ReadSys(e->d_name, "capabilities/key", key, sizeof(key));
-        ReadSys(e->d_name, "capabilities/abs", abs, sizeof(abs));
         if (!N64Pad_CapBit(key, BTN_A) && !N64Pad_CapBit(key, BTN_TRIGGER)) continue;   /* not a pad */
-        unsigned vendor = ReadHex(e->d_name, "id/vendor");
-        unsigned product = ReadHex(e->d_name, "id/product");
-        if (N64Pad_IsSwitchN64(vendor, product, N64Pad_CapBit(key, BTN_C), N64Pad_CapBit(abs, ABS_RX))) {
-            char guid[33];
-            N64Pad_Guid(guid, ReadHex(e->d_name, "id/bustype"), vendor, product, ReadHex(e->d_name, "id/version"));
-            bool known = false;
-            for (int i = 0; i < pad.guidCount; i++) known |= strcmp(pad.guids[i], guid) == 0;
-            if (!known && pad.guidCount < N64PAD_MAX) {
-                char map[512];
-                N64Pad_SwitchMapping(map, sizeof(map), guid);
-                SetGamepadMappings(map);   /* also remaps a pad that is already connected */
-                snprintf(pad.guids[pad.guidCount++], sizeof(pad.guids[0]), "%s", guid);
-            }
-            if (switchCount < N64PAD_MAX)
-                snprintf(pad.switchName[switchCount++], sizeof(pad.switchName[0]), "%s", name);
-        }
         if (pad.fd < 0 && ReadSys(e->d_name, "capabilities/ff", ff, sizeof(ff)) && N64Pad_CapBit(ff, FF_RUMBLE)) {
-            bool isN64 = strstr(name, "N64") || strstr(name, "8BitDo 64");
-            if (!best[0] || (isN64 && !bestN64)) {
+            bool preferred = false;
+            if (prefer[0]) {
+                snprintf(js, sizeof(js), "/sys/class/input/%s/device/%s", e->d_name, prefer);
+                preferred = access(js, F_OK) == 0;
+            }
+            if (!best[0] || (preferred && !bestPreferred)) {
                 snprintf(best, sizeof(best), "/dev/input/%s", e->d_name);
-                bestN64 = isN64;
+                bestPreferred = preferred;
             }
         }
     }
     closedir(d);
-    pad.switchCount = switchCount;
     if (pad.fd < 0 && best[0]) {
         pad.fd = open(best, O_RDWR | O_NONBLOCK | O_CLOEXEC);
         if (pad.fd >= 0) snprintf(padPath, sizeof(padPath), "%s", best);
@@ -214,28 +188,13 @@ void N64Pad_RumblePad(int player, float level)
     else if (player > 0 && player < N64PAD_MAX_RUMBLE) MotorSet(&extra[player - 1], level);
 }
 
-int N64Pad_SdlConfig(char *out, size_t cap)
+void N64Pad_PreferJs(int js)
 {
-    size_t n;
-    if (!out || cap == 0) return 0;
-    n = (size_t)N64Pad_SdlKnownConfig(out, cap);
-    for (int i = 0; i < pad.guidCount && n + 1 < cap; i++) {
-        int already = 0;
-        for (size_t k = 0; out[k]; k++)
-            if (strncmp(out + k, pad.guids[i], 32) == 0 && (k == 0 || out[k - 1] == '\n')) { already = 1; break; }
-        if (already) continue;
-        int w = N64Pad_SdlMapping(out + n, cap - n, pad.guids[i]);
-        if (w < 0 || (size_t)w >= cap - n) { out[n] = '\0'; break; }
-        n += (size_t)w;
-    }
-    return (int)n;
-}
-
-bool N64Pad_IsSwitchName(const char *name)
-{
-    for (int i = 0; name && i < pad.switchCount; i++)
-        if (strcmp(name, pad.switchName[i]) == 0) return true;
-    return false;
+    if (js == pad.preferJs) return;
+    pad.preferJs = js;
+    CloseDevice();   /* the next scan picks the device again */
+    pad.nextScan = 0.0;
+    pad.settleUntil = Now() + 1.0;
 }
 
 void N64Pad_SetEnabled(bool on)
@@ -272,8 +231,7 @@ void N64Pad_Rumble(float level)
 }
 #else
 void N64Pad_Poll(void) {}
-int N64Pad_SdlConfig(char *out, size_t cap) { return N64Pad_SdlKnownConfig(out, cap); }
-bool N64Pad_IsSwitchName(const char *name) { (void)name; return false; }
+void N64Pad_PreferJs(int js) { (void)js; }
 void N64Pad_SetEnabled(bool on) { (void)on; }
 void N64Pad_Rumble(float level) { (void)level; }
 void N64Pad_RumblePad(int player, float level) { (void)player; (void)level; }

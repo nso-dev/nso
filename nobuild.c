@@ -492,6 +492,7 @@ static const struct Test test_list[] = {
     {"src/embed_test.c", "tests/embed_test", "-lm"}, {"src/sfx_test.c", "tests/sfx_test", "-lraylib -lm"},
     {"systems/n64/sm64/reloc_test.c", "tests/sm64reloc_test", NULL},
     {"src/padmap_test.c", "tests/padmap_test", NULL}, {"src/crtparams_test.c", "tests/crtparams_test", "-lm"},
+    {"src/ctrl_test.c", "tests/ctrl_test", NULL},
     {"src/portset_test.c", "tests/portset_test", NULL}, {"src/version_test.c", "tests/version_test", NULL},
     {"src/version_scan_test.c", "tests/version_scan_test", NULL}, {NULL, NULL, NULL}
 };
@@ -557,7 +558,7 @@ static void clean(void)
         "tests/sfx_test", "tests/sm64reloc_test", "tests/sort_test", "tests/catalog_test",
         "tests/gamesel_test", "tests/sneslist_test", "tests/hide_test", "tests/fav_test",
         "tests/covers_test", "tests/coverreveal_test", "tests/status_test", "tests/enteranim_test",
-        "tests/rewindanim_test", "tests/hideanim_test", "tests/padmap_test", "tests/crtparams_test",
+        "tests/rewindanim_test", "tests/hideanim_test", "tests/padmap_test", "tests/ctrl_test", "tests/crtparams_test",
         "tests/portset_test", "tests/version_test", "tests/version_scan_test", "tests/sysstatus_test",
         "tests/sharedrl_test", "tests/sharedrl_testmod.so", NULL
     };

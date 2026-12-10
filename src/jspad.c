@@ -26,6 +26,9 @@ typedef struct {
     unsigned char btn[JS_BTN];
     int rest[JS_AXES], val[JS_AXES];
     bool engaged[JS_AXES];
+    unsigned presses;   /* button presses since opened (Controllers: which device was pressed) */
+    unsigned seq;       /* presses of buttons and axes; last: the latest one */
+    int lastKind, lastIdx;
 } JsDev;
 
 static JsDev devs[JSP_MAX];
@@ -99,6 +102,7 @@ void JsPad_Update(void)
             bool init = (e.type & JS_EVENT_INIT) != 0;
             if ((e.type & ~JS_EVENT_INIT) == JS_EVENT_BUTTON && e.number < JS_BTN) {
                 d->btn[e.number] = e.value ? 1 : 0;
+                if (!init && e.value) { d->presses++; d->seq++; d->lastKind = 1; d->lastIdx = e.number; }
                 if (!init && e.value && !havePress) { havePress = true; pressKind = 1; pressIdx = e.number; pressDev = i; }
             } else if ((e.type & ~JS_EVENT_INIT) == JS_EVENT_AXIS && e.number < JS_AXES) {
                 int dv, k = e.number;
@@ -107,6 +111,9 @@ void JsPad_Update(void)
                 dv = e.value - d->rest[k];
                 if (!d->engaged[k] && (dv > JS_FAR || dv < -JS_FAR)) {
                     d->engaged[k] = true;
+                    d->seq++;
+                    d->lastKind = dv > 0 ? 3 : 2;
+                    d->lastIdx = k;
                     if (!havePress) { havePress = true; pressKind = dv > 0 ? 3 : 2; pressIdx = k; pressDev = i; }
                 } else if (d->engaged[k] && dv < JS_NEAR && dv > -JS_NEAR) {
                     d->engaged[k] = false;
@@ -189,6 +196,48 @@ int JsPad_ListIds(char ids[][40], int max)
     return n;
 }
 
+int JsPad_ListDevs(int js[], char ids[][40], int max)
+{
+    int n = 0;
+    for (int j = 0; j < 32 && n < max; j++) {
+        char path[64];
+        int fd;
+        snprintf(path, sizeof(path), "/dev/input/js%d", j);
+        fd = open(path, O_RDONLY | O_NONBLOCK);
+        if (fd < 0) continue;
+        if (DevId(fd, j, ids[n], 40, NULL, NULL)) js[n++] = j;
+        close(fd);
+    }
+    return n;
+}
+
+bool JsPad_DownOn(int js, int kind, int idx)
+{
+    for (int i = 0; i < devCount; i++) {
+        const JsDev *d = &devs[i];
+        if (d->js != js || idx < 0) continue;
+        if (kind == 1) return idx < JS_BTN && d->btn[idx];
+        if ((kind == 2 || kind == 3) && idx < JS_AXES) {
+            int dv = d->val[idx] - d->rest[idx];
+            return kind == 3 ? dv > JS_FAR : dv < -JS_FAR;
+        }
+    }
+    return false;
+}
+
+unsigned JsPad_LastPress(int js, int *kind, int *idx)
+{
+    for (int i = 0; i < devCount; i++)
+        if (devs[i].js == js) { *kind = devs[i].lastKind; *idx = devs[i].lastIdx; return devs[i].seq; }
+    return 0;
+}
+
+unsigned JsPad_Presses(int js)
+{
+    for (int i = 0; i < devCount; i++) if (devs[i].js == js) return devs[i].presses;
+    return 0;
+}
+
 #else /* not Linux: no raw joystick */
 
 bool JsPad_Open(void) { return false; }
@@ -199,5 +248,9 @@ bool JsPad_Down(int kind, int idx) { (void)kind; (void)idx; return false; }
 bool JsPad_TakePress(int *kind, int *idx, char *devId, size_t n) { (void)kind; (void)idx; (void)devId; (void)n; return false; }
 bool JsPad_FirstId(char *out, size_t n) { (void)out; (void)n; return false; }
 int JsPad_ListIds(char ids[][40], int max) { (void)ids; (void)max; return 0; }
+int JsPad_ListDevs(int js[], char ids[][40], int max) { (void)js; (void)ids; (void)max; return 0; }
+unsigned JsPad_Presses(int js) { (void)js; return 0; }
+bool JsPad_DownOn(int js, int kind, int idx) { (void)js; (void)kind; (void)idx; return false; }
+unsigned JsPad_LastPress(int js, int *kind, int *idx) { (void)js; (void)kind; (void)idx; return 0; }
 
 #endif

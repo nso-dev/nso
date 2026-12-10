@@ -4,6 +4,20 @@ All notable changes to NSO. Newest first. Versions follow the Git tags.
 
 ## [Unreleased]
 
+- **Controllers screen.** A controller icon between Downloads and Power opens it: the
+  keyboard and only the connected pads (player LEDs, battery when reported), Change
+  Grip/Order (saved per pad, used by Mednafen ports 1-4, mupen64plus Control1-4 and the
+  embedded games), Search for Controllers (bluetoothctl pair / trust / connect) and
+  Button Mapping (Controller, Map Controller).
+  A pad's type is detected from the name it reports, matched as whole words against
+  NSO's own system names (SNES is not NES); undetected pads show the dock's controller
+  glyph. The player squares sit above the icon. Lists in the screen stop at their ends
+  and scroll to keep the selection visible. Nothing about pad models is built in any more (ids, GUIDs, names, MACs,
+  N64 layouts): each pad gets a mapping made from its sysfs buttons and axes plus the
+  taught buttons, so any pad drives the menus (raw `/dev/input/js*` when raylib can't
+  read it). Tiles and the main pad indicator (bottom left) show the type's icon.
+  `config/nso.cfg` is no longer cut at 4 KB when a setting is saved.
+
 ## [0.2.2] - 2026-12-05
 
 - **Super Mario Bros (SMBR) builds from the user's ROM.** The NES PC Ports

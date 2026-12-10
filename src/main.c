@@ -2705,8 +2705,16 @@ static Rectangle SystemTileRect(int i, float *radius) {
 #define STATUS_NERD_CIRCLE_PLUS 0xF055 /* nf-fa-circle_plus */
 #define STATUS_A_GLYPH        0x1F150  /* 🅐, same glyph as the games-menu legend */
 #define MENU_BAR_DOWNLOAD     0xF019   /* nf-fa-download */
+#define MENU_BAR_CONTROLLERS  0xF02B4  /* nf-md-google_controller */
 #define MENU_BAR_POWER        0xF0425  /* nf-md-power */
-#define MENU_BAR_ICON_COUNT   2
+#define MENU_BAR_ICON_COUNT   3
+enum { MENU_BAR_DL = 0, MENU_BAR_CTL = 1, MENU_BAR_PWR = 2 };   /* menuBarFocus */
+static bool ctlOpen;   /* the Controllers screen (ctl_ui.h) */
+static void Ctl_Draw(float sw, float sh);
+static int Ctl_PlayerOfPad(int gp);
+static int Ctl_BatteryOfPad(int gp);
+static int Ctl_N64Pad(void);
+static NsoPadLink Ctl_LinkOfPad(int gp);
 static Font statusNerdFont;
 static bool statusNerdLoaded;
 static Font menuBarFont;
@@ -2876,7 +2884,7 @@ static bool Update_Install(void)
 
 static bool Update_Glow(void) { return updState == UPD_AVAILABLE || updState == UPD_INSTALLING; }
 
-static int menuBarFocus = -1;     /* -1 = system cards, 0 = download, 1 = power */
+static int menuBarFocus = -1;     /* -1 = system cards, else MENU_BAR_DL / _CTL / _PWR */
 static bool powerDialogOpen = false;
 static int powerDialogRow = 2;    /* Cancel is the default */
 static Texture2D statusPadN64;
@@ -3069,12 +3077,11 @@ static void DrawSystemMenuHud(float offsetX, float sw, float sh)
         StatusDrawText(textFont, "Start", startX, midBot, fs, STATUS_INK);
     }
 
-    /* Bottom left: N64 icon + P1–P4 squares, only when a real pad is present.
-     * Same filter as the input layer (raylib slot with an N64 name, or an
-     * N64 entry in /proc/bus/input/devices). Do not use bare IsGamepadAvailable:
-     * the cluster used to draw even with every slot empty. */
+    /* Bottom left: N64 icon + P1–P4 squares, only when a pad the player typed N64 is
+     * connected. Do not use bare IsGamepadAvailable: the cluster used to draw even
+     * with every slot empty. */
     if (Pad_N64Index() >= 0 || Pad_LinkNow() != NSO_PAD_LINK_NONE) {
-        int player = Nso_PadPlayerFromIndex(Pad_N64Index());
+        int player = Ctl_PlayerOfPad(Pad_N64Index());
         bodyCx = offsetX + 131.5f * k;
         bodyBot = sh - 36.5f * k;
         if (statusPadN64Loaded) {
@@ -3142,7 +3149,7 @@ static void DrawSystemMenuBar(float offsetX, float sw, float sh, SystemRowLayout
     midY = by + bh * 0.5f;
     icon = MENU_BAR_ICON * k;
     firstCx = bx + pad;
-    const int cps[MENU_BAR_ICON_COUNT] = { MENU_BAR_DOWNLOAD, MENU_BAR_POWER };
+    const int cps[MENU_BAR_ICON_COUNT] = { MENU_BAR_DOWNLOAD, MENU_BAR_CONTROLLERS, MENU_BAR_POWER };
     Rectangle bar = { bx, by, bw, bh };
 
     DrawRectangleRounded(bar, 1.0f, 64, MENU_BAR_FILL);
@@ -3152,7 +3159,7 @@ static void DrawSystemMenuBar(float offsetX, float sw, float sh, SystemRowLayout
         for (int i = 0; i < MENU_BAR_ICON_COUNT; i++) {
             float cx = firstCx + (float)i * span;
             bool sel = (menuBarFocus == i);
-            bool glow = (i == 0 && Update_Glow());
+            bool glow = (i == MENU_BAR_DL && Update_Glow());
             Vector2 m;
             if (glow) {   /* an update is waiting: soft pulsing halo behind the download icon */
                 float pulse = 0.55f + 0.45f * sinf((float)GetTime() * 3.0f);
@@ -3166,7 +3173,7 @@ static void DrawSystemMenuBar(float offsetX, float sw, float sh, SystemRowLayout
             m = StatusMeasureCp(menuBarFont, cps[i], icon);
             StatusDrawCp(menuBarFont, cps[i], cx - m.x * 0.5f, midY, icon,
                          (sel || glow) ? WHITE : MENU_BAR_ICON_COL);
-            if (sel && i == 0 && (Update_Glow() || GetTime() < updFailUntil)) {
+            if (sel && i == MENU_BAR_DL && (Update_Glow() || GetTime() < updFailUntil)) {
                 char note[96];
                 float nfs = 32.0f * kHud;
                 Vector2 nm;
@@ -3177,7 +3184,7 @@ static void DrawSystemMenuBar(float offsetX, float sw, float sh, SystemRowLayout
                            nfs, 0.0f, MENU_BAR_LABEL_COL);
             }
             if (sel) {
-                const char *lab = T(i == 1 ? S_BAR_SHUTDOWN : S_BAR_DOWNLOADS);
+                const char *lab = T(i == MENU_BAR_PWR ? S_BAR_SHUTDOWN : i == MENU_BAR_CTL ? S_BAR_CONTROLLERS : S_BAR_DOWNLOADS);
                 float lfs = 36.0f * kHud;
                 Vector2 lm = MeasureTextEx(textFont, lab, lfs, 0.0f);
                 float ly = midY + diam * 0.5f + 10.0f * kHud;
@@ -3297,6 +3304,7 @@ static void DrawSystemMenu(float offsetX) {
     DrawSystemMenuBar(offsetX, sw, sh, L);
     DrawSystemMenuHud(offsetX, sw, sh);
     if (powerDialogOpen) DrawPowerDialog(sw, sh);
+    if (ctlOpen) Ctl_Draw(sw, sh);
 }
 
 /* Live pad profile + the existing info-bar close/open (INFO_BAR_FADE_SEC /
@@ -3356,7 +3364,6 @@ static NsoPadProfile Pad_ActiveProfile(void) {
 #define PAD_NOTICE_CROP_Y 40
 #define PAD_NOTICE_CROP_W 76
 #define PAD_NOTICE_CROP_H 69
-#define PAD_NOTICE_MAC "e4:17:d8:9d:7f:79"
 
 static void PadNotice_Load(void) {
     const char *path = GetDataPath("assets/images/n64_controller.png");
@@ -3389,68 +3396,14 @@ static void PadNotice_Load(void) {
     }
 }
 
+/* The pad the player typed N64 (Controllers > Button Mapping), and its link. */
 static int Pad_N64Index(void) {
-    for (int i = 0; i < NSO_PAD_MAX; i++) {
-        if (IsGamepadAvailable(i) && Nso_PadNameIsN64(GetGamepadName(i))) return i;
-    }
-    return -1;
+    return Ctl_N64Pad();
 }
 
 static NsoPadLink Pad_LinkNow(void) {
-    /* Opening /proc/bus/input/devices every frame (~80 times/s) is enough
-     * to show up on a quiet grid. Cache the result for about a second, and
-     * refresh sooner if inotify sees a change under /dev/input (hot-plug). */
-    static NsoPadLink cached = NSO_PAD_LINK_NONE;
-    static double cachedAt = -1.0;
-    static int soon = 0;
-#ifdef __linux__
-    static int inofd = -2;   /* -2 = not tried, -1 = unavailable */
-#endif
-    char buf[16384];
-    size_t n = 0;
-    FILE *f;
-    NsoPadLink link;
-    double now = GetTime();
-    int refresh = 0;
-    double hold = soon ? 0.2 : 1.0;
-#ifdef __linux__
-    if (inofd == -2) {
-        inofd = inotify_init();
-        if (inofd >= 0) {
-            int fl = fcntl(inofd, F_GETFL, 0);
-            if (fl >= 0) fcntl(inofd, F_SETFL, fl | O_NONBLOCK);
-            fcntl(inofd, F_SETFD, FD_CLOEXEC);
-            if (inotify_add_watch(inofd, "/dev/input",
-                    IN_CREATE | IN_DELETE | IN_MOVED_FROM | IN_MOVED_TO | IN_ATTRIB) < 0) {
-                close(inofd);
-                inofd = -1;
-            }
-        }
-    }
-    if (inofd >= 0) {
-        char ev[4096];
-        ssize_t got = read(inofd, ev, sizeof ev);
-        if (got > 0) refresh = 1;
-    }
-#endif
-    if (!refresh && cachedAt >= 0.0 && now >= cachedAt && now - cachedAt < hold)
-        return cached;
-    f = fopen("/proc/bus/input/devices", "r");
-    if (!f) {
-        cached = NSO_PAD_LINK_NONE;
-        cachedAt = now;
-        soon = refresh;
-        return cached;
-    }
-    n = fread(buf, 1, sizeof buf - 1, f);
-    fclose(f);
-    buf[n] = 0;
-    link = Nso_PadLinkFromProc(buf, PAD_NOTICE_MAC);
-    if (link == NSO_PAD_LINK_NONE) link = Nso_PadLinkFromProc(buf, NULL);
-    cached = link;
-    cachedAt = now;
-    soon = refresh;   /* udev may publish /proc a moment after /dev/input */
-    return cached;
+    int gp = Pad_N64Index();
+    return gp >= 0 ? Ctl_LinkOfPad(gp) : NSO_PAD_LINK_NONE;
 }
 
 static void PadNotice_DrawLeds(Rectangle row, int player) {
@@ -5349,8 +5302,9 @@ static void PadNotice_Draw(Font font) {
 
     NsoPadLink link = Pad_LinkNow();
     bool usb = (link == NSO_PAD_LINK_USB);
-    int player = Nso_PadPlayerFromIndex(Pad_N64Index());
-    int battery = usb ? -1 : Nso_PadBatteryRead(NULL, PAD_NOTICE_MAC);
+    int padIdx = Pad_N64Index();
+    int player = Ctl_PlayerOfPad(padIdx);
+    int battery = usb ? -1 : Ctl_BatteryOfPad(padIdx);   /* the pad's own power_supply (ctrl.h) */
 
     float pad = boxH * 0.06f, gap = 6.0f;
     float topH = usb ? 0.0f : boxH * 0.11f;
@@ -5379,7 +5333,7 @@ static void PadNotice_Draw(Font font) {
     } else {
         DrawRectangleRec(dest, (Color){ 210, 216, 218, 255 });
         DrawRectangleLinesEx(dest, 2.0f, (Color){ 0, 140, 190, 255 });
-        const char *ph = "8BitDo N64";
+        const char *ph = padIdx >= 0 ? GetGamepadName(padIdx) : "N64";
         Vector2 pm = MeasureTextEx(font, ph, fs, 2.0f);
         DrawTextEx(font, ph,
                    (Vector2){ dest.x + (imgW - pm.x) * 0.5f, dest.y + (imgH - pm.y) * 0.5f },
@@ -5459,13 +5413,11 @@ static SysSettings sysSettings[sizeof(systems) / sizeof(systems[0])];
 static bool SysIdIsRetro(const char *id);
 
 static void SysSettings_LoadAll(void) {
-    char cfg[2112], text[4096], v[32];
-    size_t n = 0;
+    char cfg[2112], v[32];
     bool retroReset = false;
     Lang_ConfigPath(cfg, sizeof(cfg));
-    FILE *f = fopen(cfg, "r");
-    if (f) { n = fread(text, 1, sizeof(text) - 1, f); fclose(f); }
-    text[n] = '\0';
+    char *text = Cfg_ReadAll(cfg);   /* the whole file: it outgrew 4 KB */
+    if (!text) return;
     for (int i = 0; i < SYSTEM_COUNT; i++) {
         const char *id = systems[i].platform->id;
         char key[64];
@@ -5491,7 +5443,7 @@ static void SysSettings_LoadAll(void) {
         sysSettings[i] = s;
     }
     if (retroReset) {
-        char a[4200], b[4200];
+        static char a[65536], b[65536];
         bool ok = Cfg_RetroScreenStamp(text, "nes", a, sizeof(a))
                && Cfg_RetroScreenStamp(a, "snes", b, sizeof(b));
         if (ok) {
@@ -5501,6 +5453,7 @@ static void SysSettings_LoadAll(void) {
         }
         if (!ok) fprintf(stderr, "NSO: cannot reset NES/SNES Game Screen in %s\n", cfg);
     }
+    free(text);
 }
 
 static void SysSettings_Save(int sys) {
@@ -6047,6 +6000,30 @@ static float sbPanelShift = 0.0f;
 #include "sneslist.h"
 #include "gamesel_ui.h"
 #include "padui.h"
+#include "ctl_ui.h"
+
+/* The map of a system (padmap.h) is the games' buttons; NSO's own menus do not read it (one input on
+ * every screen: the nav pad, ctl_ui.h). */
+static const PadSys *MenuPad_System(int sys, const PadSysMap **map)
+{
+    const PadSys *ps = NULL;
+    const PadSysMap *m = NULL;
+    if (SysIsNes(sys)) { ps = &PADSYS_NES; m = &nesPad; }
+    else if (SysIsSnes(sys)) { ps = &PADSYS_SNES; m = &snesPad; }
+    else if (SysIsN64(sys)) { ps = &PADSYS_N64; m = &n64Pad; }
+    else if (SysIsGamecube(sys)) { ps = &PADSYS_GC; m = &gcPad; }
+    if (map) *map = m;
+    return ps;
+}
+
+/* The games NSO runs itself read this map (embed.h); their menus do not. */
+static void Embed_UseMenuPadMap(void)
+{
+    const PadSysMap *own;
+    const PadSys *ps = MenuPad_System(currentSystem, &own);
+    int kind = SysIsGamecube(currentSystem) ? 3 : SysIsN64(currentSystem) ? 2 : SysIsSnes(currentSystem) ? 1 : 0;
+    Embed_SetPadMap(ps && own ? Ctl_GameMap(ps, own) : NULL, kind);
+}
 
 /* Settings panel; scrolls down only to the controller mapping page. */
 static void SidebarPanels_Draw(Font font, Color red) {
@@ -6572,7 +6549,7 @@ static bool OverlayActive(void) {
         || sbWidthPhase != SB_WIDTH_IDLE
         || mosaicExitPhase != MOSAIC_EXIT_NONE
         || liveConfirm != 0
-        || powerDialogOpen;
+        || powerDialogOpen || ctlOpen;
 }
 
 /* Select-games pipeline (gamesel.h) of a catalog game, -1 = none. */
@@ -7270,13 +7247,13 @@ static void Details_Close(void) {
 static bool SortY_IsDown(void) {
     return IsKeyDown(KEY_Y)
         || padCDownHeld
-        || (IsGamepadAvailable(0) && IsGamepadButtonDown(0, NSO_BTN_Y));
+        || (IsGamepadAvailable(nsoNavPad) && IsGamepadButtonDown(nsoNavPad, NSO_BTN_Y));
 }
 
 static bool SortY_IsPressed(void) {
     return IsKeyPressed(KEY_Y)
         || padCDown
-        || (IsGamepadAvailable(0) && IsGamepadButtonPressed(0, NSO_BTN_Y));
+        || (IsGamepadAvailable(nsoNavPad) && IsGamepadButtonPressed(nsoNavPad, NSO_BTN_Y));
 }
 
 static void Grid_BeginMove(void) {
@@ -7332,7 +7309,7 @@ static int Details_Repo(const GameEntry *g) { return Game_Repo(g); }
 
 static void Details_HandleInput(bool gpConfirm, bool gpBack,
                                 bool gpLeft, bool gpRight, bool gpUp, bool gpDown) {
-    bool gp = IsGamepadAvailable(0);
+    bool gp = IsGamepadAvailable(nsoNavPad);
     if (!detailsOpen) return;   /* sliding out */
     if (IsKeyPressed(KEY_B) || gpBack) {
         Details_Close();
@@ -7364,7 +7341,7 @@ static void Details_HandleInput(bool gpConfirm, bool gpBack,
     if (hasInst && detailsRow == 1) {   /* Install is the highlighted row while offered */
         if (confirm) Repo_Enqueue(repo, true);
     }
-    if (IsKeyPressed(KEY_Y) || padCDown || (gp && IsGamepadButtonPressed(0, NSO_BTN_Y))) {
+    if (IsKeyPressed(KEY_Y) || padCDown || (gp && IsGamepadButtonPressed(nsoNavPad, NSO_BTN_Y))) {
         Sfx_Play(SFX_CLICK);
         Fav_ToggleCurrent();
         if (favOn[currentSystem]) {
@@ -7377,7 +7354,7 @@ static void Details_HandleInput(bool gpConfirm, bool gpBack,
      * The cover flips out on the grid after Details fades, then the remaining
      * tiles close the gap. No sound. The title is saved now; the list is rebuilt
      * when the cover vanishes so the flip can still draw it. */
-    if (IsKeyPressed(KEY_X) || padCUp || (gp && IsGamepadButtonPressed(0, NSO_BTN_X))) {
+    if (IsKeyPressed(KEY_X) || padCUp || (gp && IsGamepadButtonPressed(nsoNavPad, NSO_BTN_X))) {
         int keep = GameIdx;
         const char *title = g->title;
         Hidden_ToggleCurrent();
@@ -7805,9 +7782,9 @@ static char *gameEnvWords[GAME_ENV_MAX];
 static char *gameEnvSaved[GAME_ENV_MAX];
 static int gameEnvCount = 0;
 
-/* The env word N64PAD_SDL (a game's env): an SDL port that would read a Switch-mode N64 pad as a Pro
- * Controller (n64pad.h) gets HIDAPI off (all of it, not only the Switch driver) and NSO's N64 mapping
- * instead. The mapping is always applied (known GUIDs), so a missing Poll result cannot skip this. */
+/* The env word N64PAD_SDL (a game's env): with a pad the player typed N64 and taught C buttons
+ * connected, an SDL port gets HIDAPI off (all of it: SDL's own drivers would read the pad their
+ * way) and NSO's mapping of that pad instead (ctrl.h Ctrl_SdlN64Mapping). */
 static const char *const n64SdlVars[5] = { "SDL_JOYSTICK_HIDAPI", "SDL_JOYSTICK_HIDAPI_SWITCH", "SDL_JOYSTICK_HIDAPI_JOY_CONS", "SDL_GAMECONTROLLERCONFIG", "SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS" };
 static char *n64SdlSaved[5];
 static bool n64SdlSet = false;
@@ -7818,7 +7795,7 @@ static void N64SdlEnvSet(void)
     char merged[5120];
     const char *old;
     n64SdlSet = false;
-    if (N64Pad_SdlConfig(config, sizeof(config)) <= 0) return;
+    if (Ctl_SdlN64Config(config, sizeof(config)) <= 0) return;
     for (int i = 0; i < 5; i++) {
         old = getenv(n64SdlVars[i]);
         n64SdlSaved[i] = old ? strdup(old) : NULL;
@@ -7996,9 +7973,10 @@ NsoProc LaunchGame(const GameEntry *game) {
     NsoSetEnv("NSO_CRTGEOM_SCAN", NULL);
     NsoSetEnv("NSO_CRTGEOM_PLAIN", NULL);
     char mednafenHome[1200] = { 0 }, mednafenStates[1240];
-    char mednafenArgs[4608], mednafenRom[1200];
-    char *mednafenArgv[96];
-    char padArgs[3072], *padWords[2 * PAD_MAX_BTN];
+    static char mednafenArgs[16384], padArgs[12288];   /* up to 4 players' maps */
+    char mednafenRom[1200];
+    char *mednafenArgv[256];
+    char *padWords[8 * PAD_MAX_BTN + 16];
     int padCount = 0;
     int mednafenArgc = 0;
     if (game->mednafen && game->rom) {   /* the ROM (a patched copy for a patch version), for either emulator */
@@ -8016,19 +7994,8 @@ NsoProc LaunchGame(const GameEntry *game) {
         EnsureDirectoryTree(mupenSub);
         snprintf(mupenSub, sizeof(mupenSub), "%s/states", mupenHome);
         EnsureDirectoryTree(mupenSub);
-        /* the controller mapping of Settings > Controller (padmap.h), bound to the N64 pad connected now */
-        if (n64Pad.custom) {
-            PadSysMap livePad = n64Pad;
-            char ids[8][40];
-            int nIds = JsPad_ListIds(ids, 8);
-            for (int i = 0; i < nIds; i++) {
-                if (PadMap_IsN64PadId(ids[i])) {
-                    PadMap_BindLiveN64(&livePad, ids[i]);
-                    break;
-                }
-            }
-            padCount = PadMap_MupenWords(&livePad, padArgs, sizeof(padArgs), padWords, 2 * PAD_MAX_BTN);
-        }
+        /* the controller mapping of Settings > Controller (padmap.h), on each player's pad (ctl_ui.h) */
+        padCount = Ctl_MupenWords(&n64Pad, padArgs, sizeof(padArgs), padWords, (int)(sizeof(padWords) / sizeof(padWords[0])));
         mednafenArgc = NsoMupenArgv(&nsoMupen, mupenHome, mupenHome, mednafenRom, GetScreenWidth(), GetScreenHeight(),
                                     mednafenArgs, sizeof(mednafenArgs), mednafenArgv,
                                     (int)(sizeof(mednafenArgv) / sizeof(mednafenArgv[0])), padWords, padCount);
@@ -8046,19 +8013,11 @@ NsoProc LaunchGame(const GameEntry *game) {
         bool showBar = sysSettings[currentSystem].showControls;
         /* NES / SNES: the controller mapping of Settings > Controller (padmap.h), when the player made one */
         if (strcmp(game->mednafen, "nes") == 0 || strcmp(game->mednafen, "snes") == 0) {
-            /* Bind the N64 pad connected now. The saved joydev is only the layout
+            /* Bound to each player's pad connected now (ctl_ui.h). The saved joydev is only the layout
              * the map was recorded in: bus (USB vs Bluetooth) and axis count differ. */
-            PadSysMap livePad = strcmp(game->mednafen, "nes") == 0 ? nesPad : snesPad;
-            char ids[8][40];
-            int nIds = JsPad_ListIds(ids, 8);
-            for (int i = 0; i < nIds; i++) {
-                if (PadMap_IsN64PadId(ids[i])) {
-                    PadMap_BindLiveN64(&livePad, ids[i]);
-                    break;
-                }
-            }
-            padCount = PadMap_MednafenWordsSys(strcmp(game->mednafen, "nes") == 0 ? &PADSYS_NES : &PADSYS_SNES,
-                                               &livePad, padArgs, sizeof(padArgs), padWords, 2 * PAD_MAX_BTN);
+            bool nes = strcmp(game->mednafen, "nes") == 0;
+            padCount = Ctl_MednafenWords(nes ? &PADSYS_NES : &PADSYS_SNES, nes ? &nesPad : &snesPad,
+                                         padArgs, sizeof(padArgs), padWords, (int)(sizeof(padWords) / sizeof(padWords[0])));
         }
         /* CRT Geometry: Mednafen's own OpenGL path runs shaders/crtgeom.glsl ("nsocrt" shader of the patched
          * Mednafen). Its beam scanlines follow the Scanlines toggle (NSO_CRTGEOM_SCAN). */
@@ -8134,7 +8093,7 @@ NsoProc LaunchGame(const GameEntry *game) {
 #endif
     /* argv: [nso --menu-launcher] binary [GameEntry.args...] */
     char argsBuf[512];
-    char *argv[128];   /* mupen64plus with a controller map: about 66 words */
+    char *argv[320];   /* mupen64plus with 4 players' maps: about 190 words */
     int argc = 0;
     snprintf(argsBuf, sizeof(argsBuf), "%s", game->args ? game->args : "");
     NsoProc proc;
@@ -8214,14 +8173,12 @@ NsoProc LaunchGame(const GameEntry *game) {
 static bool StartEmbeddedGame(const GameEntry *game) {
     char module[2304], dataPath[2048];
     if (game->embedRomKey && game->embedRomKey[0]) {
-        char cfg[2112], text[4096], rom[1024];
-        size_t n = 0;
+        char cfg[2112], rom[1024];
         Lang_ConfigPath(cfg, sizeof(cfg));
-        FILE *f = fopen(cfg, "r");
-        if (f) { n = fread(text, 1, sizeof(text) - 1, f); fclose(f); }
-        text[n] = '\0';
+        char *text = Cfg_ReadAll(cfg);
         const PortAsset *pa = PortGet_ForModule(game->dir, game->binary);
-        if (!Cfg_Get(text, game->embedRomKey, rom, sizeof(rom))) rom[0] = '\0';
+        if (!text || !Cfg_Get(text, game->embedRomKey, rom, sizeof(rom))) rom[0] = '\0';
+        free(text);
         if (pa && pa->build) {   /* built here: the game (and its assets) is in the library; data = its save folder */
             if (rom[0]) snprintf(dataPath, sizeof(dataPath), "%s", rom[0] == '/' ? rom : GetDataPath(rom));
             else snprintf(dataPath, sizeof(dataPath), "%s", GetDataPath(pa->dataDir));
@@ -8240,12 +8197,15 @@ static bool StartEmbeddedGame(const GameEntry *game) {
     }
     snprintf(module, sizeof(module), "%s/%s", GetDataPath(game->dir), game->binary);
     Embed_Stop();   /* relaunched before the back transition ended */
+    {   /* players 1-4 on the pads Change Grip/Order gave them (ctl_ui.h) */
+        int pads[4];
+        Ctl_EmbedPads(pads);
+        Embed_SetPlayerPads(pads);
+    }
     if (GameExitActive()) GameExit_Reset();
     if (sysSettings[currentSystem].crtgeom && CrtGeom_Ready()) CrtSessionBegin(game, NULL, false);
     else CrtSessionEnd();
-    Embed_SetPadMap(SysIsNes(currentSystem) && nesPad.custom ? &nesPad : SysIsSnes(currentSystem) && snesPad.custom ? &snesPad
-                    : SysIsN64(currentSystem) && n64Pad.custom ? &n64Pad : NULL,
-                    SysIsN64(currentSystem) ? 2 : SysIsSnes(currentSystem) ? 1 : 0);
+    Embed_UseMenuPadMap();
     /* Rumble: NSO plays the module's motor (n64pad.h); AeroGauge drives its own pad. */
     N64Pad_SetEnabled(sysSettings[currentSystem].rumble);
     NsoSetEnv("AERO_RUMBLE", sysSettings[currentSystem].rumble ? "1" : "0");
@@ -8610,6 +8570,7 @@ static void StartEnterMosaic(void) {
 
     menuBarFocus = -1;
     powerDialogOpen = false;
+    if (ctlOpen) Ctl_Close();
     /* Splash first: the enter transition over the menu, then the system's own art. */
     currentState = SPLASH;
     splashTimer = 0.0f;
@@ -9151,6 +9112,7 @@ static void SlideEffect(Color mosaicBg, Font font)
                     currentState = SYSTEMS;
                     menuBarFocus = -1;
                     powerDialogOpen = false;
+                    if (ctlOpen) Ctl_Close();
                     sidebarExpandPending = false;
                     sidebarOpen = false;
                     sidebarClosing = false;
@@ -9308,6 +9270,7 @@ static void Home_DismissOverlays(void)
     }
     mosaicExitPhase = MOSAIC_EXIT_NONE;
     powerDialogOpen = false;
+    if (ctlOpen) Ctl_Close();
     if (currentState == MOSAIC) InfoBar_Request(INFO_BAR_MOSAIC);
 }
 
@@ -9514,6 +9477,7 @@ static void Home_GoToMainMenu(void)
     currentState = SYSTEMS;
     menuBarFocus = -1;
     powerDialogOpen = false;
+    if (ctlOpen) Ctl_Close();
     introOpacity = 0.0f;
     introFrames = FPS;
     mosaicIntroPhase = MOSAIC_INTRO_NONE;
@@ -9695,8 +9659,7 @@ int main(int argc, char **argv) {
     if (!getenv("NSO_PERF_NOMSAA")) SetConfigFlags(FLAG_MSAA_4X_HINT);   /* tools/perfgate off-screen: software GL */
     InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "NSO");
     Window_EnsureOnScreen();
-    SetGamepadMappings(NSO_PAD_MAPPINGS);
-    Nso_PadIsN64Hook = N64Pad_IsSwitchName;
+    N64Pad_CButtonsHook = Ctl_PadUsesCButtons;   /* pads get their mappings from ctl_ui.h (Ctl_Tick) */
     SetWindowTitle("NSO");
     SetTargetFPS(FPS);
 
@@ -9850,9 +9813,14 @@ int main(int argc, char **argv) {
         menuBarFontLoaded = false;
         menuBarFont = (Font){ 0 };
         if (FileExists(nerdPath)) {
-            int barCps[2] = { MENU_BAR_DOWNLOAD, MENU_BAR_POWER };
-            menuBarFont = LoadFontEx(nerdPath, 128, barCps, 2);
-            menuBarFontLoaded = (menuBarFont.texture.id != 0 && menuBarFont.glyphCount >= 2);
+            int barCps[MENU_BAR_ICON_COUNT] = { MENU_BAR_DOWNLOAD, MENU_BAR_CONTROLLERS, MENU_BAR_POWER };
+            menuBarFont = LoadFontEx(nerdPath, 128, barCps, MENU_BAR_ICON_COUNT);
+            menuBarFontLoaded = (menuBarFont.texture.id != 0 && menuBarFont.glyphCount >= MENU_BAR_ICON_COUNT);
+            for (int g = 0; menuBarFontLoaded && g < MENU_BAR_ICON_COUNT; g++)   /* a glyph the font lacks is blank */
+                if (menuBarFont.recs[g].width < 1.0f) {
+                    TraceLog(LOG_WARNING, "NSO: %s has no glyph U+%X", nerdPath, barCps[g]);
+                    menuBarFontLoaded = false;
+                }
             if (menuBarFontLoaded) {
                 SetTextureFilter(menuBarFont.texture, TEXTURE_FILTER_BILINEAR);
             } else if (menuBarFont.texture.id) {
@@ -9910,12 +9878,23 @@ int main(int argc, char **argv) {
     while (!WindowShouldClose() && !nsoQuit) {
         if (winFixFrames > 0 && (--winFixFrames % 10) == 0) Window_EnsureOnScreen();
 
-        N64Pad_Poll();   /* Switch-mode N64 pad mapping, rumble device */
-        bool gp = IsGamepadAvailable(0);
+        N64Pad_Poll();   /* rumble devices */
+        {   /* raw js controls: the controller map's js bindings also drive the menus */
+            static double jsPadNextOpen = 0.0;
+            if (GetTime() >= jsPadNextOpen) {
+                jsPadNextOpen = GetTime() + 2.0;
+                JsPad_Open();
+            }
+            JsPad_Update();
+        }
+        Ctl_Tick();   /* connected pads and their mappings, player order, the menu pad (ctl_ui.h) */
+        bool gp = IsGamepadAvailable(nsoNavPad);
         static bool padWasAvail = false;
+        static int padWasNav = 0;
         static double padSettleUntil = 0.0;
         static NsoPadAxisArm armLX, armLY, armRX, armRY;
-        if (gp != padWasAvail) {
+        if (gp != padWasAvail || nsoNavPad != padWasNav) {
+            padWasNav = nsoNavPad;
             Nso_PadAxisArmReset(&armLX);
             Nso_PadAxisArmReset(&armLY);
             Nso_PadAxisArmReset(&armRX);
@@ -9927,23 +9906,32 @@ int main(int argc, char **argv) {
 
         float lx = 0.0f, ly = 0.0f, rx = 0.0f, ry = 0.0f;
         if (gp) {
-            lx = GetGamepadAxisMovement(0, GAMEPAD_AXIS_LEFT_X);
-            ly = GetGamepadAxisMovement(0, GAMEPAD_AXIS_LEFT_Y);
-            N64Pad_RightAxes(0, &rx, &ry);
+            lx = GetGamepadAxisMovement(nsoNavPad, GAMEPAD_AXIS_LEFT_X);
+            ly = GetGamepadAxisMovement(nsoNavPad, GAMEPAD_AXIS_LEFT_Y);
+            N64Pad_RightAxes(nsoNavPad, &rx, &ry);
         }
         int eLX = Nso_PadAxisEdgeArmed(&armLX, lx);
         int eLY = Nso_PadAxisEdgeArmed(&armLY, ly);
         int eRX = Nso_PadAxisEdgeArmed(&armRX, rx);
         int eRY = Nso_PadAxisEdgeArmed(&armRY, ry);
 
-        bool gpLeft = gpReady && (IsGamepadButtonPressed(0, GAMEPAD_BUTTON_LEFT_FACE_LEFT) || eLX < 0);
-        bool gpRight = gpReady && (IsGamepadButtonPressed(0, GAMEPAD_BUTTON_LEFT_FACE_RIGHT) || eLX > 0);
-        bool gpUp = gpReady && (IsGamepadButtonPressed(0, GAMEPAD_BUTTON_LEFT_FACE_UP) || eLY < 0);
-        bool gpDown = gpReady && (IsGamepadButtonPressed(0, GAMEPAD_BUTTON_LEFT_FACE_DOWN) || eLY > 0);
-        bool gpConfirm = gpReady && Nso_PadConfirmPressed(0);
+        /* NSO's menus read one input on every screen, whatever system is selected: the nav pad as raylib
+         * reads it (its mapping is built from the pad's capabilities and what Controllers > Map Controller
+         * taught), and raw js for a pad raylib cannot read (ctl_ui.h). No per-system map takes part: those
+         * hold the games' buttons, recorded on any pad. One press, one move. */
+        bool gpLeft = Ctl_NavOnce(CTRL_NAV_LEFT, (gpReady && (IsGamepadButtonPressed(nsoNavPad, GAMEPAD_BUTTON_LEFT_FACE_LEFT) || eLX < 0)));
+        bool gpRight = Ctl_NavOnce(CTRL_NAV_RIGHT, (gpReady && (IsGamepadButtonPressed(nsoNavPad, GAMEPAD_BUTTON_LEFT_FACE_RIGHT) || eLX > 0)));
+        bool gpUp = Ctl_NavOnce(CTRL_NAV_UP, (gpReady && (IsGamepadButtonPressed(nsoNavPad, GAMEPAD_BUTTON_LEFT_FACE_UP) || eLY < 0)));
+        bool gpDown = Ctl_NavOnce(CTRL_NAV_DOWN, (gpReady && (IsGamepadButtonPressed(nsoNavPad, GAMEPAD_BUTTON_LEFT_FACE_DOWN) || eLY > 0)));
+        bool gpConfirm = Ctl_NavOnce(CTRL_NAV_OK, (gpReady && Nso_PadConfirmPressed(nsoNavPad)) || Ctl_RawEdge(CTRL_NAV_START));
         /* Select opens the full sidebar; keep Back as B only (not Select). */
-//        bool gpSelect = gpReady && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_MIDDLE_LEFT);
-        bool gpBack = gpReady && Nso_PadBackPressed(0);
+//        bool gpSelect = gpReady && IsGamepadButtonPressed(nsoNavPad, GAMEPAD_BUTTON_MIDDLE_LEFT);
+        bool gpBack = Ctl_NavOnce(CTRL_NAV_BACK, gpReady && Nso_PadBackPressed(nsoNavPad));
+        if (getenv("NSO_PAD_LOG") && (gpLeft || gpRight || gpUp || gpDown || gpConfirm || gpBack))   /* debug: menu input */
+            fprintf(stderr, "NSO: nav%s%s%s%s%s%s pad %d (%s)%s\n", gpUp ? " up" : "", gpDown ? " down" : "", gpLeft ? " left" : "",
+                    gpRight ? " right" : "", gpConfirm ? " ok" : "", gpBack ? " back" : "", nsoNavPad,
+                    IsGamepadAvailable(nsoNavPad) ? GetGamepadName(nsoNavPad) : "-", Ctl_RawEdge(CTRL_NAV_UP) || Ctl_RawEdge(CTRL_NAV_DOWN)
+                    || Ctl_RawEdge(CTRL_NAV_LEFT) || Ctl_RawEdge(CTRL_NAV_RIGHT) || Ctl_RawEdge(CTRL_NAV_OK) || Ctl_RawEdge(CTRL_NAV_BACK) ? " raw js" : "");
 
         Home_Poll();
 
@@ -9977,6 +9965,25 @@ int main(int argc, char **argv) {
         if (getenv("NSO_SCREENSHOT") && getenv("NSO_SCREENSHOT")[0]
             && currentState == SYSTEMS && introFrames >= FPS && menuBarFocus < 0) {
             menuBarFocus = 0;
+        }
+        {   /* Debug: NSO_OPEN_CONTROLLERS=bar focuses the dock's controller icon after the intro;
+             * 1 / grip / search / map / teach open the Controllers screen (on that view) */
+            static bool ctlAuto = false;
+            const char *oc = getenv("NSO_OPEN_CONTROLLERS");
+            if (oc && oc[0] && !ctlAuto && currentState == SYSTEMS && introFrames >= FPS) {
+                ctlAuto = true;
+                menuBarFocus = MENU_BAR_CTL;
+                if (strcmp(oc, "bar") != 0) {
+                    Ctl_Open();
+                    if (strcmp(oc, "grip") == 0) { ctlView = CTL_VIEW_GRIP; ctlGripNext = 1; }
+                    else if (strcmp(oc, "search") == 0) { ctlRow = CTL_ROW_SEARCH; ctlView = CTL_VIEW_BT; Ctl_BtStart(); }
+                    else if (strcmp(oc, "map") == 0) { ctlRow = CTL_ROW_MAPPING; ctlView = CTL_VIEW_MAP; }
+                    else if (strcmp(oc, "teach") == 0) { int pads[CTL_PADS]; ctlRow = CTL_ROW_MAPPING; if (Ctl_Pads(pads) > 0) { Ctl_Rescan(); Ctl_TeachStart(pads[0]); } }
+                    /* NSO_CTL_DOWN=n: n Down presses once open (the clamp and the scrolling) */
+                    for (int n = 0, dn = getenv("NSO_CTL_DOWN") ? atoi(getenv("NSO_CTL_DOWN")) : 0; n < dn; n++)
+                        Ctl_Input(false, true, false, false, false, false);
+                }
+            }
         }
 
         /* Debug: NSO_AUTOSELECT=<system index> enters that system after 1.5s
@@ -10064,6 +10071,7 @@ int main(int argc, char **argv) {
                             fclose(windowFile);
                         }
                         Rewind_Reset();   /* the window must be showing when its frame is captured */
+                        Embed_UseMenuPadMap();   /* the hosted game's controller map drives this menu too */
                         if (Embed_StartExternal(menuDir, childWindow, runningGame->externalSlots)) {
                             currentState = EMBED;
                             RestoreWindow();
@@ -10080,8 +10088,8 @@ int main(int argc, char **argv) {
         if (Live_Busy() && currentState != EMBED && launchingGameIdx < ActiveGameCount()) {
             const GameEntry *runningGame = &ActiveGames()[launchingGameIdx];
             bool menuPressed = IsKeyPressed(KEY_END)
-                || (IsGamepadAvailable(0)
-                    && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_MIDDLE));
+                || (IsGamepadAvailable(nsoNavPad)
+                    && IsGamepadButtonPressed(nsoNavPad, GAMEPAD_BUTTON_MIDDLE));
             if (GameUsesMenuLauncher(runningGame) && menuPressed && NsoProcOk(gamePid))
                 kill(gamePid, SIGUSR1);
         }
@@ -10103,19 +10111,19 @@ int main(int argc, char **argv) {
             else {
                 bool inGame = currentState == EMBED && !Embed_IsParked() && !Embed_IsLeaving()
                               && Embed_MenuOpacity() <= 0.0f && !GameExitActive();
-                bool pad = IsGamepadAvailable(0);
-                bool zl = pad && IsGamepadButtonDown(0, GAMEPAD_BUTTON_LEFT_TRIGGER_2);
-                if (rewindN64) {   /* N64: Z (ZL) is the game's; the Star button rewinds (raw js b5) */
+                bool pad = IsGamepadAvailable(nsoNavPad);
+                bool zl = pad && IsGamepadButtonDown(nsoNavPad, GAMEPAD_BUTTON_LEFT_TRIGGER_2);
+                bool zr = pad && IsGamepadButtonDown(nsoNavPad, GAMEPAD_BUTTON_RIGHT_TRIGGER_2);
+                if (rewindN64) {   /* N64: Z (ZL) is the game's; the Star button taught in Button Mapping rewinds */
                     zl = false;
                     if (inGame) {
                         rewindJsT -= dt;
                         if (rewindJsT <= 0.0f) { rewindJsT = 2.0f; JsPad_Open(); }   /* plugged in later too */
                         JsPad_Update();
-                        zl = JsPad_Down(PAD_JS_BUTTON, N64PAD_SWITCH_STAR_BTN);
+                        zl = Ctl_StarDown();
                     } else rewindJsT = 0.0f;
                 }
-                Rewind_Frame(dt, inGame, zl, pad && IsGamepadButtonDown(0, GAMEPAD_BUTTON_RIGHT_TRIGGER_2),
-                             pad && IsGamepadButtonDown(0, NSO_BTN_A));
+                Rewind_Frame(dt, inGame, zl, zr, pad && IsGamepadButtonDown(nsoNavPad, NSO_BTN_A));
                 if (Rewind_MenuTap() && inGame) Embed_OpenMenu();
             }
         } else if (Rewind_Session()) {
@@ -10124,10 +10132,11 @@ int main(int argc, char **argv) {
             } else {
                 bool inGame = currentState != EMBED && !GameExitActive() && !externalResumeAfterFrame
                               && !externalQuitting && !isLaunching && !live.parked;
-                bool pad = IsGamepadAvailable(0);
-                Rewind_Frame(dt, inGame, pad && IsGamepadButtonDown(0, GAMEPAD_BUTTON_LEFT_TRIGGER_2),
-                             pad && IsGamepadButtonDown(0, GAMEPAD_BUTTON_RIGHT_TRIGGER_2),
-                             pad && IsGamepadButtonDown(0, NSO_BTN_A));
+                bool pad = IsGamepadAvailable(nsoNavPad);
+                Rewind_Frame(dt, inGame,
+                             pad && IsGamepadButtonDown(nsoNavPad, GAMEPAD_BUTTON_LEFT_TRIGGER_2),
+                             pad && IsGamepadButtonDown(nsoNavPad, GAMEPAD_BUTTON_RIGHT_TRIGGER_2),
+                             pad && IsGamepadButtonDown(nsoNavPad, NSO_BTN_A));
                 if (Rewind_MenuTap() && inGame && NsoProcOk(gamePid)) kill(gamePid, SIGUSR1);
             }
         }
@@ -10312,6 +10321,12 @@ int main(int argc, char **argv) {
                         nsoQuit = true;
                         break;
                     }
+                    if (ctlOpen) {
+                        Ctl_Input(IsKeyPressed(KEY_UP) || gpUp, IsKeyPressed(KEY_DOWN) || gpDown,
+                                  IsKeyPressed(KEY_LEFT) || gpLeft, IsKeyPressed(KEY_RIGHT) || gpRight,
+                                  IsKeyPressed(KEY_A) || gpConfirm, IsKeyPressed(KEY_B) || gpBack);
+                        break;
+                    }
                     if (powerDialogOpen) {
                         bool up = IsKeyPressed(KEY_UP) || gpUp;
                         bool down = IsKeyPressed(KEY_DOWN) || gpDown;
@@ -10358,9 +10373,12 @@ int main(int argc, char **argv) {
                     if (canNavigate && !overlayConsumedConfirm) {
                         bool ok = IsKeyPressed(KEY_A) || gpConfirm;
                         bool okBar = ok;
-                        if (menuBarFocus == 0 && okBar) {
+                        if (menuBarFocus == MENU_BAR_DL && okBar) {
                             if (Update_Install()) Sfx_Play(SFX_CLICK);   /* no update: does nothing */
-                        } else if (menuBarFocus == 1 && okBar) {
+                        } else if (menuBarFocus == MENU_BAR_CTL && okBar) {
+                            Ctl_Open();
+                            Sfx_Play(SFX_CLICK);
+                        } else if (menuBarFocus == MENU_BAR_PWR && okBar) {
                             powerDialogOpen = true;
                             powerDialogRow = 2;   /* Cancel */
                             Sfx_Play(SFX_CLICK);
@@ -10462,7 +10480,7 @@ int main(int argc, char **argv) {
                     /* Keyboard Y is SortY_Update (hold = sort, tap = Move). */
 
                     /* Keyboard X / gamepad X / C-Up: details panel. */
-                    if (onGame && (IsKeyPressed(KEY_X) || padCUp || (gp && IsGamepadButtonPressed(0, NSO_BTN_X)))) {
+                    if (onGame && (IsKeyPressed(KEY_X) || padCUp || (gp && IsGamepadButtonPressed(nsoNavPad, NSO_BTN_X)))) {
                         Details_Open();
                         break;
                     }
@@ -10647,10 +10665,11 @@ int main(int argc, char **argv) {
         {
             const char *shot = getenv("NSO_SCREENSHOT");
             if (shot && shot[0] && currentState == SYSTEMS && introFrames >= FPS
-                && menuBarFocus == 0) {
+                && (menuBarFocus == 0 || (getenv("NSO_OPEN_CONTROLLERS") && menuBarFocus == MENU_BAR_CTL))) {
                 static int shotFrames = 0;
                 shotFrames++;
-                if (shotFrames >= 2) {   /* a full focused bar frame is in the back buffer */
+                if (ctlOpen && ctlView == CTL_VIEW_BT) Ctl_BtPoll();
+                if (shotFrames >= (ctlOpen && ctlView == CTL_VIEW_BT ? 8 * FPS : ctlOpen ? FPS : 2)) {   /* a full frame is in the back buffer */
                     TakeScreenshot(shot);
                     nsoQuit = true;
                 }
@@ -10738,6 +10757,7 @@ int main(int argc, char **argv) {
         statusNerdFont = (Font){ 0 };
         statusNerdLoaded = false;
     }
+    Ctl_BtStop();   /* no bluetoothctl left scanning */
     if (menuBarFontLoaded) {
         UnloadFont(menuBarFont);
         menuBarFont = (Font){ 0 };

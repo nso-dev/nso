@@ -61,7 +61,7 @@ GameEntry n64_games[] = {
         .stateDir = "saves/n64/perfect-dark",
         .externalMenu = true,
         .crtHook = true,
-        .env = "N64PAD_SDL",   /* the 8BitDo N64 in S mode: not a Pro Controller with a stuck right stick */
+        .env = "N64PAD_SDL",   /* an N64-type pad: SDL gets its mapping with C buttons */
         .orient = SLOT_ORIENT_INHERIT,
     },
     {

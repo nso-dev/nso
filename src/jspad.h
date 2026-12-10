@@ -21,5 +21,13 @@ bool JsPad_TakePress(int *kind, int *idx, char *devId, size_t n);
 bool JsPad_FirstId(char *out, size_t n);
 /* Mednafen ids of every connected js device, in js order. Returns the count. */
 int JsPad_ListIds(char ids[][40], int max);
+/* The same with each device's js number (the N of /dev/input/jsN). */
+int JsPad_ListDevs(int js[], char ids[][40], int max);
+/* Button presses seen on jsN since it was opened (0 if it is not open). */
+unsigned JsPad_Presses(int js);
+/* That button / axis half held on jsN only. */
+bool JsPad_DownOn(int js, int kind, int idx);
+/* jsN's latest press (kind, idx) and a count of its presses (buttons and axes) to tell a new one. */
+unsigned JsPad_LastPress(int js, int *kind, int *idx);
 
 #endif /* NSO_JSPAD_H */

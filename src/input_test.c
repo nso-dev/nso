@@ -25,15 +25,6 @@ int main(void)
     CHECK(NSO_BTN_B == GAMEPAD_BUTTON_RIGHT_FACE_DOWN);
     CHECK(NSO_BTN_X == GAMEPAD_BUTTON_RIGHT_FACE_UP);
     CHECK(NSO_BTN_Y == GAMEPAD_BUTTON_RIGHT_FACE_LEFT);
-    CHECK(strstr(NSO_PAD_MAPPINGS, "05000000c82d00006928000000010000,8BitDo N64,a:b1,b:b0,") != NULL);
-    CHECK(Nso_PadNameIsN64("8BitDo N64"));
-    CHECK(Nso_PadNameIsN64("8BitDo N64 Modkit"));
-    CHECK(Nso_PadNameIsN64("NSO N64 Controller"));
-    CHECK(!Nso_PadNameIsN64("Xbox Controller"));
-    CHECK(!Nso_PadNameIsN64(NULL));
-    CHECK(Nso_PadProfileFromName("8BitDo N64 Modkit") == NSO_PAD_PROFILE_N64);
-    CHECK(Nso_PadProfileFromName("Xbox Controller") == NSO_PAD_PROFILE_DEFAULT);
-    CHECK(Nso_PadProfileFromName(NULL) == NSO_PAD_PROFILE_DEFAULT);
     {
         NsoPadProfile p;
         setenv("NSO_PAD_STYLE", "n64", 1);
@@ -81,7 +72,6 @@ int main(void)
     CHECK(Nso_PadProfileFromLink(NSO_PAD_LINK_BT) == NSO_PAD_PROFILE_N64);
     CHECK(Nso_PadProfileFromLink(NSO_PAD_LINK_USB) == NSO_PAD_PROFILE_N64);
     CHECK(Nso_PadProfileFromLink(NSO_PAD_LINK_NONE) == NSO_PAD_PROFILE_DEFAULT);
-    CHECK(Nso_PadNameIsN64("8BitDo  8BitDo N64 Modkit"));
     CHECK(NSO_PAD_SETTLE_SEC > 0.0f);
     {
         NsoPadWatch w = { 0 };
@@ -125,35 +115,9 @@ int main(void)
     CHECK(Nso_PadPlayerFromIndex(9) == 4);
     CHECK(Nso_PadPlayerLedOn(1, 1) && !Nso_PadPlayerLedOn(1, 2) && !Nso_PadPlayerLedOn(1, 4));
     CHECK(Nso_PadPlayerLedOn(3, 1) && Nso_PadPlayerLedOn(3, 3) && !Nso_PadPlayerLedOn(3, 4));
-    CHECK(Nso_PadTextHasMac("hid-e4:17:d8:9d:7f:79-battery", "E4:17:D8:9D:7F:79"));
-    CHECK(Nso_PadTextHasMac("UNIQ=e417d89d7f79", "e4:17:d8:9d:7f:79"));
-    CHECK(!Nso_PadTextHasMac("hid-aa:bb:cc:dd:ee:ff-battery", "e4:17:d8:9d:7f:79"));
-    {
-        const char *bt =
-            "I: Bus=0005 Vendor=2dc8 Product=2869 Version=0111\n"
-            "N: Name=\"8BitDo N64 Modkit\"\n"
-            "P: Phys=c0:3c:59:30:f4:fc\n"
-            "S: Sysfs=/devices/virtual/misc/uhid/0005:2DC8:2869.000D/input/input34\n"
-            "U: Uniq=e4:17:d8:9d:7f:79\n\n";
-        const char *usb =
-            "I: Bus=0003 Vendor=2dc8 Product=2869 Version=0111\n"
-            "N: Name=\"8BitDo N64 Modkit\"\n"
-            "P: Phys=usb-0000:00:14.0-1/input0\n"
-            "S: Sysfs=/devices/pci0000:00/usb1/1-1/input/input8\n"
-            "U: Uniq=\n\n";
-        const char *xbox =
-            "I: Bus=0003 Vendor=045e Product=028e Version=0110\n"
-            "N: Name=\"Xbox Controller\"\n"
-            "P: Phys=usb-0000:00:14.0-2/input0\n"
-            "S: Sysfs=/devices/pci0000:00/usb1/1-2/input/input9\n"
-            "U: Uniq=\n\n";
-        CHECK(Nso_PadLinkFromProc(bt, "e4:17:d8:9d:7f:79") == NSO_PAD_LINK_BT);
-        CHECK(Nso_PadLinkFromProc(bt, NULL) == NSO_PAD_LINK_BT);
-        CHECK(Nso_PadLinkFromProc(usb, "e4:17:d8:9d:7f:79") == NSO_PAD_LINK_USB);
-        CHECK(Nso_PadLinkFromProc(usb, NULL) == NSO_PAD_LINK_USB);
-        CHECK(Nso_PadLinkFromProc(xbox, NULL) == NSO_PAD_LINK_NONE);
-        CHECK(Nso_PadLinkFromProc(bt, "aa:bb:cc:dd:ee:ff") == NSO_PAD_LINK_NONE);
-    }
+    CHECK(Nso_PadTextHasMac("hid-aa:bb:cc:00:33:44-battery", "AA:BB:CC:00:33:44"));
+    CHECK(Nso_PadTextHasMac("UNIQ=aabbcc003344", "aa:bb:cc:00:33:44"));
+    CHECK(!Nso_PadTextHasMac("hid-aa:bb:cc:dd:ee:ff-battery", "aa:bb:cc:00:33:44"));
     CHECK(Nso_PadBatteryParseCapacity("67\n") == 67);
     CHECK(Nso_PadBatteryParseCapacity("100") == 100);
     CHECK(Nso_PadBatteryParseCapacity("101") == -1);
@@ -162,7 +126,7 @@ int main(void)
         char dir[] = "/tmp/nso-batt-XXXXXX";
         char hid[256], bat[256], path[300];
         CHECK(mkdtemp(dir) != NULL);
-        snprintf(hid, sizeof hid, "%s/hid-e4:17:d8:9d:7f:79-battery", dir);
+        snprintf(hid, sizeof hid, "%s/hid-aa:bb:cc:00:33:44-battery", dir);
         snprintf(bat, sizeof bat, "%s/BAT0", dir);
         CHECK(mkdir(hid, 0700) == 0 && mkdir(bat, 0700) == 0);
         snprintf(path, sizeof path, "%s/capacity", hid);
@@ -170,11 +134,11 @@ int main(void)
         if (f) { fputs("67\n", f); fclose(f); }
         snprintf(path, sizeof path, "%s/uevent", hid);
         f = fopen(path, "w");
-        if (f) { fputs("POWER_SUPPLY_NAME=hid-e4:17:d8:9d:7f:79-battery\nHID_UNIQ=e4:17:d8:9d:7f:79\n", f); fclose(f); }
+        if (f) { fputs("POWER_SUPPLY_NAME=hid-aa:bb:cc:00:33:44-battery\nHID_UNIQ=aa:bb:cc:00:33:44\n", f); fclose(f); }
         snprintf(path, sizeof path, "%s/capacity", bat);
         f = fopen(path, "w");
         if (f) { fputs("100\n", f); fclose(f); }
-        CHECK(Nso_PadBatteryRead(dir, "e4:17:d8:9d:7f:79") == 67);
+        CHECK(Nso_PadBatteryRead(dir, "aa:bb:cc:00:33:44") == 67);
         CHECK(Nso_PadBatteryRead(dir, NULL) == 67);
         CHECK(Nso_PadBatteryRead(dir, "aa:bb:cc:dd:ee:ff") == -1);
         /* cleanup */
@@ -183,33 +147,13 @@ int main(void)
         snprintf(path, sizeof path, "%s/capacity", bat); unlink(path);
         rmdir(hid); rmdir(bat); rmdir(dir);
     }
-    {   /* n64pad.h: Switch-mode N64 mapping, sysfs capability bits */
-        char guid[33], map[2048];
-        N64Pad_Guid(guid, 0x0003, 0x2dc8, 0x2869, 0x0111);
-        CHECK(strcmp(guid, "03000000c82d00006928000011010000") == 0);   /* = the D-mode entry */
-        N64Pad_Guid(guid, 0x0003, 0x057e, 0x2019, 0x8111);
-        CHECK(strcmp(guid, "030000007e0500001920000011810000") == 0);
-        CHECK(N64Pad_SwitchMapping(map, sizeof map, guid) > 0);
-        { const char *head = "030000007e0500001920000011810000,N64 Controller,a:b1,b:b0,"; CHECK(strncmp(map, head, strlen(head)) == 0); }
-        CHECK(strstr(map, "y:b10,x:b3,leftstick:b4,rightstick:b2,") && map[strlen(map) - 1] == '\n');
-        CHECK(N64Pad_SdlMapping(map, sizeof map, guid) > 0);
-        CHECK(strncmp(map, "030000007e0500001920000011810000,N64 Controller,a:b1,b:b0,", 56) == 0);
-        CHECK(strstr(map, "rightx:a0,righty:a1,"));                              /* PD SwapSticks=1: N64 stick is the SDL right stick */
-        CHECK(strstr(map, "-leftx:b4,+leftx:b2,-lefty:b10,+lefty:b3,"));           /* C buttons are the left stick (look) */
-        CHECK(map[strlen(map) - 1] == '\n');
-        CHECK(N64Pad_SdlKnownConfig(map, sizeof map) > 0);
-        CHECK(strstr(map, "0300bb977e0500000920000011810000,N64 Controller,"));    /* the CRC GUID SDL uses on USB */
+    {   /* n64pad.h: sysfs capability bits */
         CHECK(N64Pad_CapBit("7fff000000000000 0 0 0 0", 0x130 + 0x0f) == false);
         CHECK(N64Pad_CapBit("7fff000000000000 0 0 0 0", 0x130) == true);    /* BTN_A, word 4 */
         CHECK(N64Pad_CapBit("0", 0x50) == false);
         CHECK(N64Pad_CapBit("10000 0", 0x50) == true);                      /* FF_RUMBLE = 80 */
         CHECK(N64Pad_CapBit("", 0) == false);
-        CHECK(N64Pad_IsSwitchN64(0x057e, 0x2019, true, false));
-        CHECK(N64Pad_IsSwitchN64(0x057e, 0x2009, true, false));    /* 8BitDo, S mode, USB */
-        CHECK(!N64Pad_IsSwitchN64(0x057e, 0x2009, false, true));   /* a real Pro Controller */
-        CHECK(!N64Pad_IsSwitchN64(0x2dc8, 0x2869, false, true));   /* D mode */
-        CHECK(N64Pad_CapBit("1fff000000000000 0 0 0 0", 0x132));   /* the 8BitDo's BTN_C */
-        CHECK(!N64Pad_CapBit("30003", 3));                         /* its abs: no ABS_RX */
+        CHECK(!N64Pad_CapBit("30003", 3));                                  /* no ABS_RX */
     }
     if (fails) return 1;
     puts("input_test: ok");

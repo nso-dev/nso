@@ -112,7 +112,14 @@ typedef enum {
     /* main-menu power dialog */
     S_PWR_SHUTDOWN, S_PWR_CLOSE, S_PWR_CANCEL,
     /* main-menu dock labels (focused bar icon) */
-    S_BAR_DOWNLOADS, S_BAR_SHUTDOWN,
+    S_BAR_DOWNLOADS, S_BAR_SHUTDOWN, S_BAR_CONTROLLERS,
+    /* Controllers screen (ctrl.h) */
+    S_CTL_TITLE, S_CTL_KEYBOARD, S_CTL_GRIP, S_CTL_SEARCH, S_CTL_MAPPING,
+    S_CTL_GRIP_PROMPT, S_CTL_GRIP_DONE, S_CTL_BT_SCANNING, S_CTL_BT_NONE, S_CTL_BT_MISSING,
+    S_CTL_BT_PAIRING, S_CTL_BT_TRUSTING, S_CTL_BT_CONNECTING, S_CTL_BT_OK, S_CTL_BT_FAIL,
+    S_CTL_BT_PAIRED, S_CTL_BT_CONNECTED, S_CTL_MAP_CONTROLLER,
+    S_CTL_TEACH, S_CTL_TEACH_PRESS, S_CTL_TEACH_HINT, S_CTL_TEACH_DONE,
+    S_CTL_TEACH_SET, S_CTL_TEACH_DEFAULT, S_CTL_BACK, S_CTL_OK,
     /* status + scraper menu (grid S): tabs, legend, emulated-tab extras */
     S_TAB_PORTS, S_TAB_DECOMPS, S_TAB_EMU, S_TAB_STATS,
     S_TAB_PLACEHOLDER, S_STATUS_LEGEND, S_STATUS_LEGEND_SCRAPER, S_EMU_NO_ROMS, S_EMU_CHOOSE,
@@ -146,6 +153,12 @@ bool Cfg_Get(const char *text, const char *key, char *dst, size_t n);
 bool Cfg_Put(const char *text, const char *key, const char *value, char *out, size_t n);
 bool Cfg_Remove(const char *text, const char *key, char *out, size_t n);
 bool Cfg_SaveKey(const char *path, const char *key, const char *value);
+/* Whole-file helpers (no size limit). Cfg_ReadAll: malloc'd text, "" if the file is missing
+ * (NULL only when out of memory). Cfg_SetKey: *text with key set, or removed when value is
+ * NULL (reallocated). */
+char *Cfg_ReadAll(const char *path);
+bool Cfg_WriteAll(const char *path, const char *text);
+bool Cfg_SetKey(char **text, const char *key, const char *value);
 
 /* NES/SNES Game Screen: "<id>.pixel" and "<id>.scanlines" (0/1), default both
  * on. "<id>.screen_ver" = "2" means the one-time reset has been applied
@@ -170,6 +183,7 @@ void Msg_Format(const NsoMsg *m, char *dst, size_t size);
 #define LANG_IMPLEMENTATION_ONCE
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 const char *const nso_strings[LANG_COUNT][S_COUNT] = {
@@ -518,6 +532,33 @@ const char *const nso_strings[LANG_COUNT][S_COUNT] = {
         [S_PWR_CANCEL] = "Cancel",
         [S_BAR_DOWNLOADS] = "Downloads",
         [S_BAR_SHUTDOWN] = "Shutdown",
+        [S_BAR_CONTROLLERS] = "Controllers",
+        [S_CTL_TITLE] = "Controllers",
+        [S_CTL_KEYBOARD] = "Keyboard",
+        [S_CTL_GRIP] = "Change Grip/Order",
+        [S_CTL_SEARCH] = "Search for Controllers",
+        [S_CTL_MAPPING] = "Button Mapping",
+        [S_CTL_GRIP_PROMPT] = "Press a button on the controller for Player %d",
+        [S_CTL_GRIP_DONE] = "Press B on the keyboard or a set controller when done",
+        [S_CTL_BT_SCANNING] = "Searching...",
+        [S_CTL_BT_NONE] = "No Bluetooth devices found yet",
+        [S_CTL_BT_MISSING] = "Bluetooth is not available (bluetoothctl)",
+        [S_CTL_BT_PAIRING] = "Pairing %s...",
+        [S_CTL_BT_TRUSTING] = "Trusting %s...",
+        [S_CTL_BT_CONNECTING] = "Connecting %s...",
+        [S_CTL_BT_OK] = "%s connected",
+        [S_CTL_BT_FAIL] = "Could not connect %s",
+        [S_CTL_BT_PAIRED] = "Paired",
+        [S_CTL_BT_CONNECTED] = "Connected",
+        [S_CTL_MAP_CONTROLLER] = "Controller",
+        [S_CTL_TEACH] = "Map Controller",
+        [S_CTL_TEACH_PRESS] = "Press %s",
+        [S_CTL_TEACH_HINT] = "No press in 6 seconds skips it. Esc cancels.",
+        [S_CTL_TEACH_DONE] = "Buttons saved for %s",
+        [S_CTL_TEACH_SET] = "Mapped",
+        [S_CTL_TEACH_DEFAULT] = "Default",
+        [S_CTL_BACK] = "Back",
+        [S_CTL_OK] = "OK",
         [S_TAB_PORTS] = "PC Ports",
         [S_TAB_DECOMPS] = "Decomps",
         [S_TAB_EMU] = "Scraper",
@@ -897,6 +938,33 @@ const char *const nso_strings[LANG_COUNT][S_COUNT] = {
         [S_PWR_CANCEL] = "Cancelar",
         [S_BAR_DOWNLOADS] = "Downloads",
         [S_BAR_SHUTDOWN] = "Desligar",
+        [S_BAR_CONTROLLERS] = "Controles",
+        [S_CTL_TITLE] = "Controles",
+        [S_CTL_KEYBOARD] = "Teclado",
+        [S_CTL_GRIP] = "Mudar empunhadura/ordem",
+        [S_CTL_SEARCH] = "Procurar controles",
+        [S_CTL_MAPPING] = "Mapeamento de botões",
+        [S_CTL_GRIP_PROMPT] = "Aperte um botão no controle do Jogador %d",
+        [S_CTL_GRIP_DONE] = "Aperte B no teclado ou num controle já definido para terminar",
+        [S_CTL_BT_SCANNING] = "Procurando...",
+        [S_CTL_BT_NONE] = "Nenhum dispositivo Bluetooth encontrado ainda",
+        [S_CTL_BT_MISSING] = "Bluetooth indisponível (bluetoothctl)",
+        [S_CTL_BT_PAIRING] = "Pareando %s...",
+        [S_CTL_BT_TRUSTING] = "Confiando em %s...",
+        [S_CTL_BT_CONNECTING] = "Conectando %s...",
+        [S_CTL_BT_OK] = "%s conectado",
+        [S_CTL_BT_FAIL] = "Não foi possível conectar %s",
+        [S_CTL_BT_PAIRED] = "Pareado",
+        [S_CTL_BT_CONNECTED] = "Conectado",
+        [S_CTL_MAP_CONTROLLER] = "Controle",
+        [S_CTL_TEACH] = "Mapear Controle",
+        [S_CTL_TEACH_PRESS] = "Aperte %s",
+        [S_CTL_TEACH_HINT] = "Sem apertar por 6 segundos, pula. Esc cancela.",
+        [S_CTL_TEACH_DONE] = "Botões salvos para %s",
+        [S_CTL_TEACH_SET] = "Mapeado",
+        [S_CTL_TEACH_DEFAULT] = "Padrão",
+        [S_CTL_BACK] = "Voltar",
+        [S_CTL_OK] = "OK",
         [S_TAB_PORTS] = "Ports para PC",
         [S_TAB_DECOMPS] = "Decomps",
         [S_TAB_EMU] = "Scraper",
@@ -967,14 +1035,10 @@ NsoLang Lang_Parse(const char *text)
 
 NsoLang Lang_Load(const char *path)
 {
-    char buf[512];
-    size_t n;
-    FILE *f = path ? fopen(path, "r") : NULL;
-    if (!f) return LANG_EN;
-    n = fread(buf, 1, sizeof(buf) - 1, f);
-    fclose(f);
-    buf[n] = '\0';
-    return Lang_Parse(buf);
+    char *text = path ? Cfg_ReadAll(path) : NULL;   /* the whole file: the key can be past the first lines */
+    NsoLang lang = text ? Lang_Parse(text) : LANG_EN;
+    free(text);
+    return lang;
 }
 
 bool Lang_Save(const char *path, NsoLang lang)
@@ -1083,7 +1147,8 @@ bool Cfg_RetroScreenLoad(const char *text, const char *id, bool *pixel, bool *sc
 
 bool Cfg_RetroScreenStamp(const char *text, const char *id, char *out, size_t n)
 {
-    char a[4200], b[4200], c[4200], key[64];
+    static char a[65536], b[65536], c[65536];
+    char key[64];
     if (!id || !id[0] || !out || !n) return false;
     snprintf(key, sizeof(key), "%s.pixel", id);
     if (!Cfg_Put(text ? text : "", key, "1", a, sizeof(a))) return false;
@@ -1095,18 +1160,59 @@ bool Cfg_RetroScreenStamp(const char *text, const char *id, char *out, size_t n)
     return Cfg_Remove(c, key, out, n);
 }
 
+char *Cfg_ReadAll(const char *path)
+{
+    FILE *f = path ? fopen(path, "r") : NULL;
+    size_t len = 0, cap = 4096;
+    char *text = malloc(cap);
+    if (!text) { if (f) fclose(f); return NULL; }
+    while (f) {
+        size_t got;
+        if (cap - len < 2048) {
+            char *t = realloc(text, cap * 2);
+            if (!t) { free(text); fclose(f); return NULL; }
+            text = t;
+            cap *= 2;
+        }
+        got = fread(text + len, 1, cap - len - 1, f);
+        len += got;
+        if (got == 0) { fclose(f); f = NULL; }
+    }
+    text[len] = '\0';
+    return text;
+}
+
+bool Cfg_WriteAll(const char *path, const char *text)
+{
+    FILE *f = path ? fopen(path, "w") : NULL;
+    if (!f) return false;
+    bool ok = fputs(text ? text : "", f) >= 0;
+    return (fclose(f) == 0) && ok;
+}
+
+bool Cfg_SetKey(char **text, const char *key, const char *value)
+{
+    size_t n;
+    char *out;
+    bool ok;
+    if (!text || !key || !key[0]) return false;
+    n = (*text ? strlen(*text) : 0) + strlen(key) + (value ? strlen(value) : 0) + 4;
+    out = malloc(n);
+    if (!out) return false;
+    ok = value ? Cfg_Put(*text ? *text : "", key, value, out, n) : Cfg_Remove(*text ? *text : "", key, out, n);
+    if (!ok) { free(out); return false; }
+    free(*text);
+    *text = out;
+    return true;
+}
+
+/* Reads and writes the whole file: an earlier fixed 4 KB buffer cut longer configs. */
 bool Cfg_SaveKey(const char *path, const char *key, const char *value)
 {
-    char in[4096], out[4200];
-    size_t len = 0;
-    FILE *f = path ? fopen(path, "r") : NULL;
-    if (f) { len = fread(in, 1, sizeof(in) - 1, f); fclose(f); }
-    in[len] = '\0';
-    if (!Cfg_Put(in, key, value, out, sizeof(out))) return false;
-    f = path ? fopen(path, "w") : NULL;
-    if (!f) return false;
-    bool ok = fputs(out, f) >= 0;
-    return (fclose(f) == 0) && ok;
+    char *text = Cfg_ReadAll(path);
+    bool ok = text && Cfg_SetKey(&text, key, value ? value : "") && Cfg_WriteAll(path, text);
+    free(text);
+    return ok;
 }
 
 void Msg_Clear(NsoMsg *m) { m->id = -1; m->n = 0; m->arg[0] = '\0'; }

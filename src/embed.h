@@ -376,8 +376,17 @@ void Embed_DrawZoom(Texture2D tex, Rectangle game, Rectangle card, float p, floa
 }
 
 static const PadSysMap *embedPadMap = NULL;   /* a custom controller mapping (padmap.h), NULL = the defaults */
-static int embedPadKind = 0;                   /* ... of this system: 0 NES, 1 SNES, 2 N64 */
-void Embed_SetPadMap(const PadSysMap *map, int kind) { embedPadMap = map; embedPadKind = kind; }
+static int embedPadKind = 0;                   /* ... of this system: 0 NES, 1 SNES, 2 N64, 3 GameCube */
+void Embed_SetPadMap(const PadSysMap *map, int kind)
+{
+    embedPadMap = map;
+    embedPadKind = kind;
+}
+
+/* The in-game menus read the nav pad as raylib sees it (its mapping holds what Controllers > Map
+ * Controller taught), the same input as every NSO menu; the system's map is the game's buttons. */
+static bool Embed_MenuConfirmPressed(void) { return Nso_PadConfirmPressed(nsoNavPad); }
+static bool Embed_MenuBackPressed(void) { return Nso_PadBackPressed(nsoNavPad); }
 
 #if defined(_WIN32)
 /* Not built for Windows yet: embedded cards stay unlaunchable there. */
@@ -685,11 +694,20 @@ static unsigned char *Embed_GpuRewindPixels(int *w, int *h)
     return rgb;
 }
 
+/* The raylib pad of each player (Controllers > Change Grip/Order); -1 = none. */
+static int embedPlayerPad[4] = { 0, 1, 2, 3 };
+
+[[maybe_unused]] static void Embed_SetPlayerPads(const int pads[4])
+{
+    for (int i = 0; i < 4; i++) embedPlayerPad[i] = pads ? pads[i] : i;
+    if (embedPlayerPad[0] < 0) embedPlayerPad[0] = 0;   /* player 1 always reads a pad slot */
+}
+
 /* Gamepads 2-4 (default layout; the keyboard and pad remapping stay player 1's). */
 static NsomodInput Embed_ReadExtraPad(int gp)
 {
     NsomodInput in = { 0 };
-    if (!IsGamepadAvailable(gp)) return in;
+    if (gp < 0 || !IsGamepadAvailable(gp)) return in;
     float lx = GetGamepadAxisMovement(gp, GAMEPAD_AXIS_LEFT_X), ly = GetGamepadAxisMovement(gp, GAMEPAD_AXIS_LEFT_Y);
     N64Pad_RightAxes(gp, &in.rx, &in.ry);
     in.lx = lx;
@@ -1042,7 +1060,8 @@ bool Embed_WriteMenuAction(const char *menuDir, const char *action, int slot)
 
 static bool Embed_BindDown(const PadBind *b)
 {
-    return (b->key && IsKeyDown(b->key)) || (b->pad >= 0 && IsGamepadAvailable(0) && IsGamepadButtonDown(0, b->pad));
+    const int gp1 = embedPlayerPad[0];
+    return (b->key && IsKeyDown(b->key)) || (b->pad >= 0 && IsGamepadAvailable(gp1) && IsGamepadButtonDown(gp1, b->pad));
 }
 
 /* Keyboard: arrows, X = A, Z = B, Enter = Start, Right Shift = Select (an NES or SNES game
@@ -1055,6 +1074,7 @@ static bool Embed_BindDown(const PadBind *b)
  * N64 also the sticks as analog, ZL = Z (the N64 pad's Z trigger; ZR opens the rewind screen). */
 static NsomodInput Embed_ReadPad(void)
 {
+    const int gp1 = embedPlayerPad[0];
     NsomodInput in = {
         .up = IsKeyDown(KEY_UP), .down = IsKeyDown(KEY_DOWN),
         .left = IsKeyDown(KEY_LEFT), .right = IsKeyDown(KEY_RIGHT),
@@ -1064,40 +1084,40 @@ static NsomodInput Embed_ReadPad(void)
         .rx = (float)(IsKeyDown(KEY_L) - IsKeyDown(KEY_J)), .ry = (float)(IsKeyDown(KEY_K) - IsKeyDown(KEY_I)),
         .z = IsKeyDown(KEY_LEFT_SHIFT),
     };
-    if (IsGamepadAvailable(0)) {
-        float lx = GetGamepadAxisMovement(0, GAMEPAD_AXIS_LEFT_X);
-        float ly = GetGamepadAxisMovement(0, GAMEPAD_AXIS_LEFT_Y);
+    if (IsGamepadAvailable(gp1)) {
+        float lx = GetGamepadAxisMovement(gp1, GAMEPAD_AXIS_LEFT_X);
+        float ly = GetGamepadAxisMovement(gp1, GAMEPAD_AXIS_LEFT_Y);
         float rx, ry;
-        N64Pad_RightAxes(0, &rx, &ry);   /* Switch-mode N64 pad: its C buttons */
+        N64Pad_RightAxes(gp1, &rx, &ry);   /* Switch-mode N64 pad: its C buttons */
         in.lx = lx;
         in.ly = ly;
         if (fabsf(rx) > fabsf(in.rx)) in.rx = rx;
         if (fabsf(ry) > fabsf(in.ry)) in.ry = ry;
-        in.z |= IsGamepadButtonDown(0, GAMEPAD_BUTTON_LEFT_TRIGGER_2);
-        in.up |= IsGamepadButtonDown(0, GAMEPAD_BUTTON_LEFT_FACE_UP) || ly < -0.5f;
-        in.down |= IsGamepadButtonDown(0, GAMEPAD_BUTTON_LEFT_FACE_DOWN) || ly > 0.5f;
-        in.left |= IsGamepadButtonDown(0, GAMEPAD_BUTTON_LEFT_FACE_LEFT) || lx < -0.5f;
-        in.right |= IsGamepadButtonDown(0, GAMEPAD_BUTTON_LEFT_FACE_RIGHT) || lx > 0.5f;
-        in.a |= IsGamepadButtonDown(0, NSO_BTN_A);
-        in.b |= IsGamepadButtonDown(0, NSO_BTN_B);
-        in.x |= IsGamepadButtonDown(0, NSO_BTN_X);
-        in.y |= IsGamepadButtonDown(0, NSO_BTN_Y);
-        in.l |= IsGamepadButtonDown(0, GAMEPAD_BUTTON_LEFT_TRIGGER_1);
-        in.r |= IsGamepadButtonDown(0, GAMEPAD_BUTTON_RIGHT_TRIGGER_1);
-        in.start |= IsGamepadButtonDown(0, GAMEPAD_BUTTON_MIDDLE_RIGHT);
-        in.select |= IsGamepadButtonDown(0, GAMEPAD_BUTTON_MIDDLE_LEFT);
+        in.z |= IsGamepadButtonDown(gp1, GAMEPAD_BUTTON_LEFT_TRIGGER_2);
+        in.up |= IsGamepadButtonDown(gp1, GAMEPAD_BUTTON_LEFT_FACE_UP) || ly < -0.5f;
+        in.down |= IsGamepadButtonDown(gp1, GAMEPAD_BUTTON_LEFT_FACE_DOWN) || ly > 0.5f;
+        in.left |= IsGamepadButtonDown(gp1, GAMEPAD_BUTTON_LEFT_FACE_LEFT) || lx < -0.5f;
+        in.right |= IsGamepadButtonDown(gp1, GAMEPAD_BUTTON_LEFT_FACE_RIGHT) || lx > 0.5f;
+        in.a |= IsGamepadButtonDown(gp1, NSO_BTN_A);
+        in.b |= IsGamepadButtonDown(gp1, NSO_BTN_B);
+        in.x |= IsGamepadButtonDown(gp1, NSO_BTN_X);
+        in.y |= IsGamepadButtonDown(gp1, NSO_BTN_Y);
+        in.l |= IsGamepadButtonDown(gp1, GAMEPAD_BUTTON_LEFT_TRIGGER_1);
+        in.r |= IsGamepadButtonDown(gp1, GAMEPAD_BUTTON_RIGHT_TRIGGER_1);
+        in.start |= IsGamepadButtonDown(gp1, GAMEPAD_BUTTON_MIDDLE_RIGHT);
+        in.select |= IsGamepadButtonDown(gp1, GAMEPAD_BUTTON_MIDDLE_LEFT);
     }
     if (embedPadMap && embedPadKind == 2) {   /* N64: D-pad, stick (digital, over the analog), buttons, C buttons */
         const PadSysMap *m = embedPadMap;
-        bool gp = IsGamepadAvailable(0);
-        float lx = gp ? GetGamepadAxisMovement(0, GAMEPAD_AXIS_LEFT_X) : 0.0f;
-        float ly = gp ? GetGamepadAxisMovement(0, GAMEPAD_AXIS_LEFT_Y) : 0.0f;
+        bool gp = IsGamepadAvailable(gp1);
+        float lx = gp ? GetGamepadAxisMovement(gp1, GAMEPAD_AXIS_LEFT_X) : 0.0f;
+        float ly = gp ? GetGamepadAxisMovement(gp1, GAMEPAD_AXIS_LEFT_Y) : 0.0f;
         float rx = 0.0f, ry = 0.0f;
         float sx = (float)(Embed_BindDown(&m->b[N64_BTN_SRIGHT]) - Embed_BindDown(&m->b[N64_BTN_SLEFT]));
         float sy = (float)(Embed_BindDown(&m->b[N64_BTN_SDOWN]) - Embed_BindDown(&m->b[N64_BTN_SUP]));
         float cx = (float)(Embed_BindDown(&m->b[N64_BTN_CRIGHT]) - Embed_BindDown(&m->b[N64_BTN_CLEFT]));
         float cy = (float)(Embed_BindDown(&m->b[N64_BTN_CDOWN]) - Embed_BindDown(&m->b[N64_BTN_CUP]));
-        if (gp) N64Pad_RightAxes(0, &rx, &ry);
+        if (gp) N64Pad_RightAxes(gp1, &rx, &ry);
         in.up = Embed_BindDown(&m->b[N64_BTN_UP]);
         in.down = Embed_BindDown(&m->b[N64_BTN_DOWN]);
         in.left = Embed_BindDown(&m->b[N64_BTN_LEFT]);
@@ -1113,11 +1133,11 @@ static NsomodInput Embed_ReadPad(void)
         in.l = Embed_BindDown(&m->b[N64_BTN_L]);
         in.r = Embed_BindDown(&m->b[N64_BTN_R]);
         in.x = in.y = in.select = false;
-    } else if (embedPadMap) {
+    } else if (embedPadMap && embedPadKind <= 1) {   /* only the systems the modules run take the NES / SNES order */
         const PadSysMap *m = embedPadMap;
-        bool gp = IsGamepadAvailable(0);
-        float lx = gp ? GetGamepadAxisMovement(0, GAMEPAD_AXIS_LEFT_X) : 0.0f;
-        float ly = gp ? GetGamepadAxisMovement(0, GAMEPAD_AXIS_LEFT_Y) : 0.0f;
+        bool gp = IsGamepadAvailable(gp1);
+        float lx = gp ? GetGamepadAxisMovement(gp1, GAMEPAD_AXIS_LEFT_X) : 0.0f;
+        float ly = gp ? GetGamepadAxisMovement(gp1, GAMEPAD_AXIS_LEFT_Y) : 0.0f;
         in.up = Embed_BindDown(&m->b[NES_BTN_UP]) || ly < -0.5f;
         in.down = Embed_BindDown(&m->b[NES_BTN_DOWN]) || ly > 0.5f;
         in.left = Embed_BindDown(&m->b[NES_BTN_LEFT]) || lx < -0.5f;
@@ -1921,9 +1941,9 @@ static int Embed_NextMenuItem(int item, int direction)
 static void Embed_NavUpdate(void)
 {
     float lx = 0.0f, ly = 0.0f;
-    if (IsGamepadAvailable(0)) {
-        lx = GetGamepadAxisMovement(0, GAMEPAD_AXIS_LEFT_X);
-        ly = GetGamepadAxisMovement(0, GAMEPAD_AXIS_LEFT_Y);
+    if (IsGamepadAvailable(nsoNavPad)) {
+        lx = GetGamepadAxisMovement(nsoNavPad, GAMEPAD_AXIS_LEFT_X);
+        ly = GetGamepadAxisMovement(nsoNavPad, GAMEPAD_AXIS_LEFT_Y);
     }
     embed.navX = Nso_PadAxisEdgeArmed(&embed.navArmX, lx);
     embed.navY = Nso_PadAxisEdgeArmed(&embed.navArmY, ly);
@@ -1933,21 +1953,21 @@ static void Embed_NavUpdate(void)
 static void Embed_SlotsInput(bool gp)
 {
     bool load = (embed.menuSel == EMBED_MENU_LOAD);
-    if (IsKeyPressed(KEY_B) || IsKeyPressed(KEY_LEFT) || Nso_PadBackPressed(0)
-        || (gp && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_LEFT_FACE_LEFT)) || embed.navX < 0) {
+    if (IsKeyPressed(KEY_B) || IsKeyPressed(KEY_LEFT) || Embed_MenuBackPressed()
+        || (gp && IsGamepadButtonPressed(nsoNavPad, GAMEPAD_BUTTON_LEFT_FACE_LEFT)) || embed.navX < 0) {
         embed.slotsFocus = false;
         return;
     }
-    if ((IsKeyPressed(KEY_UP) || (gp && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_LEFT_FACE_UP)) || embed.navY < 0) && embed.slotSel > 0) {
+    if ((IsKeyPressed(KEY_UP) || (gp && IsGamepadButtonPressed(nsoNavPad, GAMEPAD_BUTTON_LEFT_FACE_UP)) || embed.navY < 0) && embed.slotSel > 0) {
         embed.slotSel--;
         Sfx_Play(SFX_NAVIGATE);
     }
-    if ((IsKeyPressed(KEY_DOWN) || (gp && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_LEFT_FACE_DOWN)) || embed.navY > 0)
+    if ((IsKeyPressed(KEY_DOWN) || (gp && IsGamepadButtonPressed(nsoNavPad, GAMEPAD_BUTTON_LEFT_FACE_DOWN)) || embed.navY > 0)
         && embed.slotSel + 1 < EMBED_SLOTS) {
         embed.slotSel++;
         Sfx_Play(SFX_NAVIGATE);
     }
-    if (!(IsKeyPressed(KEY_A) || Nso_PadConfirmPressed(0))) return;
+    if (!(IsKeyPressed(KEY_A) || Embed_MenuConfirmPressed())) return;
     Sfx_Play(SFX_CLICK);
     if (!load) Embed_SaveSlot(embed.slotSel);
     else if (embed.slotTime[embed.slotSel]) { embed.loadSlot = embed.slotSel + 1; Embed_SetMenu(false); }
@@ -1996,21 +2016,23 @@ static void Embed_CrtStep(int dir)
 
 static void Embed_CrtInput(float dt, bool gp, bool end)
 {
-    if (IsKeyPressed(KEY_B) || Nso_PadBackPressed(0) || end) { Embed_CrtLeave(); return; }
-    if (IsKeyPressed(KEY_UP) || (gp && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_LEFT_FACE_UP)) || embed.navY < 0) {
+    if (IsKeyPressed(KEY_B) || Embed_MenuBackPressed() || end) { Embed_CrtLeave(); return; }
+    if (IsKeyPressed(KEY_UP) || (gp && IsGamepadButtonPressed(nsoNavPad, GAMEPAD_BUTTON_LEFT_FACE_UP)) || embed.navY < 0) {
         embed.crtSel = (embed.crtSel + EMBED_CRT_ROWS - 1) % EMBED_CRT_ROWS;
         Sfx_Play(SFX_NAVIGATE);
         embed.crtHold = 0.0f;
     }
-    if (IsKeyPressed(KEY_DOWN) || (gp && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_LEFT_FACE_DOWN)) || embed.navY > 0) {
+    if (IsKeyPressed(KEY_DOWN) || (gp && IsGamepadButtonPressed(nsoNavPad, GAMEPAD_BUTTON_LEFT_FACE_DOWN)) || embed.navY > 0) {
         embed.crtSel = (embed.crtSel + 1) % EMBED_CRT_ROWS;
         Sfx_Play(SFX_NAVIGATE);
         embed.crtHold = 0.0f;
     }
     /* Left / Right: one step per press, then auto-repeat while held */
-    float lx = gp ? GetGamepadAxisMovement(0, GAMEPAD_AXIS_LEFT_X) : 0.0f;
-    bool l = IsKeyDown(KEY_LEFT) || (gp && IsGamepadButtonDown(0, GAMEPAD_BUTTON_LEFT_FACE_LEFT)) || lx < -NSO_PAD_DEADZONE;
-    bool r = IsKeyDown(KEY_RIGHT) || (gp && IsGamepadButtonDown(0, GAMEPAD_BUTTON_LEFT_FACE_RIGHT)) || lx > NSO_PAD_DEADZONE;
+    float lx = gp ? GetGamepadAxisMovement(nsoNavPad, GAMEPAD_AXIS_LEFT_X) : 0.0f;
+    bool l = IsKeyDown(KEY_LEFT) || (gp && IsGamepadButtonDown(nsoNavPad, GAMEPAD_BUTTON_LEFT_FACE_LEFT))
+          || lx < -NSO_PAD_DEADZONE;
+    bool r = IsKeyDown(KEY_RIGHT) || (gp && IsGamepadButtonDown(nsoNavPad, GAMEPAD_BUTTON_LEFT_FACE_RIGHT))
+          || lx > NSO_PAD_DEADZONE;
     int dir = (r ? 1 : 0) - (l ? 1 : 0);
     if (dir == 0) { embed.crtWait = false; embed.crtRepDir = 0; }
     else if (!embed.crtWait) {
@@ -2024,7 +2046,7 @@ static void Embed_CrtInput(float dt, bool gp, bool end)
         }
     }
     /* Hold A: this slider back to inherit its default; on the last row, all of them */
-    bool down = IsKeyDown(KEY_A) || (gp && IsGamepadButtonDown(0, NSO_BTN_A));
+    bool down = IsKeyDown(KEY_A) || (gp && IsGamepadButtonDown(nsoNavPad, NSO_BTN_A));
     if (!down) { embed.crtHold = 0.0f; embed.crtHoldDone = false; }
     else if (!embed.crtHoldDone) {
         embed.crtHold += dt;
@@ -2173,22 +2195,24 @@ static void Embed_PortsetInput(float dt, bool gp, bool end)
     const PortsetTable *t = Portset_TableForPath(embed.data);
     if (!t) { Embed_PortsetLeave(); return; }
     Embed_PortsetClampSel();
-    if (IsKeyPressed(KEY_B) || Nso_PadBackPressed(0) || end) { Embed_PortsetLeave(); return; }
-    if (IsKeyPressed(KEY_UP) || (gp && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_LEFT_FACE_UP)) || embed.navY < 0) {
+    if (IsKeyPressed(KEY_B) || Embed_MenuBackPressed() || end) { Embed_PortsetLeave(); return; }
+    if (IsKeyPressed(KEY_UP) || (gp && IsGamepadButtonPressed(nsoNavPad, GAMEPAD_BUTTON_LEFT_FACE_UP)) || embed.navY < 0) {
         embed.portsetSel = Embed_PortsetNext(embed.portsetSel, -1);
         Sfx_Play(SFX_NAVIGATE);
         embed.portsetHold = 0.0f;
         Embed_PortsetFollow();
     }
-    if (IsKeyPressed(KEY_DOWN) || (gp && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_LEFT_FACE_DOWN)) || embed.navY > 0) {
+    if (IsKeyPressed(KEY_DOWN) || (gp && IsGamepadButtonPressed(nsoNavPad, GAMEPAD_BUTTON_LEFT_FACE_DOWN)) || embed.navY > 0) {
         embed.portsetSel = Embed_PortsetNext(embed.portsetSel, 1);
         Sfx_Play(SFX_NAVIGATE);
         embed.portsetHold = 0.0f;
         Embed_PortsetFollow();
     }
-    float lx = gp ? GetGamepadAxisMovement(0, GAMEPAD_AXIS_LEFT_X) : 0.0f;
-    bool l = IsKeyDown(KEY_LEFT) || (gp && IsGamepadButtonDown(0, GAMEPAD_BUTTON_LEFT_FACE_LEFT)) || lx < -NSO_PAD_DEADZONE;
-    bool r = IsKeyDown(KEY_RIGHT) || (gp && IsGamepadButtonDown(0, GAMEPAD_BUTTON_LEFT_FACE_RIGHT)) || lx > NSO_PAD_DEADZONE;
+    float lx = gp ? GetGamepadAxisMovement(nsoNavPad, GAMEPAD_AXIS_LEFT_X) : 0.0f;
+    bool l = IsKeyDown(KEY_LEFT) || (gp && IsGamepadButtonDown(nsoNavPad, GAMEPAD_BUTTON_LEFT_FACE_LEFT))
+          || lx < -NSO_PAD_DEADZONE;
+    bool r = IsKeyDown(KEY_RIGHT) || (gp && IsGamepadButtonDown(nsoNavPad, GAMEPAD_BUTTON_LEFT_FACE_RIGHT))
+          || lx > NSO_PAD_DEADZONE;
     int dir = (r ? 1 : 0) - (l ? 1 : 0);
     if (dir == 0) { embed.portsetWait = false; embed.portsetRepDir = 0; }
     else if (!embed.portsetWait) {
@@ -2201,7 +2225,7 @@ static void Embed_PortsetInput(float dt, bool gp, bool end)
             while (embed.portsetRepT <= 0.0f) { Embed_PortsetStep(dir); embed.portsetRepT += EMBED_CRT_REPEAT_SEC; }
         }
     }
-    bool down = IsKeyDown(KEY_A) || (gp && IsGamepadButtonDown(0, NSO_BTN_A));
+    bool down = IsKeyDown(KEY_A) || (gp && IsGamepadButtonDown(nsoNavPad, NSO_BTN_A));
     if (!down) { embed.portsetHold = 0.0f; embed.portsetHoldDone = false; }
     else if (!embed.portsetHoldDone) {
         embed.portsetHold += dt;
@@ -2239,12 +2263,12 @@ bool Embed_Update(float dt)
         Embed_FinishLoad();
         if (embed.loadThreadStarted) { embed.acc = 0.0; embed.dtPend = 0.0; return true; }
     }
-    bool gp = IsGamepadAvailable(0);
+    bool gp = IsGamepadAvailable(nsoNavPad);
     /* Hosted child games open this menu themselves. The opening End/Guide
      * press may also reach Raylib after focus moves to NSO; don't consume that
      * same press as an immediate close. Continue/Back remain the close actions. */
     bool toggle = !embed.external
-        && (IsKeyPressed(KEY_END) || (gp && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_MIDDLE)));
+        && (IsKeyPressed(KEY_END) || (gp && IsGamepadButtonPressed(nsoNavPad, GAMEPAD_BUTTON_MIDDLE)));
 
     float st = dt / EMBED_MENU_ANIM_SEC;
     embed.crtT = embed.crtOpen ? fminf(1.0f, embed.crtT + st) : fmaxf(0.0f, embed.crtT - st);
@@ -2293,22 +2317,22 @@ bool Embed_Update(float dt)
             return true;
         }
         if (embed.slotsFocus) { Embed_SlotsInput(gp); return true; }
-        if (IsKeyPressed(KEY_B) || Nso_PadBackPressed(0)) {
+        if (IsKeyPressed(KEY_B) || Embed_MenuBackPressed()) {
             if (embed.external) embed.externalResumeRequested = true;
             Embed_SetMenu(false);
             return true;
         }
-        if (IsKeyPressed(KEY_UP) || (gp && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_LEFT_FACE_UP)) || embed.navY < 0) {
+        if (IsKeyPressed(KEY_UP) || (gp && IsGamepadButtonPressed(nsoNavPad, GAMEPAD_BUTTON_LEFT_FACE_UP)) || embed.navY < 0) {
             embed.menuSel = Embed_NextMenuItem(embed.menuSel, -1);
             Sfx_Play(SFX_NAVIGATE);
         }
-        if (IsKeyPressed(KEY_DOWN) || (gp && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_LEFT_FACE_DOWN)) || embed.navY > 0) {
+        if (IsKeyPressed(KEY_DOWN) || (gp && IsGamepadButtonPressed(nsoNavPad, GAMEPAD_BUTTON_LEFT_FACE_DOWN)) || embed.navY > 0) {
             embed.menuSel = Embed_NextMenuItem(embed.menuSel, 1);
             Sfx_Play(SFX_NAVIGATE);
         }
         bool slots = embed.menuSel == EMBED_MENU_LOAD || embed.menuSel == EMBED_MENU_SAVE;
-        bool right = IsKeyPressed(KEY_RIGHT) || (gp && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_LEFT_FACE_RIGHT)) || embed.navX > 0;
-        bool ok = IsKeyPressed(KEY_A) || Nso_PadConfirmPressed(0);
+        bool right = IsKeyPressed(KEY_RIGHT) || (gp && IsGamepadButtonPressed(nsoNavPad, GAMEPAD_BUTTON_LEFT_FACE_RIGHT)) || embed.navX > 0;
+        bool ok = IsKeyPressed(KEY_A) || Embed_MenuConfirmPressed();
         if (embed.menuSel == EMBED_MENU_CRT && (ok || right)) {
             Embed_CrtOpenScreen();
         } else if (embed.menuSel == EMBED_MENU_PORTSET && (ok || right)) {
@@ -2363,8 +2387,9 @@ bool Embed_Update(float dt)
     else if (rwFf) n *= EMBED_FF_SPEED;
     if (n > 0) {
         NsomodInput p1 = Embed_ReadPad();
-        if (embed.inputPads) {   /* Zero-copy picture: players 2-4 on gamepads 2-4 */
-            NsomodInput pads[4] = { p1, Embed_ReadExtraPad(1), Embed_ReadExtraPad(2), Embed_ReadExtraPad(3) };
+        if (embed.inputPads) {   /* Zero-copy picture: players 2-4 on their pads */
+            NsomodInput pads[4] = { p1, Embed_ReadExtraPad(embedPlayerPad[1]), Embed_ReadExtraPad(embedPlayerPad[2]),
+                                   Embed_ReadExtraPad(embedPlayerPad[3]) };
             embed.inputPads(pads, 4);
         }
         NsomodFrame f = { 0 };

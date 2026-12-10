@@ -266,12 +266,12 @@ static int Status_Visible(void) {
 
 static bool Status_YPressed(void) {
     return IsKeyPressed(KEY_Y) || padCDown
-        || (IsGamepadAvailable(0) && IsGamepadButtonPressed(0, NSO_BTN_Y));
+        || (IsGamepadAvailable(nsoNavPad) && IsGamepadButtonPressed(nsoNavPad, NSO_BTN_Y));
 }
 
 static bool Status_XPressed(void) {
     return IsKeyPressed(KEY_X) || padCUp
-        || (IsGamepadAvailable(0) && IsGamepadButtonPressed(0, NSO_BTN_X));
+        || (IsGamepadAvailable(nsoNavPad) && IsGamepadButtonPressed(nsoNavPad, NSO_BTN_X));
 }
 
 /* X Download all is only on the Scraper tab; other tabs keep the base legend. */
