@@ -3574,10 +3574,21 @@ static void Hint_N64Draw(Font font, const char *text, Vector2 pos, float fontSiz
     }
 }
 
-/* Where Hint_N64Draw puts `want` (the source codepoint, e.g. 🅨): the centre of its ink, so a
- * charge ring sits round the glyph actually drawn. false if the text has none. */
+/* The ink of codepoint `cp` of `f`, drawn at (x, y) with size: its centre and size, in screen pixels. */
+static void Hint_GlyphInk(Font f, int cp, float x, float y, float size, Vector2 *c, Vector2 *ink)
+{
+    float k = size / (float)f.baseSize;
+    int gi = GetGlyphIndex(f, cp);
+    float ox = (float)f.glyphs[gi].offsetX * k, oy = (float)f.glyphs[gi].offsetY * k;
+    float w = f.recs[gi].width * k, h = f.recs[gi].height * k;
+    *ink = (Vector2){ w, h };
+    *c = (Vector2){ x + ox + w * 0.5f, y + oy + h * 0.5f };
+}
+
+/* Centre and size of the ink of `want` (the source codepoint, e.g. 🅨) as Hint_N64Draw draws it, so a charge
+ * ring sits round the glyph actually drawn. false if the text has none. */
 static bool Hint_N64Center(Font font, const char *text, Vector2 pos, float fontSize, float spacing, float lineH,
-                           int want, Vector2 *c) {
+                           int want, Vector2 *c, Vector2 *ink) {
     float x = pos.x;
     const char *p = text;
     while (*p) {
@@ -3590,20 +3601,22 @@ static bool Hint_N64Center(Font font, const char *text, Vector2 pos, float fontS
             float ys = Hint_LetterCircleSize(font, lcp, fontSize);
             adv = Hint_GlyphAdvance(hintLetterFont, lcp, ys);
             if (cp == want) {
-                int gi = GetGlyphIndex(hintLetterFont, lcp);
-                float k = ys / (float)hintLetterFont.baseSize;
                 float aOff = StatusGlyphOffY(font, 0x1F150, fontSize);
+                float yOff = StatusGlyphOffY(hintLetterFont, lcp, ys);
                 float aH = Hint_GlyphHeight(font, 0x1F150, fontSize);
-                c->x = x + ((float)hintLetterFont.glyphs[gi].offsetX + hintLetterFont.recs[gi].width * 0.5f) * k;
-                c->y = pos.y + aOff + aH * 0.5f;   /* drawn with its ink centred on 🅐's */
+                float yH = Hint_GlyphHeight(hintLetterFont, lcp, ys);
+                Hint_GlyphInk(hintLetterFont, lcp, x, pos.y + aOff - yOff + (aH - yH) * 0.5f, ys, c, ink);
                 return true;
             }
         } else {
             int nerd = Hint_N64NerdCodepoint(cp);
             Font f = nerd ? hintNerdFont : font;
-            adv = Hint_GlyphAdvance(f, nerd ? nerd : cp, fontSize);
+            int drawcp = nerd ? nerd : cp;
+            adv = Hint_GlyphAdvance(f, drawcp, fontSize);
             if (cp == want) {
-                *c = (Vector2){ x + adv * 0.5f, pos.y + lineH * 0.5f };
+                float y = pos.y;
+                if (nerd) y = pos.y + (lineH - Hint_GlyphHeight(f, drawcp, fontSize)) * 0.5f;
+                Hint_GlyphInk(f, drawcp, x, y, fontSize, c, ink);
                 return true;
             }
         }
@@ -3611,6 +3624,33 @@ static bool Hint_N64Center(Font font, const char *text, Vector2 pos, float fontS
     }
     return false;
 }
+
+/* The same for a codepoint drawn in the bar's own font (DrawTextEx). */
+static bool Hint_TextCenter(Font font, const char *text, Vector2 pos, float fontSize, float spacing,
+                            int want, Vector2 *c, Vector2 *ink)
+{
+    float x = pos.x;
+    for (const char *p = text; p && *p; ) {
+        int sz = 0, cp = GetCodepointNext(p, &sz);
+        if (cp == want) {
+            Hint_GlyphInk(font, cp, x, pos.y, fontSize, c, ink);
+            return true;
+        }
+        x += Hint_GlyphAdvance(font, cp, fontSize) + spacing;
+        p += sz;
+    }
+    return false;
+}
+
+/* A charge ring round an ink box: centred on it, a little outside its larger side (the reach the rings
+ * always had round the 🅐/🅑 glyphs: 0.62 of their advance). */
+static void Hint_DrawChargeRing(Vector2 c, Vector2 ink, float fontSize, float prog, float opacity)
+{
+    float th = fmaxf(2.0f, fontSize * 0.07f);
+    float r = fmaxf(ink.x, ink.y) * 0.62f;
+    DrawRing(c, r - th * 0.5f, r + th * 0.5f, -90.0f, -90.0f + 360.0f * prog, 48, Fade(WHITE, opacity));
+}
+
 
 
 /* Soft shadow shared by the selected cover and the bottom button-legend
@@ -3719,8 +3759,6 @@ static void DrawInfoBarEx(Font font, const char *text, float opacity, float ySli
 
     if (padBar) {
         float x = textPosition.x, zx = 0.0f;
-        float th = fmaxf(2.0f, fontSize * 0.07f);
-        float zadv = Hint_GlyphAdvance(font, 'Z', fontSize) + spacing + Hint_GlyphAdvance(font, 'R', fontSize);
         for (const char *q = draw; *q; ) {
             int sz = 0, cp = GetCodepointNext(q, &sz);
             float adv = Hint_GlyphAdvance(font, cp, fontSize);
@@ -3730,10 +3768,18 @@ static void DrawInfoBarEx(Font font, const char *text, float opacity, float ySli
             DrawTextCodepoint(font, cp, (Vector2){ x, textPosition.y }, fontSize, Fade(WHITE, opacity));
             if (cp == 0x1F150 || cp == 0x1F151 || zrEnd) {   /* A: remap, B: back, ZR: reset; the ring fills while held */
                 float prog = PadUi_RingProgress(zrEnd ? 2 : cp == 0x1F150 ? 1 : 0);
-                float r = zrEnd ? fmaxf(Hint_GlyphAdvance(font, 0x1F151, fontSize) * 0.62f, zadv * 0.5f + th) : adv * 0.62f;
-                if (prog > 0.001f) {
-                    Vector2 c = { zrEnd ? zx + zadv * 0.5f : x + adv * 0.5f, textPosition.y + textSize.y * 0.5f };
-                    DrawRing(c, r - th * 0.5f, r + th * 0.5f, -90.0f, -90.0f + 360.0f * prog, 48, Fade(WHITE, opacity));
+                if (prog > 0.001f) {   /* centred on the ink of the glyph drawn (ZR: the two letters) */
+                    Vector2 c, ink;
+                    if (zrEnd) {
+                        Vector2 c2, ink2;
+                        Hint_GlyphInk(font, 'Z', zx, textPosition.y, fontSize, &c, &ink);
+                        Hint_GlyphInk(font, 'R', zx + Hint_GlyphAdvance(font, 'Z', fontSize) + spacing, textPosition.y, fontSize, &c2, &ink2);
+                        float l = fminf(c.x - ink.x * 0.5f, c2.x - ink2.x * 0.5f), rr = fmaxf(c.x + ink.x * 0.5f, c2.x + ink2.x * 0.5f);
+                        float t = fminf(c.y - ink.y * 0.5f, c2.y - ink2.y * 0.5f), b = fmaxf(c.y + ink.y * 0.5f, c2.y + ink2.y * 0.5f);
+                        c = (Vector2){ (l + rr) * 0.5f, (t + b) * 0.5f };
+                        ink = (Vector2){ rr - l, b - t };
+                    } else Hint_GlyphInk(font, cp, x, textPosition.y, fontSize, &c, &ink);
+                    Hint_DrawChargeRing(c, ink, fontSize, prog, opacity);
                 }
                 if (*q == ':') x += zrEnd ? glyphGapZ : glyphGap;
             }
@@ -3750,35 +3796,17 @@ static void DrawInfoBarEx(Font font, const char *text, float opacity, float ySli
                    Fade(WHITE, opacity));
     }
 
-    /* Charging arc around the existing 🅨 while Y is held. Layout unchanged. */
+    /* Charging arc around the existing 🅨 while Y is held, centred on the ink of the glyph actually drawn
+     * (🅨, the nerd Y circle or the N64 C-Down) and sized from it. Layout unchanged. */
     float holdY = padBar ? 0.0f : SortY_Progress();
-    Vector2 holdC;
-    if (holdY > 0.001f && mixedHints
-        && Hint_N64Center(font, mix, textPosition, fontSize, spacing, textSize.y, SORT_Y_HINT_CP, &holdC)) {
-        /* the drawn glyph's centre; the ring of the 🅐/🅑 legend buttons (it is drawn at their size) */
-        float th = fmaxf(2.0f, fontSize * 0.07f);
-        float r = Hint_GlyphAdvance(font, 0x1F150, fontSize) * 0.62f;
-        DrawRing(holdC, r - th * 0.5f, r + th * 0.5f, -90.0f, -90.0f + 360.0f * holdY, 48, Fade(WHITE, opacity));
-    } else if (holdY > 0.001f) {
-        const char *walk = n64Hints ? text : draw;
-        float x = textPosition.x;
-        for (const char *p = walk; p && *p; ) {
-            int sz = 0, cp = GetCodepointNext(p, &sz);
-            p += sz;
-            int nerd = n64Hints ? Hint_N64NerdCodepoint(cp) : 0;
-            Font f = nerd ? hintNerdFont : font;
-            int drawcp = nerd ? nerd : cp;
-            float adv = Hint_GlyphAdvance(f, drawcp, fontSize);
-            if (cp == SORT_Y_HINT_CP) {
-                float th = fmaxf(2.0f, fontSize * 0.07f);
-                float r = adv * 0.62f;
-                Vector2 c = { x + adv * 0.5f, textPosition.y + textSize.y * 0.5f };
-                DrawRing(c, r - th * 0.5f, r + th * 0.5f, -90.0f, -90.0f + 360.0f * holdY, 48,
-                         Fade(WHITE, opacity));
-                break;
-            }
-            x += adv + spacing;
-        }
+    Vector2 holdC, holdInk;
+    if (holdY > 0.001f) {
+        bool found = mixedHints
+            ? Hint_N64Center(font, mix, textPosition, fontSize, spacing, textSize.y, SORT_Y_HINT_CP, &holdC, &holdInk)
+            : Hint_TextCenter(font, draw, textPosition, fontSize, spacing, SORT_Y_HINT_CP, &holdC, &holdInk);
+        if (!found && n64Hints)   /* the N64 bar draws `text`, whose 🅨 is a C glyph from the nerd font */
+            found = Hint_N64Center(font, text, textPosition, fontSize, spacing, textSize.y, SORT_Y_HINT_CP, &holdC, &holdInk);
+        if (found) Hint_DrawChargeRing(holdC, holdInk, fontSize, holdY, opacity);
     }
 }
 

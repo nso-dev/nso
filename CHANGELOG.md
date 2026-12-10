@@ -8,6 +8,10 @@ All notable changes to NSO. Newest first. Versions follow the Git tags.
   the nav pad) go to the previous / next tab shown (hidden tabs skipped), stopping at the ends
   like the system row. Y no longer changes tabs, and the "Y Change tabs" item is gone from the
   panel's legend (EN / PT). The box-art picker and Select games keep their own Left / Right.
+- **Hold rings centred on their button.** The progress ring drawn while a hint button is held
+  (Y sort hold, the controller screen's A / B / ZR) is centred on the ink of the glyph actually
+  drawn (letter-circle or nerd glyph) and sized from it, in the mixed and plain hint paths and
+  for keyboard, pad and N64 hint styles.
 
 - **Controllers screen.** A controller icon between Downloads and Power opens it: the
   keyboard and only the connected pads (player LEDs, battery when reported), Change
