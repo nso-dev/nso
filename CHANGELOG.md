@@ -4,6 +4,14 @@ All notable changes to NSO. Newest first. Versions follow the Git tags.
 
 ## [Unreleased]
 
+- **Player bar on every screen.** The bottom-left bar of the home / system menu showed only the
+  N64 pad, so when that pad left it went empty even with other pads connected. It now shows one
+  mini pad with its player lights per connected pad, in player order, the same list as the
+  Controllers screen's bar (one shared drawing), and follows connects and disconnects at once.
+- **Controller-connected tip.** The panel that dropped from the top when an N64 pad connected is
+  replaced by a tip in the bottom legend bar's style (same font, size and ink): a small picture of
+  the pad and "<pad> connected (Player N)", in the middle of the legend bar for a few seconds
+  (EN / PT).
 - **Controllers: pad pictures at one scale.** The pad pictures come from one sheet at one scale,
   but each was fitted into its box on its own, so the wide, flat SNES pad grew until it filled the
   box and looked bigger than the N64 one. All pad pictures now share one scale, the one that fits

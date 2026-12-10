@@ -2721,6 +2721,10 @@ static int Ctl_PlayerOfPad(int gp);
 static int Ctl_BatteryOfPad(int gp);
 static int Ctl_N64Pad(void);
 static NsoPadLink Ctl_LinkOfPad(int gp);
+static int Ctl_TypeOfPad(int gp);
+static void Ctl_DrawType(Rectangle a, int type, bool dim, Color bg);
+static void Ctl_DrawPlayerBar(float cx0, float bot, float boxW, float boxH, float step, float scale,
+                              float ledGap, float sq, float g, Color bg);
 static Font statusNerdFont;
 static bool statusNerdLoaded;
 static Font menuBarFont;
@@ -2893,8 +2897,6 @@ static bool Update_Glow(void) { return updState == UPD_AVAILABLE || updState == 
 static int menuBarFocus = -1;     /* -1 = system cards, else MENU_BAR_DL / _CTL / _PWR */
 static bool powerDialogOpen = false;
 static int powerDialogRow = 2;    /* Cancel is the default */
-static Texture2D statusPadN64;
-static bool statusPadN64Loaded;
 
 static const Color STATUS_INK     = { 227, 229, 228, 255 };
 static const Color STATUS_DIM     = { 129, 131, 130, 255 };
@@ -3008,7 +3010,7 @@ static void DrawSystemMenuHud(float offsetX, float sw, float sh)
     char percent[8];
     Vector2 timeM, pctM, optM, startM, aM, plusM;
     float iconHint, midBot, startX, aX, optX, plusX, plusH, aH0, aSize;
-    float bodyW, bodyH, bodyCx, bodyBot, bodyY, sq, gapSq, ledY, led0;
+    float bodyCx, bodyBot;
 
     SysStatus_Poll(&st, GetTime());
 
@@ -3083,35 +3085,16 @@ static void DrawSystemMenuHud(float offsetX, float sw, float sh)
         StatusDrawText(textFont, "Start", startX, midBot, fs, STATUS_INK);
     }
 
-    /* Bottom left: N64 icon + P1–P4 squares, only when a pad the player typed N64 is
-     * connected. Do not use bare IsGamepadAvailable: the cluster used to draw even
-     * with every slot empty. */
-    if (Pad_N64Index() >= 0 || Pad_LinkNow() != NSO_PAD_LINK_NONE) {
-        int player = Ctl_PlayerOfPad(Pad_N64Index());
+    /* Bottom left: one mini pad + its player lights per connected pad, player order (ctl_ui.h). */
+    {
+        float boxW = 120.0f * k, boxH = 76.0f * k;
         bodyCx = offsetX + 131.5f * k;
         bodyBot = sh - 36.5f * k;
-        if (statusPadN64Loaded) {
-            bodyH = (float)statusPadN64.height * k;
-            bodyW = (float)statusPadN64.width * k;
-            bodyY = bodyBot - bodyH;
-            DrawTexturePro(statusPadN64,
-                           (Rectangle){ 0, 0, (float)statusPadN64.width, (float)statusPadN64.height },
-                           (Rectangle){ bodyCx - bodyW * 0.5f, bodyY, bodyW, bodyH },
-                           (Vector2){ 0 }, 0.0f, WHITE);
-        } else {
-            bodyH = 72.0f * k;
-            bodyY = bodyBot - bodyH;
-        }
-        sq = 12.0f * k;
-        gapSq = 5.0f * k;
-        ledY = bodyY - 10.0f * k - sq;
-        led0 = bodyCx - (4.0f * sq + 3.0f * gapSq) * 0.5f;
-        for (int i = 0; i < 4; i++) {
-            Color led = Nso_PadPlayerLedOn(player, i + 1) ? STATUS_LED_ON : STATUS_LED_OFF;
-            DrawRectangleRec((Rectangle){ led0 + (float)i * (sq + gapSq), ledY, sq, sq }, led);
-        }
+        Ctl_DrawPlayerBar(bodyCx, bodyBot, boxW, boxH, boxW + 28.0f * k, k, 10.0f * k, 12.0f * k, 5.0f * k, MENU_BG);
     }
 }
+
+
 
 
 /* Pill under the system cards (Switch-home dock). Sizes are 1:1 at 1920x1080,
@@ -3317,9 +3300,7 @@ static void DrawSystemMenu(float offsetX) {
  * INFO_BAR_SLIDE_PX) when the hint labels change. fade starts at 1 so a
  * frame before the first Pad_Update stays pixel-identical. */
 static NsoPadWatch padWatch = { .fade = 1.0f };
-static Texture2D padNoticeTex;
 static double padNoticeUntil;
-static double padNoticeStart;
 static const float PAD_NOTICE_SEC = 4.0f;
 
 static NsoPadLink Pad_LinkNow(void);
@@ -3333,9 +3314,18 @@ static NsoPadProfile Pad_Detect(void) {
     return Nso_PadProfileFromLink(Pad_LinkNow());
 }
 
+static char padNoticeName[128];
+static int padNoticePlayer;
+
+static void PadNotice_Remember(void) {
+    int gp = Pad_N64Index();
+    snprintf(padNoticeName, sizeof padNoticeName, "%s", gp >= 0 ? GetGamepadName(gp) : "");
+    padNoticePlayer = gp >= 0 ? Ctl_PlayerOfPad(gp) : 0;
+}
+
 static void PadNotice_Show(void) {
-    padNoticeStart = GetTime();
-    padNoticeUntil = padNoticeStart + (double)PAD_NOTICE_SEC;
+    padNoticeUntil = GetTime() + (double)PAD_NOTICE_SEC;
+    PadNotice_Remember();
 }
 
 static void Pad_Update(float dt) {
@@ -3365,43 +3355,6 @@ static NsoPadProfile Pad_ActiveProfile(void) {
     return padWatch.drawn;
 }
 
-/* The user asset also has baked LEDs and a battery; keep only the controller. */
-#define PAD_NOTICE_CROP_X 22
-#define PAD_NOTICE_CROP_Y 40
-#define PAD_NOTICE_CROP_W 76
-#define PAD_NOTICE_CROP_H 69
-
-static void PadNotice_Load(void) {
-    const char *path = GetDataPath("assets/images/n64_controller.png");
-    if (!FileExists(path)) return;
-    Image img = LoadImage(path);
-    if (!img.data) return;
-    if (img.width >= PAD_NOTICE_CROP_X + PAD_NOTICE_CROP_W
-        && img.height >= PAD_NOTICE_CROP_Y + PAD_NOTICE_CROP_H) {
-        ImageCrop(&img, (Rectangle){
-            (float)PAD_NOTICE_CROP_X, (float)PAD_NOTICE_CROP_Y,
-            (float)PAD_NOTICE_CROP_W, (float)PAD_NOTICE_CROP_H
-        });
-    }
-    ImageFormat(&img, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
-    if (img.data && img.format == PIXELFORMAT_UNCOMPRESSED_R8G8B8A8) {
-        int n = img.width * img.height;
-        unsigned char *px = (unsigned char *)img.data;
-        for (int i = 0; i < n; i++, px += 4) {
-            int dr = (int)px[0] - 49, dg = (int)px[1] - 51, db = (int)px[2] - 51;
-            if (dr * dr + dg * dg + db * db <= 30 * 30) {
-                px[3] = 0;
-            }
-        }
-    }
-    padNoticeTex = LoadTextureFromImage(img);
-    UnloadImage(img);
-    if (padNoticeTex.id) {
-        GenTextureMipmaps(&padNoticeTex);
-        SetTextureFilter(padNoticeTex, TEXTURE_FILTER_BILINEAR);
-    }
-}
-
 /* The pad the player typed N64 (Controllers > Button Mapping), and its link. */
 static int Pad_N64Index(void) {
     return Ctl_N64Pad();
@@ -3412,61 +3365,6 @@ static NsoPadLink Pad_LinkNow(void) {
     return gp >= 0 ? Ctl_LinkOfPad(gp) : NSO_PAD_LINK_NONE;
 }
 
-static void PadNotice_DrawLeds(Rectangle row, int player) {
-    const Color on = { 176, 245, 91, 255 };
-    const Color off = { 144, 146, 146, 255 };
-    float gap = row.width * 0.08f;
-    float side = (row.width - gap * 3.0f) / 4.0f;
-    if (side > row.height) side = row.height;
-    float x0 = row.x + (row.width - (side * 4.0f + gap * 3.0f)) * 0.5f;
-    float y0 = row.y + (row.height - side) * 0.5f;
-    for (int i = 0; i < 4; i++) {
-        Rectangle r = { x0 + (float)i * (side + gap), y0, side, side };
-        DrawRectangleRec(r, Nso_PadPlayerLedOn(player, i + 1) ? on : off);
-    }
-}
-
-static void PadNotice_DrawBattery(Rectangle box, int pct) {
-    const Color outline = { 80, 84, 86, 255 };
-    float bodyW = box.width * 0.82f, nubW = box.width * 0.10f, th = fmaxf(2.0f, box.height * 0.10f);
-    float h = box.height * 0.70f;
-    float x = box.x + (box.width - (bodyW + nubW)) * 0.5f;
-    float y = box.y + (box.height - h) * 0.5f;
-    Rectangle body = { x, y, bodyW, h };
-    Rectangle nub = { x + bodyW, y + h * 0.28f, nubW, h * 0.44f };
-    DrawRectangleLinesEx(body, th, outline);
-    DrawRectangleRec(nub, outline);
-    if (pct > 0) {
-        float inset = th + 1.0f;
-        float fw = (bodyW - inset * 2.0f) * ((float)pct / 100.0f);
-        if (fw > 0.0f) {
-            DrawRectangleRec((Rectangle){ x + inset, y + inset, fw, h - inset * 2.0f },
-                             (Color){ 176, 245, 91, 255 });
-        }
-    }
-}
-
-/* USB trident: stem + three branches (circle / bar / square). */
-static void PadNotice_DrawUsb(Rectangle box, Color col) {
-    float s = fminf(box.width, box.height);
-    float cx = box.x + box.width * 0.5f, cy = box.y + box.height * 0.5f;
-    float th = fmaxf(2.0f, s * 0.10f);
-    float stemH = s * 0.55f, stemY = cy - s * 0.05f;
-    DrawRectangleRec((Rectangle){ cx - th * 0.5f, stemY, th, stemH }, col);
-    DrawRectangleRec((Rectangle){ cx - s * 0.28f, stemY, s * 0.56f, th }, col);
-    DrawCircleV((Vector2){ cx - s * 0.28f, stemY + th * 0.5f }, s * 0.11f, col);
-    DrawRectangleRec((Rectangle){ cx + s * 0.22f, stemY - s * 0.04f, s * 0.16f, s * 0.16f }, col);
-    DrawRectangleRec((Rectangle){ cx - th * 0.5f, stemY - s * 0.22f, th, s * 0.22f }, col);
-    /* triangle tip */
-    DrawTriangle((Vector2){ cx, stemY - s * 0.38f },
-                 (Vector2){ cx - s * 0.11f, stemY - s * 0.18f },
-                 (Vector2){ cx + s * 0.11f, stemY - s * 0.18f }, col);
-}
-
-static void PadNotice_Unload(void) {
-    if (padNoticeTex.id) UnloadTexture(padNoticeTex);
-    padNoticeTex = (Texture2D){ 0 };
-}
 
 /* opacity 0..1; ySlide = (1-opacity)*INFO_BAR_SLIDE_PX so close is reverse of open.
  * Far-right aligned; 10px margin between text and rounded border. */
@@ -5303,90 +5201,27 @@ static void Repo_NoticeDraw(Font font) {
     DrawTextEx(font, draw, (Vector2){ x + 24.0f, y + (h - m.y) * 0.5f }, fs, 2.0f, Fade(WHITE, op));
 }
 
-/* N64-connect pop-up: #e5ebed panel, 1/3 x 1/4 of the live window, slides
- * down from the top (centered) and slides back up after PAD_NOTICE_SEC.
- * The controller image is optional; a marked placeholder is used if missing. */
+/* The controller-connected tip: a line in the bottom legend bar's own style (its font, size and ink),
+ * a small picture of the pad plus "<pad> connected (Player N)", in the middle of the legend bar, for
+ * PAD_NOTICE_SEC. No panel and no drop animation. */
 static void PadNotice_Draw(Font font) {
     if (GetTime() >= padNoticeUntil) return;
-
     float sw = (float)GetScreenWidth(), sh = (float)GetScreenHeight();
-    float boxW = sw / 3.0f, boxH = sh / 4.0f;
-    float slide = INFO_BAR_FADE_SEC > 0.0f ? INFO_BAR_FADE_SEC : 0.4f;
-    float down = (float)(GetTime() - padNoticeStart);
-    float up = (float)(padNoticeUntil - GetTime());
-    float t = 1.0f;
-    if (down < slide) t = down / slide;
-    else if (up < slide) t = up / slide;
-    if (t <= 0.0f) return;
-    if (t > 1.0f) t = 1.0f;
-
-    float x = (sw - boxW) * 0.5f;
-    float y = -boxH * (1.0f - t);
-    Color bg = { 0xe5, 0xeb, 0xed, 255 };
-    DrawRectangleRec((Rectangle){ x, y, boxW, boxH }, bg);
-
-    float fs = (float)font.baseSize;
-    const char *label = T(S_PAD_N64_CONNECTED);
-    Vector2 tm = MeasureTextEx(font, label, fs, 2.0f);
-    if (tm.x > boxW * 0.9f && tm.x > 1.0f) {
-        fs *= boxW * 0.9f / tm.x;
-        tm = MeasureTextEx(font, label, fs, 2.0f);
-    }
-    Color ink = { 40, 44, 46, 255 };
-
-    NsoPadLink link = Pad_LinkNow();
-    bool usb = (link == NSO_PAD_LINK_USB);
-    int padIdx = Pad_N64Index();
-    int player = Ctl_PlayerOfPad(padIdx);
-    int battery = usb ? -1 : Ctl_BatteryOfPad(padIdx);   /* the pad's own power_supply (ctrl.h) */
-
-    float pad = boxH * 0.06f, gap = 6.0f;
-    float topH = usb ? 0.0f : boxH * 0.11f;
-    float botH = boxH * 0.13f;
-    float srcW = padNoticeTex.id ? (float)padNoticeTex.width : (float)PAD_NOTICE_CROP_W;
-    float srcH = padNoticeTex.id ? (float)padNoticeTex.height : (float)PAD_NOTICE_CROP_H;
-    float areaY = y + pad + topH + (topH > 0.0f ? gap : 0.0f);
-    float areaW = boxW - pad * 2.0f;
-    float areaH = (y + boxH - pad - tm.y - gap) - areaY - botH - gap;
-    if (areaH < 8.0f) areaH = 8.0f;
-    float scale = fminf(areaW / srcW, areaH / srcH);
-    float imgW = srcW * scale, imgH = srcH * scale;
-    Rectangle dest = {
-        x + (boxW - imgW) * 0.5f,
-        areaY + (areaH - imgH) * 0.5f,
-        imgW, imgH
-    };
-    if (!usb && topH > 0.0f) {
-        float ledsW = fminf(areaW * 0.55f, boxW * 0.42f);
-        PadNotice_DrawLeds((Rectangle){ x + (boxW - ledsW) * 0.5f, y + pad, ledsW, topH }, player);
-    }
-    if (padNoticeTex.id) {
-        DrawTexturePro(padNoticeTex,
-                       (Rectangle){ 0, 0, srcW, srcH },
-                       dest, (Vector2){ 0, 0 }, 0.0f, WHITE);
-    } else {
-        DrawRectangleRec(dest, (Color){ 210, 216, 218, 255 });
-        DrawRectangleLinesEx(dest, 2.0f, (Color){ 0, 140, 190, 255 });
-        const char *ph = padIdx >= 0 ? GetGamepadName(padIdx) : "N64";
-        Vector2 pm = MeasureTextEx(font, ph, fs, 2.0f);
-        DrawTextEx(font, ph,
-                   (Vector2){ dest.x + (imgW - pm.x) * 0.5f, dest.y + (imgH - pm.y) * 0.5f },
-                   fs, 2.0f, (Color){ 0, 140, 190, 255 });
-    }
+    const float k = StatusHudK(sw, sh), fs = 44.0f * k, midBot = sh - 61.0f * k;
+    Font f = slotFont.texture.id ? slotFont : font;
+    const char *name = padNoticeName[0] ? padNoticeName : T(S_PAD_CONTROLLER);
+    const char *text = padNoticePlayer > 0 ? TextFormat(T(S_PAD_CONNECTED_PLAYER), name, padNoticePlayer)
+                                           : TextFormat(T(S_PAD_CONNECTED), name);
+    Vector2 tm = MeasureTextEx(f, text, fs, 0.0f);
+    float iconW = 64.0f * k, iconH = 44.0f * k, gap = 16.0f * k;
+    float total = iconW + gap + tm.x, x = (sw - total) * 0.5f;
+    int type = 0;   /* CTRL_TYPE_GENERIC */
     {
-        float by = dest.y + imgH + gap;
-        float bh = (y + boxH - pad - tm.y - gap) - by;
-        if (bh < botH * 0.5f) { by = y + boxH - pad - tm.y - gap - botH; bh = botH; }
-        Rectangle slot = { x + boxW * 0.35f, by, boxW * 0.30f, bh };
-        if (usb) {
-            PadNotice_DrawUsb(slot, ink);
-        } else {
-            PadNotice_DrawBattery(slot, battery); /* -1 = empty outline */
-        }
+        int gp = Pad_N64Index();
+        if (gp >= 0) type = Ctl_TypeOfPad(gp);
     }
-    DrawTextEx(font, label,
-               (Vector2){ x + (boxW - tm.x) * 0.5f, y + boxH - pad - tm.y },
-               fs, 2.0f, ink);
+    Ctl_DrawType((Rectangle){ x, midBot - iconH * 0.5f, iconW, iconH }, type, false, MENU_BG);
+    StatusDrawText(f, text, x + iconW + gap, midBot, fs, STATUS_INK);
 }
 
 /* Repository entry that builds this game of the active system (same dir), or -1. */
@@ -8295,7 +8130,6 @@ static void FrontendArts_Unload(int keepIdx)
     }
     UnloadSystems();
     menuArtsParked = true;
-    PadNotice_Unload();
     RetroShots_Unload();
     SortPanel_Unload();
     SidebarIcons_Unload();
@@ -9751,7 +9585,6 @@ int main(int argc, char **argv) {
     Sfx_Init();
     Update_Start();
 
-    PadNotice_Load();
 
     int Count = 0;
     char FontPath[2048];   /* base-dir relative, so ./nso works from any cwd */
@@ -9888,21 +9721,6 @@ int main(int argc, char **argv) {
             } else if (menuBarFont.texture.id) {
                 UnloadFont(menuBarFont);
                 menuBarFont = (Font){ 0 };
-            }
-        }
-        statusPadN64Loaded = false;
-        statusPadN64 = (Texture2D){ 0 };
-        {
-            const char *padPath = GetDataPath("assets/images/ui/pad-n64.png");
-            if (FileExists(padPath)) {
-                Image padImg = LoadImage(padPath);
-                if (padImg.data) {
-                    statusPadN64 = LoadTextureFromImage(padImg);
-                    UnloadImage(padImg);
-                    statusPadN64Loaded = (statusPadN64.id != 0);
-                    if (statusPadN64Loaded)
-                        SetTextureFilter(statusPadN64, TEXTURE_FILTER_BILINEAR);
-                }
             }
         }
     }
@@ -10833,13 +10651,7 @@ int main(int argc, char **argv) {
     SysCursorTex_Unload();
     EnterFalloff_Unload();
     EnterGhost_Unload();
-    if (statusPadN64Loaded) {
-        UnloadTexture(statusPadN64);
-        statusPadN64 = (Texture2D){ 0 };
-        statusPadN64Loaded = false;
-    }
     PadUi_Unload();
-    PadNotice_Unload();
     RetroShots_Unload();
     UnloadBlurResources();
     CrtGeom_Unload();

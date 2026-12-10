@@ -104,7 +104,7 @@ typedef enum {
     /* game rewind caption bar (rewind.h) */
     S_RW_REWIND, S_RW_FF, S_RW_SUSPEND, S_RW_APPLY, S_RW_BACK,
     /* N64 controller connect pop-up */
-    S_PAD_N64_CONNECTED,
+    S_PAD_CONTROLLER, S_PAD_CONNECTED, S_PAD_CONNECTED_PLAYER,
     /* keep-alive: a game left running; confirm before closing it for another */
     S_LIVE_CLOSE,   /* "Close %s?" / "Fechar %s?" */
     S_LIVE_YES,
@@ -525,7 +525,9 @@ const char *const nso_strings[LANG_COUNT][S_COUNT] = {
         [S_RW_SUSPEND] = "Suspend Menu",
         [S_RW_APPLY] = "Apply",
         [S_RW_BACK] = "Back",
-        [S_PAD_N64_CONNECTED] = "N64 controller connected",
+        [S_PAD_CONTROLLER] = "Controller",
+        [S_PAD_CONNECTED] = "%s connected",
+        [S_PAD_CONNECTED_PLAYER] = "%s connected (Player %d)",
         [S_LIVE_CLOSE] = "Close %s?",
         [S_LIVE_YES] = "Yes",
         [S_LIVE_NO] = "No",
@@ -938,7 +940,9 @@ const char *const nso_strings[LANG_COUNT][S_COUNT] = {
         [S_RW_SUSPEND] = "Menu de suspensão",
         [S_RW_APPLY] = "Aplicar",
         [S_RW_BACK] = "Voltar",
-        [S_PAD_N64_CONNECTED] = "Controle N64 conectado",
+        [S_PAD_CONTROLLER] = "Controle",
+        [S_PAD_CONNECTED] = "%s conectado",
+        [S_PAD_CONNECTED_PLAYER] = "%s conectado (Jogador %d)",
         [S_LIVE_CLOSE] = "Fechar %s?",
         [S_LIVE_YES] = "Sim",
         [S_LIVE_NO] = "Não",

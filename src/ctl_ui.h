@@ -550,14 +550,14 @@ static int Ctl_Pads(int out[CTL_PADS]) {
  * yet), else its player. */
 static int Ctl_BarPlayer(int gp) {
     if (gp < 0 || gp >= CTL_PADS) return 0;
-    return ctlView == CTL_VIEW_GRIP ? ctlGripSlot[gp] : Ctl_PlayerOfPad(gp);
+    return ctlOpen && ctlView == CTL_VIEW_GRIP ? ctlGripSlot[gp] : Ctl_PlayerOfPad(gp);
 }
 
 /* The bottom bar's pads: the connected pads left to right in player order. In Change Grip/Order the pads
  * that took a slot come first in that order, the others after them in their current order. */
 static int Ctl_BarPads(int out[CTL_PADS]) {
     int base[CTL_PADS], n = Ctl_Pads(base), m = 0;
-    if (ctlView != CTL_VIEW_GRIP) {
+    if (!ctlOpen || ctlView != CTL_VIEW_GRIP) {
         for (int i = 0; i < n; i++) out[i] = base[i];
         return n;
     }
@@ -895,6 +895,41 @@ static void Ctl_DrawLeds(float cx, float y, float sq, float g, int player) {
         DrawRectangleRec((Rectangle){ x0 + (float)l * (sq + g), y, sq, sq }, Nso_PadPlayerLedOn(player, l + 1) ? STATUS_LED_ON : STATUS_LED_OFF);
 }
 
+/* One pad picture at one scale for all types: source pixels x `scale` (the home bar: its N64 picture at
+ * k), bottom-centred at (cx, bot). A type without a picture gets the generic glyph in a box of the N64
+ * picture's size. */
+static void Ctl_DrawTypeNative(float cx, float bot, float scale, int type, Color bg) {
+    Ctl_TypeTexLoad(type);
+    if (type > CTRL_TYPE_GENERIC && type < CTRL_TYPE_COUNT && ctlTypeTex[type].id) {
+        Texture2D t = ctlTypeTex[type];
+        float w = (float)t.width * scale, h = (float)t.height * scale;
+        DrawTexturePro(t, (Rectangle){ 0, 0, (float)t.width, (float)t.height },
+                       (Rectangle){ cx - w * 0.5f, bot - h, w, h }, (Vector2){ 0 }, 0.0f, WHITE);
+        return;
+    }
+    Ctl_TypeTexLoad(CTRL_TYPE_N64);
+    float w = (ctlTypeTex[CTRL_TYPE_N64].id ? (float)ctlTypeTex[CTRL_TYPE_N64].width : 78.0f) * scale;
+    float h = (ctlTypeTex[CTRL_TYPE_N64].id ? (float)ctlTypeTex[CTRL_TYPE_N64].height : 75.0f) * scale;
+    Ctl_DrawGeneric((Rectangle){ cx - w * 0.5f, bot - h, w, h }, MENU_BAR_ICON_COL, bg);
+}
+
+/* The bottom-left player bar, on every screen that has it (home, the Controllers screen): one mini pad
+ * with its own player lights per connected pad, left to right in player order (Ctl_BarPads). The first
+ * one is centred at cx0; the next follow it `step` apart. scale > 0: source pixels x scale for every
+ * picture (home); 0: fitted into the box (boxW x boxH, bottom at bot) as on the Controllers screen. */
+static void Ctl_DrawPlayerBar(float cx0, float bot, float boxW, float boxH, float step, float scale,
+                              float ledGap, float sq, float g, Color bg) {
+    int bp[CTL_PADS], bn = Ctl_BarPads(bp);
+    for (int i = 0; i < bn; i++) {
+        float cx = cx0 + (float)i * step;
+        int type = Ctl_TypeOfPad(bp[i]);
+        Ctl_DrawLeds(cx, bot - boxH - ledGap - sq, sq, g, Ctl_BarPlayer(bp[i]));
+        if (scale > 0.0f) Ctl_DrawTypeNative(cx, bot, scale, type, bg);
+        else Ctl_DrawType((Rectangle){ cx - boxW * 0.5f, bot - boxH, boxW, boxH }, type, false, bg);
+    }
+}
+
+
 /* A pad's battery: a rounded outline with a nub on the right, filled to its level. */
 static void Ctl_DrawBattery(float cx, float y, float k, int pct) {
     float w = 52.0f * k, h = 26.0f * k, th = fmaxf(1.0f, 2.5f * k), nubW = 4.0f * k, nubH = 11.0f * k;
@@ -1055,14 +1090,10 @@ static void Ctl_Draw(float sw, float sh) {
 
     {   /* bottom bar: the main controller (left); B Back, A OK */
         float midBot = sh - 61.0f * k, lfs = 44.0f * k, gs = 40.0f * k, x = sw - 97.0f * k;
-        int bp[CTL_PADS], bn = Ctl_BarPads(bp);
         DrawLineEx((Vector2){ left * 0.5f, sh - 120.0f * k }, (Vector2){ sw - left * 0.5f, sh - 120.0f * k }, 2.0f * k, CTL_LINE);
-        for (int i = 0; i < bn; i++) {   /* one mini pad with its player lights per connected pad, player order */
-            Rectangle ic0 = { left, sh - 92.0f * k, 120.0f * k, 76.0f * k };   /* player 1's place; the next ones follow it */
-            Rectangle ic = { ic0.x + (float)i * (ic0.width + tileGap), sh - 92.0f * k, 120.0f * k, 76.0f * k };
-            Ctl_DrawLeds(ic.x + ic.width * 0.5f, sh - 108.0f * k, 11.0f * k, 6.0f * k, Ctl_BarPlayer(bp[i]));
-            Ctl_DrawType(ic, Ctl_TypeOfPad(bp[i]), false, MENU_BG);
-        }
+        /* one mini pad with its player lights per connected pad, player order */
+        Ctl_DrawPlayerBar(left + 60.0f * k, sh - 16.0f * k, 120.0f * k, 76.0f * k, 120.0f * k + tileGap, 0.0f,
+                          5.0f * k, 11.0f * k, 6.0f * k, MENU_BG);
         x -= MeasureTextEx(f, T(S_CTL_OK), lfs, 0.0f).x;
         StatusDrawText(f, T(S_CTL_OK), x, midBot, lfs, STATUS_INK);
         x -= 15.0f * k + StatusMeasureCp(f, STATUS_A_GLYPH, gs).x;
