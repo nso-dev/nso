@@ -311,8 +311,9 @@ static inline void Bz_DoRemove(DbusConn *c, const char *mac, char *adapter, size
                                  (a HID driver's setup can take several seconds of retries) */
 #define BZ_INPUT_FAILED 8.0   /* seconds when the pad's HID device is there with no driver: its driver's
                                  setup failed (a failing setup gives up after ~5 s; a good one binds in ~1 s) */
-#define BZ_INPUT_TRIES  4     /* reconnects tried for one connection: a HID driver's setup can fail
-                                 intermittently (a timeout talking to the pad), a fresh connection retries it */
+#define BZ_INPUT_TRIES  1     /* reconnects tried for one connection with no HID device at all. One whose
+                                 driver setup failed is not reconnected: the pad has stopped answering
+                                 and powers down (BlueZ: "Host is down"), so a reconnect only drops it */
 
 typedef struct { char mac[18]; double since; int tries; bool reported; } BzWatch;
 
@@ -383,11 +384,11 @@ static inline void Bz_WatchDrop(BzWatch *w, int *n, int i)
 }
 
 /* Report to the Controllers screen (same path as a failed connect) and stderr. */
-static inline void Bz_ReportNoInput(const BtDev *d)
+static inline void Bz_ReportNoInput(const BtDev *d, const char *why)
 {
-    fprintf(stderr, "NSO: bluetooth input %s failed: connected, but no controller input appeared\n", d->mac);
+    fprintf(stderr, "NSO: bluetooth input %s failed: %s\n", d->mac, why);
     pthread_mutex_lock(&bz.mu);
-    Ctrl_Copy(bz.opErr, sizeof(bz.opErr), "connected, but no controller input appeared");
+    Ctrl_Copy(bz.opErr, sizeof(bz.opErr), why);
     Ctrl_Copy(bz.opName, sizeof(bz.opName), d->name);
     bz.op = BZ_OP_PAIR;
     bz.opResult = -1;
@@ -428,8 +429,16 @@ static inline void Bz_CheckInputs(DbusConn *c, BzWatch *w, int *wn)
             continue;
         }
         e = Bz_WatchFor(w, wn, d->mac);
-        if (!e || now - e->since < (Bz_HidUnboundIn("/sys/bus/hid/devices", d->mac) ? BZ_INPUT_FAILED : BZ_INPUT_WAIT))
+        bool unbound = Bz_HidUnboundIn("/sys/bus/hid/devices", d->mac);
+        if (!e || now - e->since < (unbound ? BZ_INPUT_FAILED : BZ_INPUT_WAIT)) continue;
+        if (unbound) {   /* left connected; the player is told what helps */
+            if (!e->reported) {
+                e->reported = true;
+                Bz_ReportNoInput(d, "connected, but the system could not set the controller up: "
+                                    "turn it off and on, or remove it and pair it again");
+            }
             continue;
+        }
         if (e->tries < BZ_INPUT_TRIES) {
             e->tries++;
             e->since = now;
@@ -439,7 +448,7 @@ static inline void Bz_CheckInputs(DbusConn *c, BzWatch *w, int *wn)
             Bz_Call(c, d->path, "org.bluez.Device1", "Connect", NULL, NULL, 30000, NULL, 0);
         } else if (!e->reported) {
             e->reported = true;
-            Bz_ReportNoInput(d);
+            Bz_ReportNoInput(d, "connected, but no controller input appeared");
         }
     }
 }
