@@ -286,12 +286,13 @@ On the main menu, Down moves to the dock: **Downloads** (the self-updater),
 **Cancel** (Cancel is the default).
 
 **Controllers** lists the keyboard and only the pads connected now (name, player LEDs,
-battery when Linux reports one). **Change Grip/Order**: each pad's first press takes the next
+a battery gauge under each pad when BlueZ or sysfs reports a level). **Change Grip/Order**: each pad's first press takes the next
 player slot; B ends it. The slot is saved per pad (`ctrl.<id>.player` in `config/nso.cfg`; the id
 is the Bluetooth address, else the USB port plus vendor/product) and feeds Mednafen ports 1-4,
 mupen64plus `Control1-4` and the embedded games. With no slot saved, player N is pad N as before.
-**Search for Controllers** runs `bluetoothctl` in the background (`tools/bt_scan.sh`, game pads
-first) and A pairs, trusts and connects the selected one (`tools/bt_pair.sh`). **Button Mapping**
+**Search for Controllers** talks to BlueZ itself over the system D-Bus (no external tools): it
+scans, lists only game pads, and A pairs, trusts and connects the selected one. Y on a paired or
+connected pad asks to confirm, then disconnects and removes (forgets) it. **Button Mapping**
 picks a pad and runs **Map Controller** (press each button when asked, no press in 6 seconds skips one;
 saved as `ctrl.<id>.map`; running it again starts over, skipping every prompt goes back to the defaults).
 That one mapping drives NSO's menus on every system and the games' buttons of every system. A pad's

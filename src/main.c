@@ -2715,6 +2715,8 @@ static Rectangle SystemTileRect(int i, float *radius) {
 enum { MENU_BAR_DL = 0, MENU_BAR_CTL = 1, MENU_BAR_PWR = 2 };   /* menuBarFocus */
 static bool ctlOpen;   /* the Controllers screen (ctl_ui.h) */
 static void Ctl_Draw(float sw, float sh);
+static void Ctl_DrawSmooth(float sw, float sh);
+static bool uiInRt;   /* drawing into an offscreen target already (the home cross-fade) */
 static int Ctl_PlayerOfPad(int gp);
 static int Ctl_BatteryOfPad(int gp);
 static int Ctl_N64Pad(void);
@@ -3308,7 +3310,7 @@ static void DrawSystemMenu(float offsetX) {
     DrawSystemMenuBar(offsetX, sw, sh, L);
     DrawSystemMenuHud(offsetX, sw, sh);
     if (powerDialogOpen) DrawPowerDialog(sw, sh);
-    if (ctlOpen) Ctl_Draw(sw, sh);
+    if (ctlOpen) Ctl_DrawSmooth(sw, sh);
 }
 
 /* Live pad profile + the existing info-bar close/open (INFO_BAR_FADE_SEC /
@@ -9426,11 +9428,15 @@ static void Home_CaptureUnderlay(void)
 static void Home_EnsureMenuRt(void)
 {
     int sw = GetScreenWidth(), sh = GetScreenHeight();
-    if (homeMenuRt.id && (homeMenuRt.texture.width != sw || homeMenuRt.texture.height != sh)) {
+    /* twice the screen (supersampled: MSAA does not reach a texture), or the screen size when that fails */
+    if (homeMenuRt.id && !(homeMenuRt.texture.width == sw * 2 && homeMenuRt.texture.height == sh * 2) &&
+        !(homeMenuRt.texture.width == sw && homeMenuRt.texture.height == sh)) {
         UnloadRenderTexture(homeMenuRt);
         homeMenuRt = (RenderTexture2D){ 0 };
     }
+    if (!homeMenuRt.id) homeMenuRt = LoadRenderTexture(sw * 2, sh * 2);
     if (!homeMenuRt.id) homeMenuRt = LoadRenderTexture(sw, sh);
+    if (homeMenuRt.id) SetTextureFilter(homeMenuRt.texture, TEXTURE_FILTER_BILINEAR);
 }
 
 static void Home_DrawXFade(float menuAlpha)
@@ -9451,7 +9457,12 @@ static void Home_DrawXFade(float menuAlpha)
         return;
     }
     BeginTextureMode(homeMenuRt);
+    rlPushMatrix();
+    rlScalef((float)homeMenuRt.texture.width / (float)sw, (float)homeMenuRt.texture.height / (float)sh, 1.0f);
+    uiInRt = true;
     DrawSystemMenu(0.0f);
+    uiInRt = false;
+    rlPopMatrix();
     EndTextureMode();
     DrawTexturePro(homeMenuRt.texture,
                    (Rectangle){ 0, 0, (float)homeMenuRt.texture.width, -(float)homeMenuRt.texture.height },
@@ -10723,6 +10734,7 @@ int main(int argc, char **argv) {
                 shotFrames++;
                 if (ctlOpen && ctlView == CTL_VIEW_BT) Ctl_BtPoll();
                 if (shotFrames >= (ctlOpen && ctlView == CTL_VIEW_BT ? 8 * FPS : ctlOpen ? FPS : 2)) {   /* a full frame is in the back buffer */
+                    rlDrawRenderBatchActive();   /* what is still batched (after an offscreen pass) */
                     TakeScreenshot(shot);
                     nsoQuit = true;
                 }
@@ -10810,7 +10822,8 @@ int main(int argc, char **argv) {
         statusNerdFont = (Font){ 0 };
         statusNerdLoaded = false;
     }
-    Ctl_BtStop();   /* no bluetoothctl left scanning */
+    Ctl_BtStop();   /* discovery off, the BlueZ worker ended */
+    Bz_Stop();
     if (menuBarFontLoaded) {
         UnloadFont(menuBarFont);
         menuBarFont = (Font){ 0 };

@@ -1,5 +1,5 @@
 /* ctrl.h - data of the Controllers screen (main.c draws it): the connected pads, a stable id per
- * pad, the player order, each pad's taught buttons and type, battery levels and bluetoothctl's output.
+ * pad, the player order, each pad's taught buttons and type, battery levels and the Bluetooth device record.
  *
  * A pad's id is its Bluetooth address (sysfs uniq), else its USB port (sysfs phys) plus vendor and
  * product, so two identical pads keep apart. Nothing is known about any model: config/nso.cfg holds
@@ -19,6 +19,9 @@
 
 #include <ctype.h>
 #include <dirent.h>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -156,60 +159,82 @@ static inline int Ctrl_ParseCapacity(const char *text)
     return (int)v;
 }
 
-static inline int Ctrl_CapacityIn(const char *dir)
+/* power_supply capacity_level (a pad that reports no percentage, e.g. only "Full"), as a percentage:
+ * the kernel's levels Critical / Low / Normal / High / Full; Unknown or anything else is -1. */
+static inline int Ctrl_ParseCapacityLevel(const char *text)
 {
-    char path[1040], v[32];
-    snprintf(path, sizeof(path), "%s/capacity", dir);
-    return Ctrl_ReadLine(path, v, sizeof(v)) ? Ctrl_ParseCapacity(v) : -1;
+    static const struct { const char *s; int pct; } lv[] = {
+        { "Critical", 5 }, { "Low", 25 }, { "Normal", 50 }, { "High", 75 }, { "Full", 100 },
+    };
+    size_t n;
+    if (!text) return -1;
+    n = strcspn(text, " \r\n");
+    for (size_t i = 0; i < sizeof(lv) / sizeof(lv[0]); i++)
+        if (strlen(lv[i].s) == n && !strncmp(text, lv[i].s, n)) return lv[i].pct;
+    return -1;
 }
 
-/* s without ':' / '-', lower case, contains the 12-digit mac. */
-static inline bool Ctrl_HasMac(const char *s, const char *mac)
+/* A small sysfs file under dirfd into out (trimmed by the caller's parser). */
+static inline bool Ctrl_ReadAt(int dirfd, const char *rel, char *out, size_t n)
 {
-    char b[512];
-    size_t o = 0;
-    for (; s && *s && o + 1 < sizeof(b); s++)
-        if (*s != ':' && *s != '-') b[o++] = (char)tolower((unsigned char)*s);
-    b[o] = '\0';
-    return mac && mac[0] && strstr(b, mac) != NULL;
+    int fd = openat(dirfd, rel, O_RDONLY);
+    ssize_t k;
+    if (fd < 0 || n < 2) { if (fd >= 0) close(fd); return false; }
+    k = read(fd, out, n - 1);
+    close(fd);
+    if (k <= 0) return false;
+    out[k] = '\0';
+    return true;
 }
 
-/* The battery of jsN: a power_supply under its HID device, else one in class/power_supply named
- * (or announcing in uevent) the pad's MAC. -1 when neither: the screen shows no battery. */
-static inline int Ctrl_BatteryRead(const char *root, int js, const char *uniq)
+/* The battery of jsN: a power_supply (with a capacity) of its input device or of a sysfs parent of it
+ * (the HID device, the USB interface / device it sits on): its capacity, else its capacity_level; found
+ * by following the device links, never
+ * by a name. The walk stops at a bus controller (subsystem pci or platform) and at the sysfs root, so
+ * the computer's own batteries are never reached. -1 when none. */
+static inline int Ctrl_BatteryRead(const char *root, int js)
 {
-    char dir[512], sub[1024], mac[13];
-    DIR *d;
-    struct dirent *e;
-    int cap = -1;
+    char path[512];
+    struct stat top, topDev, st;
+    int dfd, cap = -1;
     if (!root || !root[0]) root = "/sys";
-    snprintf(dir, sizeof(dir), "%s/class/input/js%d/device/device/power_supply", root, js);
-    if ((d = opendir(dir)) != NULL) {
-        while (cap < 0 && (e = readdir(d)) != NULL) {
-            if (e->d_name[0] == '.') continue;
-            snprintf(sub, sizeof(sub), "%s/%s", dir, e->d_name);
-            cap = Ctrl_CapacityIn(sub);
+    snprintf(path, sizeof(path), "%s/devices", root);
+    if (stat(root, &top) != 0) return -1;
+    if (stat(path, &topDev) != 0) topDev = top;
+    snprintf(path, sizeof(path), "%s/class/input/js%d/device", root, js);
+    if ((dfd = open(path, O_RDONLY | O_DIRECTORY)) < 0) return -1;   /* the link, followed */
+    for (int up = 0; up < 10 && cap < 0; up++) {
+        char sub[256];
+        ssize_t l;
+        int pfd, next;
+        if (fstat(dfd, &st) != 0 || (st.st_dev == top.st_dev && st.st_ino == top.st_ino)
+            || (st.st_dev == topDev.st_dev && st.st_ino == topDev.st_ino)) break;
+        if ((l = readlinkat(dfd, "subsystem", sub, sizeof(sub) - 1)) > 0) {
+            const char *base;
+            sub[l] = '\0';
+            base = strrchr(sub, '/');
+            base = base ? base + 1 : sub;
+            if (!strcmp(base, "pci") || !strcmp(base, "platform")) break;
         }
-        closedir(d);
-        if (cap >= 0) return cap;
-    }
-    if (!Ctrl_MacHex(uniq, mac)) return -1;
-    snprintf(dir, sizeof(dir), "%s/class/power_supply", root);
-    if ((d = opendir(dir)) == NULL) return -1;
-    while (cap < 0 && (e = readdir(d)) != NULL) {
-        char ue[512] = "";
-        if (e->d_name[0] == '.' || !strncmp(e->d_name, "BAT", 3) || !strncmp(e->d_name, "AC", 2)
-            || !strncmp(e->d_name, "ADP", 3) || !strncmp(e->d_name, "ucsi", 4)) continue;
-        snprintf(sub, sizeof(sub), "%s/%s/uevent", dir, e->d_name);
-        {
-            FILE *f = fopen(sub, "r");
-            if (f) { size_t n = fread(ue, 1, sizeof(ue) - 1, f); ue[n] = '\0'; fclose(f); }
+        if ((pfd = openat(dfd, "power_supply", O_RDONLY | O_DIRECTORY)) >= 0) {
+            DIR *d = fdopendir(pfd);
+            struct dirent *e;
+            if (!d) close(pfd);
+            while (d && cap < 0 && (e = readdir(d)) != NULL) {
+                char v[32];
+                if (e->d_name[0] == '.') continue;
+                snprintf(sub, sizeof(sub), "%.200s/capacity", e->d_name);
+                if (Ctrl_ReadAt(pfd, sub, v, sizeof(v))) cap = Ctrl_ParseCapacity(v);
+                snprintf(sub, sizeof(sub), "%.200s/capacity_level", e->d_name);
+                if (cap < 0 && Ctrl_ReadAt(pfd, sub, v, sizeof(v))) cap = Ctrl_ParseCapacityLevel(v);
+            }
+            if (d) closedir(d);
         }
-        if (!Ctrl_HasMac(e->d_name, mac) && !Ctrl_HasMac(ue, mac)) continue;
-        snprintf(sub, sizeof(sub), "%s/%s", dir, e->d_name);
-        cap = Ctrl_CapacityIn(sub);
+        next = openat(dfd, "..", O_RDONLY | O_DIRECTORY);
+        close(dfd);
+        if ((dfd = next) < 0) break;
     }
-    closedir(d);
+    if (dfd >= 0) close(dfd);
     return cap;
 }
 
@@ -258,7 +283,7 @@ static inline int Ctrl_Scan(const char *root, const int *js, char ids[][40], int
         snprintf(path, sizeof(path), "%s/class/input/js%d/device/phys", root, js[i]);
         Ctrl_ReadLine(path, d->phys, sizeof(d->phys));
         Ctrl_Uid(d->uniq, d->phys, ids[i], d->uid, sizeof(d->uid));
-        d->battery = Ctrl_BatteryRead(root, js[i], d->uniq);
+        d->battery = Ctrl_BatteryRead(root, js[i]);
         d->bus = Ctrl_SysHex(root, js[i], "id/bustype");
         d->vendor = Ctrl_SysHex(root, js[i], "id/vendor");
         d->product = Ctrl_SysHex(root, js[i], "id/product");
@@ -573,7 +598,7 @@ static inline int Ctrl_SdlN64Mapping(const CtrlDev *d, const char *taught, char 
 
 /* ---- the menus from raw js (a pad raylib cannot read as a gamepad) ---- */
 
-enum { CTRL_NAV_UP = 0, CTRL_NAV_DOWN, CTRL_NAV_LEFT, CTRL_NAV_RIGHT, CTRL_NAV_OK, CTRL_NAV_BACK, CTRL_NAV_START, CTRL_NAV_COUNT };
+enum { CTRL_NAV_UP = 0, CTRL_NAV_DOWN, CTRL_NAV_LEFT, CTRL_NAV_RIGHT, CTRL_NAV_OK, CTRL_NAV_BACK, CTRL_NAV_START, CTRL_NAV_Y, CTRL_NAV_COUNT };
 typedef struct { int kind, idx; } CtrlRaw;   /* jspad.h kinds: 1 button, 2 axis -, 3 axis +; 0 none */
 
 static inline CtrlRaw Ctrl_RawParse(const char *raw)
@@ -587,10 +612,11 @@ static inline CtrlRaw Ctrl_RawParse(const char *raw)
 }
 
 /* The js elements for menu navigation: what was taught, else D-pad buttons, the first hat or the
- * first stick, and the bottom / right face buttons (else js buttons 1 and 0). */
+ * first stick, the bottom / right face buttons (else js buttons 1 and 0), Start and the left face
+ * button (Y: remove in Search for Controllers). */
 static inline void Ctrl_RawNav(const CtrlCaps *c, const char *taught, CtrlRaw nav[CTRL_NAV_COUNT])
 {
-    static const char *const keys[CTRL_NAV_COUNT] = { "dpup", "dpdown", "dpleft", "dpright", "b", "a", "start" };
+    static const char *const keys[CTRL_NAV_COUNT] = { "dpup", "dpdown", "dpleft", "dpright", "b", "a", "start", "x" };
     static const int dpad[4] = { CTRL_BTN_DPAD_UP, CTRL_BTN_DPAD_DOWN, CTRL_BTN_DPAD_LEFT, CTRL_BTN_DPAD_RIGHT };
     int hy = Ctrl_HasAbs(c, CTRL_ABS_HAT0Y) ? CTRL_ABS_HAT0Y : CTRL_ABS_Y;
     int hx = Ctrl_HasAbs(c, CTRL_ABS_HAT0X) ? CTRL_ABS_HAT0X : CTRL_ABS_X;
@@ -602,8 +628,8 @@ static inline void Ctrl_RawNav(const CtrlCaps *c, const char *taught, CtrlRaw na
             int b = Ctrl_JsButtonOf(c, dpad[i]), a = Ctrl_JsAxisOf(c, i < 2 ? hy : hx);
             if (b >= 0) nav[i] = (CtrlRaw){ 1, b };
             else if (a >= 0) nav[i] = (CtrlRaw){ i % 2 ? 3 : 2, a };
-        } else if (i == CTRL_NAV_START) {
-            int b = Ctrl_JsButtonOf(c, CTRL_BTN_START);
+        } else if (i == CTRL_NAV_START || i == CTRL_NAV_Y) {   /* Y: the left face button (SDL "x") */
+            int b = Ctrl_JsButtonOf(c, i == CTRL_NAV_Y ? CTRL_BTN_WEST : CTRL_BTN_START);
             if (b >= 0) nav[i] = (CtrlRaw){ 1, b };
         } else {
             int b = Ctrl_JsButtonOf(c, i == CTRL_NAV_OK ? CTRL_BTN_EAST : CTRL_BTN_SOUTH);
@@ -920,13 +946,15 @@ static inline bool Ctrl_DbSave(const CtrlDb *db, const char *cfgPath)
     return ok;
 }
 
-/* ---- bluetoothctl ---- */
+/* ---- Bluetooth (bluez.h fills these from BlueZ) ---- */
 
-typedef struct { char mac[18], name[64]; bool gaming, paired, trusted, connected;
-                 bool pad;   /* a gamepad / joystick, from its Class, Appearance or Icon (Bt_Parse) */ } BtDev;
+typedef struct { char mac[18], name[64], path[128], adapter[64]; bool gaming, paired, trusted, connected;
+                 bool pad;      /* a gamepad / joystick, from its Class, Appearance or Icon */
+                 int battery;   /* BlueZ Battery1 percentage, -1 unknown */ } BtDev;
 
 static inline bool Bt_IsMac(const char *s)
 {
+    if (!s) return false;
     for (int i = 0; i < 17; i++) {
         if (i % 3 == 2) { if (s[i] != ':') return false; }
         else if (!isxdigit((unsigned char)s[i])) return false;
@@ -934,7 +962,7 @@ static inline bool Bt_IsMac(const char *s)
     return s[17] == '\0' || s[17] == ' ' || s[17] == '\n' || s[17] == '\r';
 }
 
-/* Bluetooth Class of Device (bluetoothctl "Class: 0x..."): major Peripheral (5) whose minor says joystick
+/* Bluetooth Class of Device (BlueZ Device1 Class): major Peripheral (5) whose minor says joystick
  * (bits 5-2 = 1) or gamepad (2); keyboards / pointing devices (minor bits 7-6) are not. */
 static inline bool Bt_ClassIsPad(unsigned cod)
 {
@@ -943,113 +971,12 @@ static inline bool Bt_ClassIsPad(unsigned cod)
     return (minor & 0x0f) == 0x01 || (minor & 0x0f) == 0x02;
 }
 
-/* GAP Appearance (bluetoothctl "Appearance: 0x..." when it prints it): 0x03C3 joystick, 0x03C4 gamepad. */
+/* GAP Appearance (BlueZ Device1 Appearance, LE devices): 0x03C3 joystick, 0x03C4 gamepad. */
 static inline bool Bt_AppearanceIsPad(unsigned appearance)
 {
     return appearance == 0x03c3 || appearance == 0x03c4;
 }
 
-/* `bluetoothctl devices` lines ("Device <mac> <name>") and `bluetoothctl info` blocks (Name, Icon,
- * Class, Appearance, Paired, Trusted, Connected). Only gamepads / joysticks are returned: Icon input-gaming,
- * a Peripheral Class with the joystick / gamepad minor, or the joystick / gamepad Appearance; a device with
- * none of these is left out. Returns the count. */
-#define BT_PARSE_MAX 128   /* bluetoothctl devices read before the gamepad filter */
-static int Bt_ParseAll(const char *text, BtDev *out, int max)
-{
-    int n = 0, cur = -1;
-    const char *p = text;
-    while (p && *p) {
-        const char *nl = strchr(p, '\n');
-        size_t len = nl ? (size_t)(nl - p) : strlen(p);
-        char line[256];
-        size_t o = 0;
-        for (size_t i = 0; i < len && o + 1 < sizeof(line); i++) {   /* drop colour codes and \r */
-            if (p[i] == 27) { while (i < len && p[i] != 'm') i++; continue; }
-            if (p[i] != '\r') line[o++] = p[i];
-        }
-        line[o] = '\0';
-        const char *s = line;
-        while (*s == ' ' || *s == '\t') s++;
-        if (!strncmp(s, "Device ", 7) && Bt_IsMac(s + 7)) {
-            char mac[18];
-            memcpy(mac, s + 7, 17);
-            mac[17] = '\0';
-            for (int i = 0; i < 17; i++) mac[i] = (char)toupper((unsigned char)mac[i]);
-            cur = -1;
-            for (int i = 0; i < n; i++) if (!strcmp(out[i].mac, mac)) cur = i;
-            if (cur < 0 && n < max) {
-                cur = n++;
-                memset(&out[cur], 0, sizeof(out[cur]));
-                Ctrl_Copy(out[cur].mac, sizeof(out[cur].mac), mac);
-            }
-            if (cur >= 0 && s[24] == ' ' && s[25] && s[25] != '(' && !out[cur].name[0])
-                Ctrl_Copy(out[cur].name, sizeof(out[cur].name), s + 25);
-        } else if (cur >= 0 && s == line + 0 && line[0] != '\t' && line[0] != ' ') {
-            cur = -1;   /* an unindented line ends the info block */
-        } else if (cur >= 0) {
-            BtDev *d = &out[cur];
-            if (!strncmp(s, "Name: ", 6)) Ctrl_Copy(d->name, sizeof(d->name), s + 6);
-            else if (!strncmp(s, "Alias: ", 7) && !d->name[0]) Ctrl_Copy(d->name, sizeof(d->name), s + 7);
-            else if (!strncmp(s, "Icon: ", 6)) { d->gaming = !strncmp(s + 6, "input-gaming", 12); if (d->gaming) d->pad = true; }
-            else if (!strncmp(s, "Class: ", 7)) { if (Bt_ClassIsPad((unsigned)strtoul(s + 7, NULL, 0))) d->pad = true; }
-            else if (!strncmp(s, "Appearance: ", 12)) { if (Bt_AppearanceIsPad((unsigned)strtoul(s + 12, NULL, 0))) d->pad = true; }
-            else if (!strncmp(s, "Paired: ", 8)) d->paired = !strncmp(s + 8, "yes", 3);
-            else if (!strncmp(s, "Trusted: ", 9)) d->trusted = !strncmp(s + 9, "yes", 3);
-            else if (!strncmp(s, "Connected: ", 11)) d->connected = !strncmp(s + 11, "yes", 3);
-        }
-        p = nl ? nl + 1 : NULL;
-    }
-    for (int i = 1; i < n; i++) {   /* stable: game pads first */
-        BtDev t = out[i];
-        int j = i;
-        while (j > 0 && t.gaming && !out[j - 1].gaming) { out[j] = out[j - 1]; j--; }
-        out[j] = t;
-    }
-    for (int i = 0; i < n;) {   /* only gamepads / joysticks: others and devices without such info are left out */
-        if (out[i].pad) { i++; continue; }
-        memmove(&out[i], &out[i + 1], sizeof(out[0]) * (size_t)(n - i - 1));
-        n--;
-    }
-    return n;
-}
-
-/* Bt_ParseAll into a buffer of its own, then the first `max` gamepads go to out: devices that are not
- * gamepads never take a place in the list. */
-static inline int Bt_Parse(const char *text, BtDev *out, int max)
-{
-    BtDev *all;
-    int n, m;
-    if (max <= 0) return 0;
-    all = malloc(sizeof(*all) * BT_PARSE_MAX);
-    if (!all) return 0;
-    n = Bt_ParseAll(text, all, BT_PARSE_MAX);
-    m = n < max ? n : max;
-    memcpy(out, all, sizeof(*out) * (size_t)m);
-    free(all);
-    for (int i = 0; i < m; i++) if (!out[i].name[0]) Ctrl_Copy(out[i].name, sizeof(out[i].name), out[i].mac);
-    return m;
-}
-
 enum { BT_STEP_NONE = 0, BT_STEP_PAIR, BT_STEP_TRUST, BT_STEP_CONNECT };
-
-/* The pairing script's log (main.c): its last "STEP pair|trust|connect" and its "RESULT ok|fail"
- * (*result 1 / -1, 0 while running). */
-static inline void Bt_ParseProgress(const char *text, int *step, int *result)
-{
-    const char *p = text;
-    *step = BT_STEP_NONE;
-    *result = 0;
-    while (p && *p) {
-        if (!strncmp(p, "STEP ", 5)) {
-            if (!strncmp(p + 5, "pair", 4)) *step = BT_STEP_PAIR;
-            else if (!strncmp(p + 5, "trust", 5)) *step = BT_STEP_TRUST;
-            else if (!strncmp(p + 5, "connect", 7)) *step = BT_STEP_CONNECT;
-        } else if (!strncmp(p, "RESULT ", 7)) {
-            *result = !strncmp(p + 7, "ok", 2) ? 1 : -1;
-        }
-        p = strchr(p, '\n');
-        if (p) p++;
-    }
-}
 
 #endif /* NSO_CTRL_H */

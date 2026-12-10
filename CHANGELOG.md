@@ -4,6 +4,20 @@ All notable changes to NSO. Newest first. Versions follow the Git tags.
 
 ## [Unreleased]
 
+- **Controllers: remove a pad, built-in Bluetooth.** Search for Controllers now talks to BlueZ
+  over the system D-Bus from C (a small client: auth, marshalling, discovery, Pair / Trust /
+  Connect, a NoInputNoOutput agent, on a worker thread so the UI never waits);
+  `tools/bt_scan.sh` and `tools/bt_pair.sh` (bluetoothctl) are gone. Y on a paired or connected
+  pad asks "Remove …?" (Remove / Cancel, Cancel first) and then disconnects and removes it; the
+  "Y Remove" hint shows only then (EN / PT).
+- **Controllers: battery gauge.** A light-grey battery outline with a nub, filled to the level,
+  under each pad tile: BlueZ Battery1, else the pad's sysfs power_supply (capacity, else
+  capacity_level). Nothing is drawn when the level is unknown.
+- **Controllers: layout.** Section titles (Console, Controllers) centred over their tiles, a thin
+  line between the sections, slightly smaller pad icons, thin separators under the option rows
+  and a thin divider between the tiles and the options. The screen is drawn supersampled (2x)
+  so its edges are smooth even without MSAA (Xvfb), and the home cross-fade's offscreen menu is
+  supersampled too.
 - **Status panel: tabs with Left / Right.** Left / Right (keyboard arrows, pad d-pad or stick on
   the nav pad) go to the previous / next tab shown (hidden tabs skipped), stopping at the ends
   like the system row. Y no longer changes tabs, and the "Y Change tabs" item is gone from the
@@ -16,7 +30,7 @@ All notable changes to NSO. Newest first. Versions follow the Git tags.
 - **Controllers screen.** A controller icon between Downloads and Power opens it: the
   keyboard and only the connected pads (player LEDs, battery when reported), Change
   Grip/Order (saved per pad, used by Mednafen ports 1-4, mupen64plus Control1-4 and the
-  embedded games), Search for Controllers (bluetoothctl pair / trust / connect) and
+  embedded games), Search for Controllers (pair / trust / connect) and
   Button Mapping (Controller, Map Controller).
   A pad's type is detected from the name it reports, matched as whole words against
   NSO's own system names (SNES is not NES); undetected pads show the dock's controller

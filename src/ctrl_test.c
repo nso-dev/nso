@@ -2,7 +2,7 @@
 #define _POSIX_C_SOURCE 200809L
 #endif
 /* ctrl_test.c - Controllers screen data: ids, Mednafen duplicates, sysfs scan and battery, pad
- * matching, player order, ctrl.* config, mappings from capabilities, bluetoothctl output. Fake sysfs trees under mkdtemp. */
+ * matching, player order, ctrl.* config, mappings from capabilities, Bluetooth game pad classes. Fake sysfs trees under mkdtemp. */
 #define LANG_IMPLEMENTATION
 #include "ctrl.h"
 #include "padmap.h"
@@ -81,17 +81,19 @@ int main(void)
     /* capacity text */
     CHECK(Ctrl_ParseCapacity("87\n") == 87 && Ctrl_ParseCapacity("0") == 0 && Ctrl_ParseCapacity("100") == 100);
     CHECK(Ctrl_ParseCapacity("") == -1 && Ctrl_ParseCapacity("101") == -1 && Ctrl_ParseCapacity("-3") == -1);
+    CHECK(Ctrl_ParseCapacityLevel("Full\n") == 100 && Ctrl_ParseCapacityLevel("Low") == 25 && Ctrl_ParseCapacityLevel("Critical") == 5);
+    CHECK(Ctrl_ParseCapacityLevel("Unknown") == -1 && Ctrl_ParseCapacityLevel("Fullx") == -1 && Ctrl_ParseCapacityLevel(NULL) == -1);
     CHECK(Ctrl_ParseCapacity("Full") == -1 && Ctrl_ParseCapacity(NULL) == -1 && Ctrl_ParseCapacity("5x") == -1);
 
-    /* sysfs: two equal Bluetooth pads (one with a battery under its HID device, one named by MAC in
-     * class/power_supply) and a USB pad without a battery */
+    /* sysfs: two equal Bluetooth pads (one with a battery under its HID device, one under a parent of
+     * that) and a USB pad whose only power_supply is past a pci device (not its battery) */
     {
         char root[] = "/tmp/nso-ctrl-test-XXXXXX";
         CHECK(mkdtemp(root) != NULL);
         Put(root, "class/input/js0/device/name", "Pad One\n");
         Put(root, "class/input/js0/device/uniq", "aa:bb:cc:00:11:22\n");
         Put(root, "class/input/js0/device/phys", "aa:bb:cc:99:99:99\n");
-        Put(root, "class/input/js0/device/device/power_supply/pad_battery_0/capacity", "75\n");
+        Put(root, "class/input/js0/power_supply/pad_battery_0/capacity", "75\n");
         Put(root, "class/input/js0/device/id/bustype", "0005\n");
         Put(root, "class/input/js0/device/id/vendor", "1234\n");
         Put(root, "class/input/js0/device/id/product", "abcd\n");
@@ -100,12 +102,19 @@ int main(void)
         Put(root, "class/input/js0/device/capabilities/abs", "30000\n");
         Put(root, "class/input/js1/device/name", "Pad One\n");
         Put(root, "class/input/js1/device/uniq", "aa:bb:cc:00:33:44\n");
+        Put(root, "class/input/power_supply/hid-battery/capacity_level", "Low\n");
         Put(root, "class/power_supply/BAT0/capacity", "50\n");
-        Put(root, "class/power_supply/hid-aa:bb:cc:00:33:44-battery/capacity", "30\n");
         Put(root, "class/input/js3/device/name", "Pad Two\n");
         Put(root, "class/input/js3/device/uniq", "\n");
         Put(root, "class/input/js3/device/phys", "usb-0000:05:00.3-2/input0\n");
-        Put(root, "class/power_supply/ps-controller-battery-aa:bb:cc:dd:ee:ff/capacity", "90\n");
+        {   /* js3's parent is a pci device: its power_supply is not the pad's */
+            char l[1100], t[1100];
+            snprintf(l, sizeof(l), "%s/class/input/js3/subsystem", root);
+            snprintf(t, sizeof(t), "%s/bus/pci", root);
+            Put(root, "bus/pci/drivers/x", "\n");
+            CHECK(symlink(t, l) == 0);
+        }
+        Put(root, "class/input/js3/power_supply/AC/capacity", "90\n");
         int js[3] = { 0, 1, 3 };
         char ids[3][40] = { "00051234abcd00010004000d00000000", "00051234abcd00010004000d00000000",
                             "00035678ef0101140008000b00000000" };
@@ -113,15 +122,19 @@ int main(void)
         int n = Ctrl_Scan(root, js, ids, 3, devs);
         CHECK(n == 3);
         CHECK(!strcmp(devs[0].name, "Pad One") && !strcmp(devs[0].uid, "aabbcc001122") && devs[0].battery == 75);
-        CHECK(!strcmp(devs[1].uid, "aabbcc003344") && devs[1].battery == 30);
+        CHECK(!strcmp(devs[1].uid, "aabbcc003344") && devs[1].battery == 25);
         CHECK(!strcmp(devs[1].joyId, "00051234abcd00010004000d00000001"));   /* Mednafen's second one */
         CHECK(!strcmp(devs[0].joyId, "00051234abcd00010004000d00000000"));
         CHECK(devs[2].js == 3 && devs[2].battery == -1 && !strcmp(devs[2].uid, "usb-0000-05-00-3-2-input0-5678ef01"));
         CHECK(devs[0].bus == 5 && devs[0].vendor == 0x1234 && devs[0].product == 0xabcd && devs[0].version == 1);
         CHECK(Ctrl_HasKey(&devs[0].caps, CTRL_BTN_SOUTH) && !Ctrl_HasKey(&devs[0].caps, 0x132) && Ctrl_HasAbs(&devs[0].caps, CTRL_ABS_HAT0Y));
         CHECK(!Ctrl_HasAbs(&devs[1].caps, CTRL_ABS_X) && devs[1].vendor == 0);
-        CHECK(Ctrl_BatteryRead(root, 9, "") == -1);
-        CHECK(Ctrl_BatteryRead(root, 9, "aa:bb:cc:dd:ee:ff") == 90);
+        CHECK(Ctrl_BatteryRead(root, 9) == -1);
+        {   /* RmTree would follow the link */
+            char l[1100];
+            snprintf(l, sizeof(l), "%s/class/input/js3/subsystem", root);
+            CHECK(unlink(l) == 0);
+        }
 
         /* raylib pads -> devices: a unique name; two equal names in js order (a guess) unless a press told */
         {
@@ -393,56 +406,8 @@ int main(void)
         CHECK(rmdir(dir) == 0);
     }
 
-    /* bluetoothctl: devices list + info blocks; game pads first */
+    /* Search for Controllers: only gamepads / joysticks, from Class or Appearance (bluez.h, dbus_test.c) */
     {
-        BtDev bt[8];
-        const char *text =
-            "Device AA:BB:CC:77:88:99 AirPods\n"
-            "Device AA:BB:CC:00:11:22 Pad One\n"
-            "Device AA:BB:CC:77:88:99 (public)\n"
-            "\tName: AirPods\n\tIcon: audio-headset\n\tPaired: yes\n\tConnected: no\n"
-            "Device AA:BB:CC:00:11:22 (public)\n"
-            "\tName: Pad One\n\tAlias: Pad One\n\tClass: 0x00000000 (0)\n\tIcon: input-gaming\n"
-            "\tPaired: yes\n\tBonded: yes\n\tTrusted: yes\n\tConnected: no\n"
-            "\x1b[0;94m[bluetooth]\x1b[0m# Device aa:bb:cc:dd:ee:ff\n"
-            "Device 11:22:33:44:55:66 (random)\n\tIcon: input-gaming\n";
-        int n = Bt_Parse(text, bt, 8);
-        CHECK(n == 2);   /* the headset is not a gamepad: left out */
-        CHECK(!strcmp(bt[0].mac, "AA:BB:CC:00:11:22") && bt[0].gaming && bt[0].paired && bt[0].trusted && !bt[0].connected);
-        CHECK(!strcmp(bt[0].name, "Pad One"));
-        CHECK(!strcmp(bt[1].mac, "11:22:33:44:55:66") && bt[1].gaming && !strcmp(bt[1].name, "11:22:33:44:55:66"));
-        CHECK(Bt_Parse("", bt, 8) == 0 && Bt_Parse("Device zz\n", bt, 8) == 0);
-        CHECK(Bt_Parse(text, bt, 1) == 1);
-
-        int step, result;
-        Bt_ParseProgress("STEP pair\nAttempting to pair\nPairing successful\nSTEP trust\n", &step, &result);
-        CHECK(step == BT_STEP_TRUST && result == 0);
-        Bt_ParseProgress("STEP pair\nSTEP trust\nSTEP connect\nConnection successful\nRESULT ok\n", &step, &result);
-        CHECK(step == BT_STEP_CONNECT && result == 1);
-        Bt_ParseProgress("STEP pair\nFailed to pair: org.bluez.Error.AuthenticationFailed\nRESULT fail\n", &step, &result);
-        CHECK(step == BT_STEP_PAIR && result == -1);
-        Bt_ParseProgress("", &step, &result);
-        CHECK(step == BT_STEP_NONE && result == 0);
-    }
-
-    /* Search for Controllers: only gamepads / joysticks, from Class, Appearance or Icon */
-    {
-        BtDev bt[8];
-        const char *text =
-            "Device C8:91:43:5E:CC:EB (public)\n\tName: SNES Controller\n\tClass: 0x00000508 (1288)\n\tIcon: input-gaming\n"
-            "Device E4:17:D8:9D:E2:06 (public)\n\tName: N64 Controller\n\tClass: 0x00002508 (9480)\n"
-            "Device AA:00:00:00:00:01 (public)\n\tName: Joystick\n\tClass: 0x00000504 (1284)\n"
-            "Device AA:00:00:00:00:02 (public)\n\tName: LE Pad\n\tAppearance: 0x03c4 (964)\n"
-            "Device AA:00:00:00:00:03 (public)\n\tName: Keyboard\n\tClass: 0x00000540 (1344)\n\tIcon: input-keyboard\n"
-            "Device AA:00:00:00:00:04 (public)\n\tName: Mouse\n\tClass: 0x00000580 (1408)\n\tIcon: input-mouse\n"
-            "Device C0:B2:2F:82:DF:DA (public)\n\tName: AirPods\n\tClass: 0x00240418 (2360344)\n\tIcon: audio-headphones\n"
-            "Device AA:00:00:00:00:05 (public)\n\tName: Phone\n\tClass: 0x005a020c (5898764)\n\tIcon: phone\n"
-            "Device D7:CB:80:91:E4:77\n\tPaired: no\n"
-            "Device AA:00:00:00:00:06 (public)\n\tName: HID thing\n\tUUID: Human Interface Device (00001124-0000-1000-8000-00805f9b34fb)\n";
-        int n = Bt_Parse(text, bt, 8);
-        CHECK(n == 4);
-        CHECK(!strcmp(bt[0].name, "SNES Controller") && !strcmp(bt[1].name, "N64 Controller"));
-        CHECK(!strcmp(bt[2].name, "Joystick") && !strcmp(bt[3].name, "LE Pad"));
         CHECK(Bt_ClassIsPad(0x508) && Bt_ClassIsPad(0x2508) && Bt_ClassIsPad(0x504));
         CHECK(!Bt_ClassIsPad(0x540) && !Bt_ClassIsPad(0x580) && !Bt_ClassIsPad(0x240418) && !Bt_ClassIsPad(0));
         CHECK(Bt_AppearanceIsPad(0x03c3) && Bt_AppearanceIsPad(0x03c4) && !Bt_AppearanceIsPad(0x03c1) && !Bt_AppearanceIsPad(0));

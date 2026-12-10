@@ -1,0 +1,386 @@
+/* bluez.h - Bluetooth for the Controllers screen through BlueZ on the system bus (dbus.h): the
+ * device list (ObjectManager.GetManagedObjects: Device1 and Battery1), discovery (Adapter1
+ * StartDiscovery / StopDiscovery), pairing (Device1 Pair, Trusted = true, Connect, with NSO as a
+ * NoInputNoOutput agent) and removal (Device1 Disconnect, Adapter1 RemoveDevice).
+ * One worker thread owns the connection, so the screen never waits on the bus: Bz_Start / Bz_Stop
+ * with the screen, requests (Bz_Scan, Bz_Pair, Bz_Remove) are taken by the worker, results are copied
+ * out under a lock (Bz_Devices, Bz_Op, Bz_Battery). A device is a game pad when BlueZ says so (Icon
+ * input-gaming, a joystick / gamepad Class of Device or Appearance: ctrl.h Bt_ClassIsPad /
+ * Bt_AppearanceIsPad). Bz_ParseObjects is pure (dbus_test.c). */
+#ifndef NSO_BLUEZ_H
+#define NSO_BLUEZ_H
+
+#include <pthread.h>
+#include <strings.h>
+#include "ctrl.h"
+#include "dbus.h"
+
+#define BZ_MAX 64                 /* BlueZ devices kept (game pads or not) */
+#define BZ_AGENT "/nso/agent"
+enum { BZ_OP_NONE = 0, BZ_OP_PAIR, BZ_OP_REMOVE };
+
+/* GetManagedObjects' body (a{oa{sa{sv}}}) into out (every Device1, its Battery1 percentage or -1);
+ * the first adapter's path and Powered. Returns the device count, -1 when the body is malformed. */
+static inline int Bz_ParseObjects(DbusR *r, const char *sig, BtDev *out, int max, char *adapter, size_t an, bool *powered)
+{
+    size_t end1;
+    int n = 0;
+    if (adapter && an) adapter[0] = '\0';
+    if (powered) *powered = false;
+    if (!sig || strcmp(sig, "a{oa{sa{sv}}}") != 0) return -1;
+    Dbus_RArray(r, 8, &end1);
+    while (!r->err && r->pos < end1) {
+        BtDev d = { 0 };
+        bool isDev = false, isAdapter = false, adPowered = false;
+        char icon[32] = "", alias[64] = "";
+        unsigned cls = 0, app = 0;
+        size_t end2;
+        d.battery = -1;
+        Dbus_RPad(r, 8);
+        Ctrl_Copy(d.path, sizeof(d.path), Dbus_RStr(r));
+        Dbus_RArray(r, 8, &end2);
+        while (!r->err && r->pos < end2) {
+            const char *iface;
+            size_t end3;
+            Dbus_RPad(r, 8);
+            iface = Dbus_RStr(r);
+            bool dev = !strcmp(iface, "org.bluez.Device1"), bat = !strcmp(iface, "org.bluez.Battery1");
+            bool ad = !strcmp(iface, "org.bluez.Adapter1");
+            if (dev) isDev = true;
+            if (ad) isAdapter = true;
+            Dbus_RArray(r, 8, &end3);
+            while (!r->err && r->pos < end3) {
+                const char *key;
+                DbusVal v;
+                Dbus_RPad(r, 8);
+                key = Dbus_RStr(r);
+                Dbus_RVariant(r, &v);
+                if (r->err) break;
+                if (dev) {
+                    if (!strcmp(key, "Address") && v.s) Ctrl_Copy(d.mac, sizeof(d.mac), v.s);
+                    else if (!strcmp(key, "Name") && v.s) Ctrl_Copy(d.name, sizeof(d.name), v.s);
+                    else if (!strcmp(key, "Alias") && v.s) Ctrl_Copy(alias, sizeof(alias), v.s);
+                    else if (!strcmp(key, "Icon") && v.s) Ctrl_Copy(icon, sizeof(icon), v.s);
+                    else if (!strcmp(key, "Adapter") && v.s) Ctrl_Copy(d.adapter, sizeof(d.adapter), v.s);
+                    else if (!strcmp(key, "Class") && v.t == 'u') cls = (unsigned)v.u;
+                    else if (!strcmp(key, "Appearance") && v.t == 'q') app = (unsigned)v.u;
+                    else if (!strcmp(key, "Paired") && v.t == 'b') d.paired = v.u != 0;
+                    else if (!strcmp(key, "Trusted") && v.t == 'b') d.trusted = v.u != 0;
+                    else if (!strcmp(key, "Connected") && v.t == 'b') d.connected = v.u != 0;
+                } else if (bat) {
+                    if (!strcmp(key, "Percentage") && v.t == 'y' && v.u <= 100) d.battery = (int)v.u;
+                } else if (ad) {
+                    if (!strcmp(key, "Powered") && v.t == 'b') adPowered = v.u != 0;
+                }
+            }
+        }
+        if (r->err) break;
+        if (isAdapter && adapter && an && !adapter[0]) {
+            Ctrl_Copy(adapter, an, d.path);
+            if (powered) *powered = adPowered;
+        }
+        if (!isDev || !Bt_IsMac(d.mac) || n >= max) continue;
+        if (!d.name[0]) Ctrl_Copy(d.name, sizeof(d.name), alias[0] ? alias : d.mac);
+        d.gaming = !strcmp(icon, "input-gaming");
+        d.pad = d.gaming || Bt_ClassIsPad(cls) || Bt_AppearanceIsPad(app);
+        out[n++] = d;
+    }
+    return r->err ? -1 : n;
+}
+
+/* ---- the worker ---- */
+
+static struct {
+    pthread_t th;
+    pthread_mutex_t mu;
+    bool running;
+    volatile bool stop;
+    /* requests (mu) */
+    bool wantScan;
+    char pairMac[18], removeMac[18];
+    /* results (mu) */
+    BtDev dev[BZ_MAX];
+    int n;
+    bool missing, listed;
+    int op, opResult;          /* BZ_OP_*, 0 running / 1 ok / -1 failed */
+    int opStep;                /* BT_STEP_* while pairing */
+    unsigned opSeq;            /* +1 when an operation ends */
+    char opName[64];
+} bz = { .mu = PTHREAD_MUTEX_INITIALIZER };
+
+/* The agent: pairing needs no PIN or passkey on a NoInputNoOutput agent; confirmations and
+ * authorizations are accepted (the player chose the device), PIN / passkey requests refused. */
+static inline void Bz_OnMsg(DbusConn *c, const DbusMsg *m, void *ctx)
+{
+    (void)ctx;
+    if (m->type != DBUS_CALL) return;
+    if (Dbus_Is(m->path, BZ_AGENT) && Dbus_Is(m->iface, "org.bluez.Agent1")) {
+        if (Dbus_Is(m->member, "RequestPinCode") || Dbus_Is(m->member, "RequestPasskey"))
+            Dbus_Reply(c, m, "org.bluez.Error.Rejected", NULL, NULL);
+        else
+            Dbus_Reply(c, m, NULL, NULL, NULL);
+        return;
+    }
+    Dbus_Reply(c, m, "org.freedesktop.DBus.Error.UnknownMethod", NULL, NULL);
+}
+
+/* A BlueZ method call: true on a normal reply. err (optional) gets the error name. */
+static inline bool Bz_Call(DbusConn *c, const char *path, const char *iface, const char *member, const char *sig,
+                    const DbusW *body, int ms, char *err, size_t en)
+{
+    DbusMsg r;
+    unsigned char *b = Dbus_Call(c, "org.bluez", path, iface, member, sig, body, ms, &bz.stop, Bz_OnMsg, NULL, &r);
+    bool ok = b && r.type == DBUS_RETURN;
+    if (err && en) Ctrl_Copy(err, en, b && r.error ? r.error : b ? "" : "timeout");
+    free(b);
+    return ok;
+}
+
+static inline bool Bz_SetBool(DbusConn *c, const char *path, const char *iface, const char *prop, bool v)
+{
+    DbusW w = { 0 };
+    bool ok;
+    Dbus_WStr(&w, iface);
+    Dbus_WStr(&w, prop);
+    Dbus_WSig(&w, "b");
+    Dbus_WBool(&w, v);
+    ok = !w.err && Bz_Call(c, path, "org.freedesktop.DBus.Properties", "Set", "ssv", &w, 5000, NULL, 0);
+    Dbus_WFree(&w);
+    return ok;
+}
+
+static inline bool Bz_CallPath(DbusConn *c, const char *path, const char *iface, const char *member, const char *arg, int ms)
+{
+    DbusW w = { 0 };
+    bool ok;
+    Dbus_WStr(&w, arg);
+    ok = !w.err && Bz_Call(c, path, iface, member, "o", &w, ms, NULL, 0);
+    Dbus_WFree(&w);
+    return ok;
+}
+
+/* The device list into bz (and the adapter). */
+static inline bool Bz_Refresh(DbusConn *c, char *adapter, size_t an, bool *powered)
+{
+    DbusMsg r;
+    BtDev *tmp = malloc(sizeof(BtDev) * BZ_MAX);
+    unsigned char *b;
+    int n = -1;
+    if (!tmp) return false;
+    b = Dbus_Call(c, "org.bluez", "/", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects", NULL, NULL,
+                  5000, &bz.stop, Bz_OnMsg, NULL, &r);
+    if (b && r.type == DBUS_RETURN) n = Bz_ParseObjects(&r.body, r.sig, tmp, BZ_MAX, adapter, an, powered);
+    free(b);
+    pthread_mutex_lock(&bz.mu);
+    if (n >= 0) {
+        memcpy(bz.dev, tmp, sizeof(BtDev) * (size_t)n);
+        bz.n = n;
+        bz.listed = true;
+        bz.missing = !adapter[0];   /* BlueZ runs, no adapter */
+    } else if (b) {
+        bz.missing = true;          /* no BlueZ on the bus */
+    }
+    pthread_mutex_unlock(&bz.mu);
+    free(tmp);
+    return n >= 0;
+}
+
+static inline bool Bz_Find(const char *mac, BtDev *d)
+{
+    bool found = false;
+    pthread_mutex_lock(&bz.mu);
+    for (int i = 0; i < bz.n && !found; i++) if (!strcasecmp(bz.dev[i].mac, mac)) { *d = bz.dev[i]; found = true; }
+    pthread_mutex_unlock(&bz.mu);
+    return found;
+}
+
+static inline void Bz_OpEnd(int result)
+{
+    pthread_mutex_lock(&bz.mu);
+    bz.opResult = result;
+    bz.opSeq++;
+    pthread_mutex_unlock(&bz.mu);
+}
+
+static inline void Bz_Step(int step)
+{
+    pthread_mutex_lock(&bz.mu);
+    bz.opStep = step;
+    pthread_mutex_unlock(&bz.mu);
+}
+
+/* Pair (unless paired), trust, connect (unless connected): the same steps as before, now on the bus. */
+static inline void Bz_DoPair(DbusConn *c, const char *mac, char *adapter, size_t an, bool *powered)
+{
+    BtDev d;
+    char err[96];
+    bool ok;
+    if (!Bz_Find(mac, &d)) { Bz_OpEnd(-1); return; }
+    Bz_Step(BT_STEP_PAIR);
+    ok = d.paired || Bz_Call(c, d.path, "org.bluez.Device1", "Pair", NULL, NULL, 60000, err, sizeof(err))
+         || !strcmp(err, "org.bluez.Error.AlreadyExists");
+    if (ok) {
+        Bz_Step(BT_STEP_TRUST);
+        ok = d.trusted || Bz_SetBool(c, d.path, "org.bluez.Device1", "Trusted", true);
+    }
+    if (ok) {
+        Bz_Step(BT_STEP_CONNECT);
+        ok = d.connected || Bz_Call(c, d.path, "org.bluez.Device1", "Connect", NULL, NULL, 30000, err, sizeof(err))
+             || !strcmp(err, "org.bluez.Error.AlreadyConnected");
+    }
+    Bz_Refresh(c, adapter, an, powered);
+    if (ok && Bz_Find(mac, &d)) ok = d.connected;
+    Bz_OpEnd(ok ? 1 : -1);
+}
+
+/* Disconnect (when connected), then the adapter forgets it (unpaired, gone from the list). */
+static inline void Bz_DoRemove(DbusConn *c, const char *mac, char *adapter, size_t an, bool *powered)
+{
+    BtDev d;
+    bool ok;
+    if (!Bz_Find(mac, &d)) { Bz_OpEnd(-1); return; }
+    if (d.connected) Bz_Call(c, d.path, "org.bluez.Device1", "Disconnect", NULL, NULL, 10000, NULL, 0);
+    ok = Bz_CallPath(c, d.adapter[0] ? d.adapter : adapter, "org.bluez.Adapter1", "RemoveDevice", d.path, 10000);
+    Bz_Refresh(c, adapter, an, powered);
+    Bz_OpEnd(ok && !Bz_Find(mac, &d) ? 1 : -1);
+}
+
+static inline void *Bz_Main(void *arg)
+{
+    DbusConn c;
+    char path[256], adapter[64] = "";
+    bool scanning = false, powered = false;
+    double next = 0.0;
+    (void)arg;
+    Dbus_SystemPath(path, sizeof(path));
+    if (!Dbus_Open(&c, path)) {
+        pthread_mutex_lock(&bz.mu);
+        bz.missing = true;
+        pthread_mutex_unlock(&bz.mu);
+        return NULL;
+    }
+    {   /* the pairing agent of this connection (gone with it) */
+        DbusW w = { 0 };
+        Dbus_WStr(&w, BZ_AGENT);
+        Dbus_WStr(&w, "NoInputNoOutput");
+        Bz_Call(&c, "/org/bluez", "org.bluez.AgentManager1", "RegisterAgent", "os", &w, 5000, NULL, 0);
+        Dbus_WFree(&w);
+    }
+    while (!bz.stop) {
+        bool want;
+        char pair[18], rem[18];
+        pthread_mutex_lock(&bz.mu);
+        want = bz.wantScan;
+        Ctrl_Copy(pair, sizeof(pair), bz.pairMac);
+        Ctrl_Copy(rem, sizeof(rem), bz.removeMac);
+        bz.pairMac[0] = bz.removeMac[0] = '\0';
+        pthread_mutex_unlock(&bz.mu);
+        if (Dbus_Now() >= next) {
+            Bz_Refresh(&c, adapter, sizeof(adapter), &powered);
+            next = Dbus_Now() + (scanning ? 1.0 : 3.0);
+        }
+        if (adapter[0] && want != scanning) {
+            if (want && !powered) powered = Bz_SetBool(&c, adapter, "org.bluez.Adapter1", "Powered", true);
+            if (Bz_Call(&c, adapter, "org.bluez.Adapter1", want ? "StartDiscovery" : "StopDiscovery", NULL, NULL,
+                        5000, NULL, 0) || !want)
+                scanning = want;
+            else
+                want = scanning;   /* retried on the next turn */
+            next = 0.0;
+        }
+        if (pair[0]) Bz_DoPair(&c, pair, adapter, sizeof(adapter), &powered);
+        if (rem[0]) Bz_DoRemove(&c, rem, adapter, sizeof(adapter), &powered);
+        {   /* agent calls between requests */
+            size_t len;
+            unsigned char *b = Dbus_Recv(&c, 100, &len);
+            DbusMsg m;
+            if (!b && len == SIZE_MAX) break;
+            if (b && Dbus_Parse(b, len, &m)) Bz_OnMsg(&c, &m, NULL);
+            free(b);
+        }
+    }
+    Dbus_Close(&c);   /* BlueZ ends our discovery and drops the agent with the connection */
+    return NULL;
+}
+
+static inline void Bz_Start(void)
+{
+    if (bz.running) return;
+    pthread_mutex_lock(&bz.mu);
+    bz.stop = false;
+    bz.wantScan = false;
+    bz.pairMac[0] = bz.removeMac[0] = '\0';
+    bz.missing = bz.listed = false;
+    bz.op = BZ_OP_NONE;
+    pthread_mutex_unlock(&bz.mu);
+    bz.running = pthread_create(&bz.th, NULL, Bz_Main, NULL) == 0;
+    if (!bz.running) bz.missing = true;
+}
+
+static inline void Bz_Stop(void)
+{
+    if (!bz.running) return;
+    bz.stop = true;
+    pthread_join(bz.th, NULL);
+    bz.running = false;
+}
+
+static inline void Bz_Scan(bool on)
+{
+    pthread_mutex_lock(&bz.mu);
+    bz.wantScan = on;
+    pthread_mutex_unlock(&bz.mu);
+}
+
+static inline void Bz_Request(int op, const BtDev *d)
+{
+    pthread_mutex_lock(&bz.mu);
+    Ctrl_Copy(op == BZ_OP_PAIR ? bz.pairMac : bz.removeMac, sizeof(bz.pairMac), d->mac);
+    Ctrl_Copy(bz.opName, sizeof(bz.opName), d->name);
+    bz.op = op;
+    bz.opResult = 0;
+    bz.opStep = op == BZ_OP_PAIR ? BT_STEP_PAIR : BT_STEP_NONE;
+    pthread_mutex_unlock(&bz.mu);
+}
+static inline void Bz_Pair(const BtDev *d) { Bz_Request(BZ_OP_PAIR, d); }
+static inline void Bz_Remove(const BtDev *d) { Bz_Request(BZ_OP_REMOVE, d); }
+
+/* The game pads BlueZ knows (Search for Controllers); *missing: no bus, BlueZ or adapter. */
+static inline int Bz_Devices(BtDev *out, int max, bool *missing)
+{
+    int n = 0;
+    pthread_mutex_lock(&bz.mu);
+    for (int i = 0; i < bz.n && n < max; i++) if (bz.dev[i].pad) out[n++] = bz.dev[i];
+    if (missing) *missing = bz.missing;
+    pthread_mutex_unlock(&bz.mu);
+    return n;
+}
+
+/* The current / last operation: BZ_OP_*, its step, result (0 running) and a count of ended ones. */
+static inline int Bz_Op(int *step, int *result, unsigned *seq, char *name, size_t nn)
+{
+    int op;
+    pthread_mutex_lock(&bz.mu);
+    op = bz.op;
+    if (step) *step = bz.opStep;
+    if (result) *result = bz.opResult;
+    if (seq) *seq = bz.opSeq;
+    if (name && nn) Ctrl_Copy(name, nn, bz.opName);
+    pthread_mutex_unlock(&bz.mu);
+    return op;
+}
+
+/* BlueZ's battery level (Battery1) of the device with this address (sysfs uniq), -1 unknown. */
+static inline int Bz_Battery(const char *uniq)
+{
+    char want[13], have[13];
+    int pct = -1;
+    if (!Ctrl_MacHex(uniq, want)) return -1;
+    pthread_mutex_lock(&bz.mu);
+    for (int i = 0; i < bz.n && pct < 0; i++)
+        if (Ctrl_MacHex(bz.dev[i].mac, have) && !strcmp(have, want)) pct = bz.dev[i].battery;
+    pthread_mutex_unlock(&bz.mu);
+    return pct;
+}
+
+#endif /* NSO_BLUEZ_H */
