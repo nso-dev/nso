@@ -517,7 +517,8 @@ static inline void Ctrl_DefaultBody(const CtrlCaps *c, bool sdl, char *out, size
     }
 }
 
-/* The default body with the taught elements on top ("star" is NSO's own, not a mapping slot). */
+/* The default body with the taught elements on top ("star" and "stickclick" are NSO's own, not
+ * mapping slots). */
 static inline void Ctrl_Body(const CtrlCaps *c, const char *taught, bool sdl, char *out, size_t cap)
 {
     const char *p = taught;
@@ -530,7 +531,7 @@ static inline void Ctrl_Body(const CtrlCaps *c, const char *taught, bool sdl, ch
             size_t vl = len - (size_t)(colon - p) - 1;
             memcpy(k, p, (size_t)(colon - p));
             k[colon - p] = '\0';
-            if (vl < sizeof(raw) && strcmp(k, "star")) {
+            if (vl < sizeof(raw) && strcmp(k, "star") && strcmp(k, "stickclick")) {
                 memcpy(raw, colon + 1, vl);
                 raw[vl] = '\0';
                 if (Ctrl_RawElem(c, raw, sdl, e, sizeof(e))) Ctrl_MapPut(out, cap, k, e);
@@ -696,7 +697,7 @@ static inline int Ctrl_TeachSteps(int type, const CtrlStep **out)
     static const CtrlStep n64[] = { { "dpup", "Up" }, { "dpdown", "Down" }, { "dpleft", "Left" }, { "dpright", "Right" },
         { "b", "A" }, { "a", "B" }, { "lefttrigger", "Z" }, { "leftshoulder", "L" }, { "rightshoulder", "R" },
         { "start", "Start" }, { "y", "C-Up" }, { "x", "C-Down" }, { "leftstick", "C-Left" }, { "rightstick", "C-Right" },
-        { "righttrigger", "ZR" }, { "star", "Star" }, { "guide", "Home" } };
+        { "star", "Star" }, { "righttrigger", "ZR" }, { "guide", "Home" }, { "stickclick", "Stick Click" } };
     static const CtrlStep gc[] = { { "dpup", "Up" }, { "dpdown", "Down" }, { "dpleft", "Left" }, { "dpright", "Right" },
         { "b", "A" }, { "a", "B" }, { "y", "X" }, { "x", "Y" }, { "rightshoulder", "Z" }, { "lefttrigger", "L" },
         { "righttrigger", "R" }, { "start", "Start" } };

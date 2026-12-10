@@ -286,8 +286,8 @@ int main(void)
         CHECK(!strcmp(m, "a:b5") && !Ctrl_MapGet(m, "b", v, sizeof(v)) && !Ctrl_MapGet(NULL, "a", v, sizeof(v)));
         const CtrlStep *st;
         CHECK(Ctrl_TeachSteps(CTRL_TYPE_NES, &st) == 8 && !strcmp(st[4].key, "b") && !strcmp(st[4].label, "A"));
-        CHECK(Ctrl_TeachSteps(CTRL_TYPE_N64, &st) == 17 && !strcmp(st[10].label, "C-Up") && !strcmp(st[14].label, "ZR")
-              && !strcmp(st[15].key, "star"));
+        CHECK(Ctrl_TeachSteps(CTRL_TYPE_N64, &st) == 18 && !strcmp(st[10].label, "C-Up") && !strcmp(st[14].key, "star")
+              && !strcmp(st[15].label, "ZR") && !strcmp(st[16].key, "guide") && !strcmp(st[17].key, "stickclick"));
         {   /* C buttons reported as a stick, one of each pair taught: the other halves fill in */
             char m[400], v[16];
             Ctrl_CompleteC("b:b0,y:+a3,leftstick:+a2,guide:b12", m, sizeof(m));
