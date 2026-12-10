@@ -332,11 +332,6 @@ static int Ctl_DevOfPlayer(int player) {
     return p >= 0 ? ctlPadDev[p] : -1;
 }
 
-static int Ctl_PadOfDev(int d) {
-    for (int p = 0; p < CTL_PADS; p++) if (d >= 0 && ctlPadDev[p] == d && IsGamepadAvailable(p)) return p;
-    return -1;
-}
-
 static int Ctl_TypeOfPad(int gp) {
     return gp >= 0 && gp < CTL_PADS && IsGamepadAvailable(gp) ? Ctl_TypeOfDev(ctlPadDev[gp]) : CTRL_TYPE_GENERIC;
 }
@@ -549,6 +544,27 @@ static int Ctl_Pads(int out[CTL_PADS]) {
         if (!in && IsGamepadAvailable(p) && n < CTL_PADS) out[n++] = p;
     }
     return n;
+}
+
+/* The player a pad shows on the Controllers screen: in Change Grip/Order the slot it just took (0 = none
+ * yet), else its player. */
+static int Ctl_BarPlayer(int gp) {
+    if (gp < 0 || gp >= CTL_PADS) return 0;
+    return ctlView == CTL_VIEW_GRIP ? ctlGripSlot[gp] : Ctl_PlayerOfPad(gp);
+}
+
+/* The bottom bar's pads: the connected pads left to right in player order. In Change Grip/Order the pads
+ * that took a slot come first in that order, the others after them in their current order. */
+static int Ctl_BarPads(int out[CTL_PADS]) {
+    int base[CTL_PADS], n = Ctl_Pads(base), m = 0;
+    if (ctlView != CTL_VIEW_GRIP) {
+        for (int i = 0; i < n; i++) out[i] = base[i];
+        return n;
+    }
+    for (int sl = 1; sl <= CTRL_PLAYERS; sl++)
+        for (int i = 0; i < n; i++) if (ctlGripSlot[base[i]] == sl) out[m++] = base[i];
+    for (int i = 0; i < n; i++) if (!ctlGripSlot[base[i]]) out[m++] = base[i];
+    return m;
 }
 
 static void Ctl_GripFinish(void) {
@@ -831,24 +847,42 @@ static void Ctl_DrawGeneric(Rectangle a, Color c, Color bg) {
 static Texture2D ctlTypeTex[CTRL_TYPE_COUNT];
 static bool ctlTypeTried[CTRL_TYPE_COUNT];
 
-static void Ctl_DrawType(Rectangle a, int type, bool dim, Color bg) {
-    if (type > CTRL_TYPE_GENERIC && type < CTRL_TYPE_COUNT && !ctlTypeTried[type]) {
-        const char *path = GetDataPath(TextFormat("assets/images/ui/pad-%s.png", ctrlTypeKey[type]));
-        ctlTypeTried[type] = true;
-        if (FileExists(path)) {
-            ctlTypeTex[type] = LoadTexture(path);
-            if (ctlTypeTex[type].id) {
-                GenTextureMipmaps(&ctlTypeTex[type]);
-                SetTextureFilter(ctlTypeTex[type], TEXTURE_FILTER_TRILINEAR);
-            }
+static void Ctl_TypeTexLoad(int type) {
+    if (type <= CTRL_TYPE_GENERIC || type >= CTRL_TYPE_COUNT || ctlTypeTried[type]) return;
+    const char *path = GetDataPath(TextFormat("assets/images/ui/pad-%s.png", ctrlTypeKey[type]));
+    ctlTypeTried[type] = true;
+    if (FileExists(path)) {
+        ctlTypeTex[type] = LoadTexture(path);
+        if (ctlTypeTex[type].id) {
+            GenTextureMipmaps(&ctlTypeTex[type]);
+            SetTextureFilter(ctlTypeTex[type], TEXTURE_FILTER_TRILINEAR);
         }
     }
+}
+
+/* One scale for every pad picture in the box a: the pictures come from one sheet at one scale, so each
+ * one fitted on its own (a wide, flat SNES pad grows until it fills the box) breaks their relative sizes.
+ * The scale is the one that fits the largest picture of the set (widest and tallest of them). */
+static float Ctl_TypeScale(Rectangle a) {
+    float mw = 0.0f, mh = 0.0f;
+    for (int t = CTRL_TYPE_GENERIC + 1; t < CTRL_TYPE_COUNT; t++) {
+        Ctl_TypeTexLoad(t);
+        if (!ctlTypeTex[t].id) continue;
+        mw = fmaxf(mw, (float)ctlTypeTex[t].width);
+        mh = fmaxf(mh, (float)ctlTypeTex[t].height);
+    }
+    if (mw <= 0.0f || mh <= 0.0f) return 1.0f;
+    return fminf(a.width * 0.8f / mw, a.height * 0.9f / mh);
+}
+
+static void Ctl_DrawType(Rectangle a, int type, bool dim, Color bg) {
+    Ctl_TypeTexLoad(type);
     if (type <= CTRL_TYPE_GENERIC || type >= CTRL_TYPE_COUNT || !ctlTypeTex[type].id) {
         Ctl_DrawGeneric(a, dim ? CTL_LINE : MENU_BAR_ICON_COL, bg);
         return;
     }
     Texture2D t = ctlTypeTex[type];
-    float sc = fminf(a.width * 0.8f / (float)t.width, a.height * 0.9f / (float)t.height);
+    float sc = Ctl_TypeScale(a);
     float w = (float)t.width * sc, h = (float)t.height * sc;
     DrawTexturePro(t, (Rectangle){ 0, 0, (float)t.width, (float)t.height },
                    (Rectangle){ a.x + (a.width - w) * 0.5f, a.y + (a.height - h) * 0.5f, w, h }, (Vector2){ 0 }, 0.0f,
@@ -1021,12 +1055,13 @@ static void Ctl_Draw(float sw, float sh) {
 
     {   /* bottom bar: the main controller (left); B Back, A OK */
         float midBot = sh - 61.0f * k, lfs = 44.0f * k, gs = 40.0f * k, x = sw - 97.0f * k;
-        int md = Ctl_MainDev(), mp = Ctl_PadOfDev(md);
+        int bp[CTL_PADS], bn = Ctl_BarPads(bp);
         DrawLineEx((Vector2){ left * 0.5f, sh - 120.0f * k }, (Vector2){ sw - left * 0.5f, sh - 120.0f * k }, 2.0f * k, CTL_LINE);
-        if (md >= 0) {
-            Rectangle ic = { left, sh - 92.0f * k, 120.0f * k, 76.0f * k };
-            Ctl_DrawLeds(ic.x + ic.width * 0.5f, sh - 108.0f * k, 11.0f * k, 6.0f * k, mp >= 0 ? Ctl_PlayerOfPad(mp) : 0);
-            Ctl_DrawType(ic, Ctl_TypeOfDev(md), false, MENU_BG);
+        for (int i = 0; i < bn; i++) {   /* one mini pad with its player lights per connected pad, player order */
+            Rectangle ic0 = { left, sh - 92.0f * k, 120.0f * k, 76.0f * k };   /* player 1's place; the next ones follow it */
+            Rectangle ic = { ic0.x + (float)i * (ic0.width + tileGap), sh - 92.0f * k, 120.0f * k, 76.0f * k };
+            Ctl_DrawLeds(ic.x + ic.width * 0.5f, sh - 108.0f * k, 11.0f * k, 6.0f * k, Ctl_BarPlayer(bp[i]));
+            Ctl_DrawType(ic, Ctl_TypeOfPad(bp[i]), false, MENU_BG);
         }
         x -= MeasureTextEx(f, T(S_CTL_OK), lfs, 0.0f).x;
         StatusDrawText(f, T(S_CTL_OK), x, midBot, lfs, STATUS_INK);

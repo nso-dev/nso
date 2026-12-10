@@ -4,6 +4,13 @@ All notable changes to NSO. Newest first. Versions follow the Git tags.
 
 ## [Unreleased]
 
+- **Controllers: pad pictures at one scale.** The pad pictures come from one sheet at one scale,
+  but each was fitted into its box on its own, so the wide, flat SNES pad grew until it filled the
+  box and looked bigger than the N64 one. All pad pictures now share one scale, the one that fits
+  the largest picture of the set, everywhere they are drawn (tiles, bottom bar, Change Grip/Order).
+- **Controllers: bottom-left bar shows every connected pad.** One mini pad with its player lights
+  per connected pad, left to right in player order; it follows Change Grip/Order as slots are
+  taken and updates when a pad connects or disconnects. No fixed number of slots.
 - **Controllers: remove a pad, built-in Bluetooth.** Search for Controllers now talks to BlueZ
   over the system D-Bus from C (a small client: auth, marshalling, discovery, Pair / Trust /
   Connect, a NoInputNoOutput agent, on a worker thread so the UI never waits);
