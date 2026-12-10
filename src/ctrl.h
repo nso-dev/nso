@@ -696,7 +696,7 @@ static inline int Ctrl_TeachSteps(int type, const CtrlStep **out)
     static const CtrlStep n64[] = { { "dpup", "Up" }, { "dpdown", "Down" }, { "dpleft", "Left" }, { "dpright", "Right" },
         { "b", "A" }, { "a", "B" }, { "lefttrigger", "Z" }, { "leftshoulder", "L" }, { "rightshoulder", "R" },
         { "start", "Start" }, { "y", "C-Up" }, { "x", "C-Down" }, { "leftstick", "C-Left" }, { "rightstick", "C-Right" },
-        { "star", "Star" }, { "guide", "Home" } };
+        { "righttrigger", "ZR" }, { "star", "Star" }, { "guide", "Home" } };
     static const CtrlStep gc[] = { { "dpup", "Up" }, { "dpdown", "Down" }, { "dpleft", "Left" }, { "dpright", "Right" },
         { "b", "A" }, { "a", "B" }, { "y", "X" }, { "x", "Y" }, { "rightshoulder", "Z" }, { "lefttrigger", "L" },
         { "righttrigger", "R" }, { "start", "Start" } };
@@ -712,6 +712,25 @@ static inline int Ctrl_TeachSteps(int type, const CtrlStep **out)
     default: return CTRL_STEPS(gen);
     }
 #undef CTRL_STEPS
+}
+
+/* A taught map with its N64 C buttons made whole: a C button not taught whose opposite was taught as
+ * one half of an axis takes the other half ("y:+a3" gives "x:-a3"; C-Up / C-Down and C-Left / C-Right
+ * are the two halves of one axis on a pad that reports the C buttons as a stick). out may be taught. */
+static inline void Ctrl_CompleteC(const char *taught, char *out, size_t cap)
+{
+    static const char *const cs[4] = { "y", "x", "leftstick", "rightstick" };   /* up, down, left, right */
+    char m[1024], v[16], o[16];
+    Ctrl_Copy(m, sizeof(m), taught ? taught : "");
+    for (int i = 0; i < 4; i++) {
+        if (Ctrl_MapGet(m, cs[i], v, sizeof(v))) continue;
+        if (!Ctrl_MapGet(m, cs[i ^ 1], o, sizeof(o)) || (o[0] != '+' && o[0] != '-') || o[1] != 'a') continue;
+        o[0] = o[0] == '+' ? '-' : '+';
+        bool used = false;   /* that half already taught for another button: leave it */
+        for (int k = 0; k < 4; k++) if (Ctrl_MapGet(m, cs[k], v, sizeof(v)) && !strcmp(v, o)) used = true;
+        if (!used) Ctrl_MapPut(m, sizeof(m), cs[i], o);
+    }
+    Ctrl_Copy(out, cap, m);
 }
 
 /* Whether a taught map has the N64 C buttons (NSO builds the right stick from them). */

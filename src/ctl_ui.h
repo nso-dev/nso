@@ -57,6 +57,8 @@ static int ctlMapTop, ctlBtTop;   /* first row drawn, when the list is longer th
 #define CTL_TEACH_SEC 6.0
 static int ctlMapRow, ctlMapPad;
 static int ctlTeachJs = -1, ctlTeachStep, ctlTeachN;
+static double ctlTeachQuiet;   /* Map Controller: until then another event is the last press's, not a new one */
+#define CTL_TEACH_QUIET 0.25
 static const CtrlStep *ctlTeachSteps;
 static char ctlTeachUid[96], ctlTeachName[128], ctlTeachMap[CTRL_MAP_LEN];
 static unsigned ctlTeachSeq;
@@ -84,9 +86,16 @@ static const CtrlRec *Ctl_RecOf(int d) {
     return d >= 0 && d < ctlDevN ? Ctrl_DbFind(&ctlDb, ctlDev[d].uid, false) : NULL;
 }
 
+static int Ctl_TypeOfDev(int d);
+/* What Map Controller taught device d; an N64-typed pad's C buttons made whole (Ctrl_CompleteC), so a
+ * pad whose C buttons are a stick works with only one of each pair taught. */
 static const char *Ctl_TaughtOf(int d) {
+    static char done[CTRL_MAX][CTRL_MAP_LEN];
     const CtrlRec *r = Ctl_RecOf(d);
-    return r ? r->map : "";
+    if (!r) return "";
+    if (d < 0 || d >= CTRL_MAX || Ctl_TypeOfDev(d) != CTRL_TYPE_N64) return r->map;
+    Ctrl_CompleteC(r->map, done[d], sizeof(done[d]));
+    return done[d];
 }
 
 /* The words a pad's name is matched with, from NSO's system list: for each system whose id is a pad
@@ -766,6 +775,8 @@ static void Ctl_TeachInput(void) {
     unsigned seq;
     if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE)) { ctlView = CTL_VIEW_MAP; Sfx_Play(SFX_CLICK); return; }
     seq = JsPad_LastPress(ctlTeachJs, &kind, &idx);
+    if (seq != ctlTeachSeq && GetTime() < ctlTeachQuiet) ctlTeachSeq = seq;   /* the same press's other event
+        (a button that also moves an axis): it belongs to the prompt just taken, not the next one */
     if (seq != ctlTeachSeq) {
         char raw[16], used[16];
         bool dup = false;
@@ -775,6 +786,7 @@ static void Ctl_TeachInput(void) {
             dup = Ctrl_MapGet(ctlTeachMap, ctlTeachSteps[i].key, used, sizeof(used)) && !strcmp(used, raw);
         if (dup) return;   /* the button of an earlier prompt: a bounce, wait */
         Ctrl_MapPut(ctlTeachMap, sizeof(ctlTeachMap), ctlTeachSteps[ctlTeachStep].key, raw);
+        ctlTeachQuiet = GetTime() + CTL_TEACH_QUIET;
         ctlTeachStep++;
         ctlTeachUntil = GetTime() + CTL_TEACH_SEC;
         Sfx_Play(SFX_PLUCK);

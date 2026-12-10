@@ -286,7 +286,18 @@ int main(void)
         CHECK(!strcmp(m, "a:b5") && !Ctrl_MapGet(m, "b", v, sizeof(v)) && !Ctrl_MapGet(NULL, "a", v, sizeof(v)));
         const CtrlStep *st;
         CHECK(Ctrl_TeachSteps(CTRL_TYPE_NES, &st) == 8 && !strcmp(st[4].key, "b") && !strcmp(st[4].label, "A"));
-        CHECK(Ctrl_TeachSteps(CTRL_TYPE_N64, &st) == 16 && !strcmp(st[10].label, "C-Up") && !strcmp(st[14].key, "star"));
+        CHECK(Ctrl_TeachSteps(CTRL_TYPE_N64, &st) == 17 && !strcmp(st[10].label, "C-Up") && !strcmp(st[14].label, "ZR")
+              && !strcmp(st[15].key, "star"));
+        {   /* C buttons reported as a stick, one of each pair taught: the other halves fill in */
+            char m[400], v[16];
+            Ctrl_CompleteC("b:b0,y:+a3,leftstick:+a2,guide:b12", m, sizeof(m));
+            CHECK(Ctrl_MapGet(m, "x", v, sizeof(v)) && !strcmp(v, "-a3"));
+            CHECK(Ctrl_MapGet(m, "rightstick", v, sizeof(v)) && !strcmp(v, "-a2"));
+            CHECK(Ctrl_MapGet(m, "y", v, sizeof(v)) && !strcmp(v, "+a3") && Ctrl_HasCButtons(m));
+            Ctrl_CompleteC("y:b3,leftstick:+a2,rightstick:-a2", m, sizeof(m));   /* a button: no guess */
+            CHECK(!Ctrl_MapGet(m, "x", v, sizeof(v)));
+            CHECK(Ctrl_MapGet(m, "rightstick", v, sizeof(v)) && !strcmp(v, "-a2"));
+        }
         CHECK(Ctrl_TeachSteps(-1, &st) == 15 && Ctrl_TeachSteps(CTRL_TYPE_SNES, &st) == 12 && Ctrl_TeachSteps(CTRL_TYPE_GC, &st) == 12);
     }
 
