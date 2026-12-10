@@ -81,7 +81,18 @@ int main(void)
         near("frac on a thumbnail", RewindStrip_Frac(sl, 5, 240.0f, 60), 1.0f, 0.001f);
         near("frac just past one", RewindStrip_Frac(sl, 5, 241.0f, 60), 1.0f / 60.0f, 0.001f);
         near("x", RewindStrip_X(640, 176, 2.0f), 640 - 352, 0.01f);
+        near("x right side", RewindStrip_X(640, 176, -2.0f), 640 + 352, 0.01f);
+        /* rewound to 150: 120 and 60 are before it, 180 and 240 after it */
+        near("rank past", (float)RewindStrip_Rank(sl, 5, 120, 150.0f), 1.0f, 0.001f);
+        near("rank later nearest", (float)RewindStrip_Rank(sl, 5, 180, 150.0f), -1.0f, 0.001f);
+        near("rank later", (float)RewindStrip_Rank(sl, 5, 240, 150.0f), -2.0f, 0.001f);
+        near("pos past at rest", RewindStrip_Pos(2, 1.0f), 2.0f, 0.001f);
+        near("pos later at rest", RewindStrip_Pos(-2, 1.0f), -2.0f, 0.001f);
+        near("pos past sliding", RewindStrip_Pos(1, 0.5f), 0.5f, 0.001f);
+        near("pos later sliding", RewindStrip_Pos(-1, 0.5f), -0.5f, 0.001f);
+        near("pos at the frame", RewindStrip_Pos(0, 1.0f), 0.0f, 0.001f);
     }
+    near("strip side", REWIND_STRIP_SIDE, 3.0f, 0.0f);
     /* opacity: under the selected frame opaque (covered), opaque at one step, fading to the 4th */
     near("alpha under centre", RewindStrip_Alpha(0.25f), 1.0f, 0.001f);
     near("alpha at centre", RewindStrip_Alpha(0.0f), 0.0f, 0.001f);
@@ -89,6 +100,10 @@ int main(void)
     near("alpha 2nd", RewindStrip_Alpha(2.0f), 2.0f / 3.0f, 0.001f);
     near("alpha 3rd", RewindStrip_Alpha(3.0f), 1.0f / 3.0f, 0.001f);
     near("alpha gone", RewindStrip_Alpha(4.0f), 0.0f, 0.001f);
+    near("alpha right 1st", RewindStrip_Alpha(-1.0f), 1.0f, 0.001f);
+    near("alpha right 2nd", RewindStrip_Alpha(-2.0f), 2.0f / 3.0f, 0.001f);
+    near("alpha right 3rd", RewindStrip_Alpha(-3.0f), 1.0f / 3.0f, 0.001f);
+    near("alpha right gone", RewindStrip_Alpha(-4.0f), 0.0f, 0.001f);
     /* a tap: the strip reaches the step's target in REWIND_SNAP_SEC, eased, then stays there */
     near("snap start", RewindStrip_SnapFrame(120, 60, 0.0f), 120.0f, 0.001f);
     near("snap half", RewindStrip_SnapFrame(120, 60, REWIND_SNAP_SEC * 0.5f), 90.0f, 0.001f);

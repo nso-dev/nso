@@ -536,12 +536,30 @@ static void check(void)
     INFO("all checks passed");
 }
 
+/* Closes a running NSO before another one is launched: the PID in the lock file of instance.h (the same
+ * path), SIGTERM so it ends through its own cleanup (a running game is closed too), SIGKILL if it is still
+ * there after 5 s. Nothing is done when no NSO holds the lock. */
+static void close_running_nso(void)
+{
+    CMD("sh", "-c",
+        "d=${XDG_RUNTIME_DIR:-/tmp}; case $d in /*) ;; *) d=/tmp ;; esac; f=$d/nso-$(id -u).lock; "
+        "[ -e \"$f\" ] || exit 0; flock -n \"$f\" true && exit 0; "
+        "p=$(tr -dc 0-9 < \"$f\"); "
+        "if [ -z \"$p\" ] || ! tr '\\0' '\\n' < /proc/$p/cmdline 2>/dev/null | grep -qx './nso'; then "
+        "p=$(pgrep -x nso | head -n 1); fi; "
+        "[ -n \"$p\" ] || exit 0; "
+        "echo \"[INFO] closing the running NSO (PID $p)\"; kill -TERM \"$p\" 2>/dev/null; "
+        "i=0; while [ $i -lt 50 ] && kill -0 \"$p\" 2>/dev/null; do sleep 0.1; i=$((i + 1)); done; "
+        "if kill -0 \"$p\" 2>/dev/null; then kill -KILL \"$p\" 2>/dev/null; sleep 0.2; fi; exit 0");
+}
+
 static void test_target(void)
 {
     check();
     build_dynlist();
     build_nso(0, NULL);
     build_norumble(0);
+    close_running_nso();
     CMD("sh", "-c", "DISPLAY=:1 setsid nohup ./nso >/dev/null 2>&1 </dev/null &");
 }
 

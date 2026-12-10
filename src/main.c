@@ -1538,6 +1538,10 @@ static bool waitingForGame = false;
 static bool externalRestartOnExit = false;
 #ifndef _WIN32
 static volatile sig_atomic_t externalMenuSignal = 0;
+#include "instance.h"
+static volatile sig_atomic_t nsoQuitSignal = 0;   /* SIGTERM / SIGHUP / SIGINT: leave the main loop */
+static void NsoQuitSignal(int signalNumber) { (void)signalNumber; nsoQuitSignal = 1; }
+
 static void NsoExternalMenuSignal(int signalNumber) {
     (void)signalNumber;
     externalMenuSignal = 1;
@@ -9644,6 +9648,25 @@ int main(int argc, char **argv) {
     if (argc >= 3 && strcmp(argv[1], "--menu-launcher") == 0) {
         return NsoMenuLauncherMain(argc - 2, argv + 2);
     }
+    {   /* one NSO at a time (instance.h) */
+        char lockPath[256];
+        long other = 0;
+        NsoInstance_LockPath(lockPath, sizeof(lockPath));
+        if (NsoInstance_Lock(lockPath, &other) == -1) {
+            if (other > 0) fprintf(stderr, "NSO: already running (PID %ld)\n", other);
+            else fprintf(stderr, "NSO: already running\n");
+            return EXIT_SUCCESS;
+        }
+    }
+    {   /* SIGTERM / SIGHUP / SIGINT end NSO like its own Close: the main loop stops and the cleanup after it
+         * closes a running game, so no emulator is left behind */
+        struct sigaction quitAction = { 0 };
+        quitAction.sa_handler = NsoQuitSignal;
+        sigemptyset(&quitAction.sa_mask);
+        sigaction(SIGTERM, &quitAction, NULL);
+        sigaction(SIGHUP, &quitAction, NULL);
+        sigaction(SIGINT, &quitAction, NULL);
+    }
     struct sigaction externalMenuAction = { 0 };
     externalMenuAction.sa_handler = NsoExternalMenuSignal;
     sigemptyset(&externalMenuAction.sa_mask);
@@ -9875,7 +9898,7 @@ int main(int argc, char **argv) {
 
     bool externalResumeAfterFrame = false;
     int winFixFrames = 120;   /* a window manager may move the window right after it maps */
-    while (!WindowShouldClose() && !nsoQuit) {
+    while (!WindowShouldClose() && !nsoQuit && !nsoQuitSignal) {
         if (winFixFrames > 0 && (--winFixFrames % 10) == 0) Window_EnsureOnScreen();
 
         N64Pad_Poll();   /* rumble devices */
@@ -10598,7 +10621,7 @@ int main(int argc, char **argv) {
             if (Rewind_IsLocal() && Rewind_HidesGame()) ClearBackground(BLACK);   /* the rewind screen draws it */
             else Embed_Draw(font, ActiveEmbedScreen(), text, blurShaderOk ? blurShader : (Shader){ 0 }, blurDirLoc);
             if (Rewind_IsLocal() && Embed_MenuOpacity() <= 0.0f)
-                Rewind_Draw(font, T(S_RW_SUSPEND), T(S_RW_HOLDKEY), T(S_RW_REWIND), T(S_RW_FF), T(S_RW_BACK));
+                Rewind_Draw(font, T(S_RW_SUSPEND), T(S_RW_REWIND), T(S_RW_FF), T(S_RW_BACK));
             DrawInfoBarEx(font, (Embed_CrtOpen() || Embed_PortSetOpen()) ? T(S_EMB_CRT_INFO) : T(S_SIDEBAR_INFO), Embed_MenuOpacity(), 0.0f);
             if (gameExitPhase == GAME_EXIT_FADE || gameExitPhase == GAME_EXIT_CLOSE)
                 DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), Fade(BLACK, gameExitT));
@@ -10656,7 +10679,7 @@ int main(int argc, char **argv) {
         if (Live_Busy() && currentState != EMBED && !GameExitActive() && !externalResumeAfterFrame && !externalQuitting) {
             DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), BLACK);
             if (Rewind_Session())
-                Rewind_Draw(font, T(S_RW_SUSPEND), T(S_RW_HOLDKEY), T(S_RW_REWIND), T(S_RW_FF), T(S_RW_BACK));
+                Rewind_Draw(font, T(S_RW_SUSPEND), T(S_RW_REWIND), T(S_RW_FF), T(S_RW_BACK));
         } else if (!isLaunching && currentState != EMBED) {
             Repo_NoticeDraw(font);
             PadNotice_Draw(font);
@@ -10724,7 +10747,7 @@ int main(int argc, char **argv) {
 
     GameEnter_Reset();
     GameExit_Reset();
-    if (live.parked || Embed_IsActive()) Live_Close();
+    if (live.parked || Embed_IsActive() || NsoProcOk(gamePid)) Live_Close();
     else Embed_Stop();
     CoverLoader_Stop();
     CoverSize_Stop();

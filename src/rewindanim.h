@@ -157,19 +157,33 @@ static inline void RewindAnim_Step(RewindAnim *a, bool rewinding, float dt)
     }
 }
 
-/* Thumbnail strip: the selected (live) frame sits at cx and the thumbnails Mednafen took before it lie
- * to its left in order, one step (width + gap) apart: the newest one before the frame at `p` = 1, the
- * next at 2, ... (RewindStrip_Rank), so there is never a gap next to the selected frame. While a key is
- * held the strip slides: `frac` (RewindStrip_Frac, 0..1 over the `stride` frames since the newest
- * thumbnail) moves every thumbnail by frac - 1, the newest one coming out from under the selected frame
- * while fast-forwarding and going back under it while rewinding. At rest frac is 1. */
-#define REWIND_STRIP_SLOTS 3.0f  /* 3 past thumbnails; they fade out over one more step */
+/* Thumbnail strip: the selected (live) frame sits at cx. The thumbnails Mednafen took before it lie to its
+ * left in order, one step (width + gap) apart; the ones after it (kept while the game is rewound, until
+ * play resumes) lie to its right the same way. RewindStrip_Rank is the signed position: +n = the n-th
+ * thumbnail before the frame, -n = the n-th after it, 0 = a slot at the frame itself. `p` is that position
+ * as drawn: at rest (frac 1) the n-th past thumbnail is at p = n and the n-th later one at p = -n; `frac`
+ * (RewindStrip_Frac, 0..1 over the `stride` frames since the newest thumbnail) moves every thumbnail by
+ * frac - 1 towards the past side. RewindStrip_X puts +p to the left of cx, -p to the right. */
+#define REWIND_STRIP_SIDE 3      /* thumbnails on each side of the centre: 3 + centre + 3 = 7; they fade out over one more step */
 static inline int RewindStrip_Rank(const volatile uint32_t *slots, int n, uint32_t slotFrame, float frame)
 {
-    int r = 0;   /* thumbnails from slotFrame up to (not including) the frame; 0: not before the frame */
-    for (int i = 0; i < n; i++)
-        if (slots[i] && slots[i] >= slotFrame && (float)slots[i] < frame) r++;
-    return r;
+    int r = 0;
+    if (!slotFrame) return 0;
+    if ((float)slotFrame < frame) {   /* thumbnails from slotFrame up to (not including) the frame */
+        for (int i = 0; i < n; i++)
+            if (slots[i] && slots[i] >= slotFrame && (float)slots[i] < frame) r++;
+        return r;
+    }
+    for (int i = 0; i < n; i++)       /* thumbnails after the frame, up to slotFrame */
+        if (slots[i] && (float)slots[i] > frame && slots[i] <= slotFrame) r++;
+    return -r;
+}
+/* The drawn position p of a thumbnail whose signed rank is `rank`. */
+static inline float RewindStrip_Pos(int rank, float frac)
+{
+    if (rank > 0) return (float)rank - 1.0f + frac;
+    if (rank < 0) return (float)rank + 1.0f - frac;
+    return 0.0f;
 }
 static inline float RewindStrip_Frac(const volatile uint32_t *slots, int n, float frame, int stride)
 {
@@ -181,13 +195,14 @@ static inline float RewindStrip_Frac(const volatile uint32_t *slots, int n, floa
     return f < 0.0f ? 0.0f : f > 1.0f ? 1.0f : f;
 }
 static inline float RewindStrip_X(float cx, float step, float p) { return cx - step * p; }
-/* Opacity of a thumbnail `p` steps left: opaque up to one step (closer, the selected frame covers it),
- * then fading toward REWIND_STRIP_SLOTS + 1 steps. */
+/* Opacity of a thumbnail |p| steps from the centre, either side: 0 at the centre (the selected frame is
+ * there), opaque up to one step, then fading toward REWIND_STRIP_SIDE + 1 steps. */
 static inline float RewindStrip_Alpha(float p)
 {
-    if (p <= 0.0f || p >= REWIND_STRIP_SLOTS + 1.0f) return 0.0f;
-    if (p < 1.0f) return 1.0f;
-    return 1.0f - (p - 1.0f) / REWIND_STRIP_SLOTS;
+    float d = fabsf(p);
+    if (d <= 0.0f || d >= REWIND_STRIP_SIDE + 1.0f) return 0.0f;
+    if (d < 1.0f) return 1.0f;
+    return 1.0f - (d - 1.0f) / REWIND_STRIP_SIDE;
 }
 
 /* A tap's one-thumbnail step: the strip moves one slot like the system row's slot change

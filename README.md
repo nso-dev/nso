@@ -173,13 +173,13 @@ Save are hidden for this game.
 
 ![Image scraping and Hide unplayable](docs/screenshots/settings-scraping.png)
 
-**Rewind and fast forward (NES, SNES):** tap ZL or ZR on the pad (Backspace or Insert on
-the keyboard) to open the rewind screen; the game pauses. Inside it, hold ZL / Backspace to
-rewind and ZR / Insert to fast forward; releasing pauses again; a tap steps one thumbnail
-back or forward; and B (pad or keyboard)
-closes the screen and resumes the game. A tap of ZL + ZR opens the Suspend Menu (Home on
-the keyboard). The game shrinks and a panel rises with the current frame and, on its left,
-the 3 thumbnails before it (one per second of history, the farther ones faded); they slide
+**Rewind and fast forward (NES, SNES):** tap ZL to step one thumbnail (about a second) back,
+and ZR to step one forward (Backspace or Insert on the keyboard); the rewind screen shows the
+step, then closes and the game resumes. Holding a single trigger does not keep rewinding or
+fast-forwarding; tap again to step again. A tap of ZL + ZR opens the Suspend Menu (Home on
+the keyboard). The game shrinks and a panel rises with the current frame in the middle and,
+on each side, 3 thumbnails (one per second of history: the ones before it on the left,
+the ones after it on the right while the game is rewound, the farther ones faded); they slide
 right while rewinding and left while fast-forwarding, and a tap slides them one slot. A caption
 bar (with "Show controls in game", on by default) shows at game start and while the screen
 is open. Shots of it show game frames, so they are not included here.
@@ -457,8 +457,9 @@ the Recompilation / Native source port statistics (build with
   Mednafen (`snes.input.port1.gamepad.*`), the embedded SNES games (Super Mario World, Star Fox),
   zelda3 and sm (the `Controls` lines of `zelda3.ini` / `sm.ini`, keys and pad) and the snesrecomp
   ports (`keybinds.ini` `[player1]`: those ports only take keyboard keys, so a mapped pad button
-  does not reach them). ZL / ZR are drawn and mappable like the Switch Online pad's, but no SNES
-  game reads them, so they are not handed to any game; NSO's own rewind chord is unchanged.
+  does not reach them). ZL / ZR are drawn and mappable like the Switch Online pad's; no SNES game
+  reads them, so they are not handed to the game, but NSO's rewind uses them (tap ZL / ZR to step
+  rewind / fast-forward, tap both for the Suspend Menu).
   The N64 screen is the same too (D-pad Up/Down/Left/Right, Stick Up/Down/Left/Right, Start, A, B,
   Z, L, R, C-Up/Down/Left/Right; saved as `n64.map.*`). Z is drawn apart from the body, with a leader
   line to the trigger behind the middle prong. The stick directions are digital (full tilt; the

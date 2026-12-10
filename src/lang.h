@@ -102,7 +102,7 @@ typedef enum {
     /* 2 Ship 2 Harkinian settings page */
     S_EMB_PORTSET_MM, S_PORTSET_MM_FILESEL, S_PORTSET_MM_INTROSEQ, S_PORTSET_MM_FASTTEXT, S_PORTSET_MM_PUTAWAY, S_PORTSET_MM_DPAD, S_PORTSET_MM_AUTOSAVE, S_PORTSET_MM_AUTOSAVEMIN, S_PORTSET_MM_KAFEI, S_PORTSET_MM_MASKS, S_PORTSET_MM_FDANY, S_PORTSET_MM_BUNNY, S_PORTSET_MM_SWIM, S_PORTSET_MM_IHEALTH, S_PORTSET_MM_IMAGIC, S_PORTSET_MM_IRUPEES, S_PORTSET_MM_ICONSUM, S_PORTSET_MM_ELEGY,
     /* game rewind caption bar (rewind.h) */
-    S_RW_HOLDKEY, S_RW_REWIND, S_RW_FF, S_RW_SUSPEND, S_RW_BACK,
+    S_RW_REWIND, S_RW_FF, S_RW_SUSPEND, S_RW_BACK,
     /* N64 controller connect pop-up */
     S_PAD_N64_CONNECTED,
     /* keep-alive: a game left running; confirm before closing it for another */
@@ -518,7 +518,6 @@ const char *const nso_strings[LANG_COUNT][S_COUNT] = {
         [S_PORTSET_MINH] = "Minimum height",
         [S_PORTSET_DEBUG] = "Debug Mode",
         [S_PORTSET_GAMEFPS] = "Show game FPS",
-        [S_RW_HOLDKEY] = "Hold",
         [S_RW_REWIND] = "Rewind",
         [S_RW_FF] = "Fast forward",
         [S_RW_SUSPEND] = "Suspend Menu",
@@ -924,7 +923,6 @@ const char *const nso_strings[LANG_COUNT][S_COUNT] = {
         [S_PORTSET_MINH] = "Altura mínima",
         [S_PORTSET_DEBUG] = "Modo de depuração",
         [S_PORTSET_GAMEFPS] = "Mostrar FPS do jogo",
-        [S_RW_HOLDKEY] = "Segure",
         [S_RW_REWIND] = "Retroceder",
         [S_RW_FF] = "Avançar",
         [S_RW_SUSPEND] = "Menu de suspensão",

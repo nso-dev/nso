@@ -17,6 +17,15 @@ All notable changes to NSO. Newest first. Versions follow the Git tags.
   taught buttons, so any pad drives the menus (raw `/dev/input/js*` when raylib can't
   read it). Tiles and the main pad indicator (bottom left) show the type's icon.
   `config/nso.cfg` is no longer cut at 4 KB when a setting is saved.
+- **One NSO at a time.** A second NSO sees the lock file in `$XDG_RUNTIME_DIR` and exits.
+  `./nobuild test` closes a running NSO first (SIGTERM, so it ends through its own cleanup and
+  closes a running game; SIGKILL after 5 s). SIGTERM, SIGHUP and SIGINT end NSO the same way.
+
+- **Tapping ZL / ZR steps rewind / fast forward.** In play on NES and SNES,
+  each tap of ZL steps one thumbnail back and each tap of ZR steps one forward;
+  the screen shows the step and then resumes. Holding a trigger no longer
+  repeats; tap again to step again. The system's mapped ZL / ZR bindings work
+  too, and tapping both opens the Suspend Menu.
 
 ## [0.2.2] - 2026-12-05
 
