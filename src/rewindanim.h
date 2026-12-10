@@ -195,14 +195,45 @@ static inline float RewindStrip_Frac(const volatile uint32_t *slots, int n, floa
     return f < 0.0f ? 0.0f : f > 1.0f ? 1.0f : f;
 }
 static inline float RewindStrip_X(float cx, float step, float p) { return cx - step * p; }
+/* The frames the strip can choose: the thumbnails (slot frames, 0 = empty) before the game's current frame `f` and
+ * not older than its history, oldest first (idx: the slot of each), then `f` itself (idx -1). Returns the count;
+ * out / idx hold n + 1 entries. */
+static inline int RewindStrip_Entries(const volatile uint32_t *slots, int n, uint32_t f, uint32_t history,
+                                      uint32_t *out, int *idx)
+{
+    uint32_t oldest = f > history ? f - history : 0;
+    int m = 0;
+    for (int i = 0; i < n; i++) {
+        uint32_t sf = slots[i];
+        if (!sf || sf >= f || sf < oldest) continue;
+        int j = m++;
+        while (j > 0 && out[j - 1] > sf) { out[j] = out[j - 1]; idx[j] = idx[j - 1]; j--; }
+        out[j] = sf;
+        idx[j] = i;
+    }
+    out[m] = f;
+    idx[m] = -1;
+    return m + 1;
+}
+/* A tap: the entry one thumbnail back (dir 1) or forward (2) of `sel`; `sel` itself at either end. */
+static inline uint32_t RewindStrip_Neighbour(const uint32_t *ent, int n, uint32_t sel, int dir)
+{
+    int at = n - 1;
+    for (int i = 0; i < n; i++) if (ent[i] == sel) at = i;
+    int to = at + (dir == 1 ? -1 : dir == 2 ? 1 : 0);
+    return to < 0 || to >= n ? ent[at] : ent[to];
+}
+
 /* Opacity of a thumbnail |p| steps from the centre, either side: 0 at the centre (the selected frame is
- * there), opaque up to one step, then fading toward REWIND_STRIP_SIDE + 1 steps. */
+ * there), opaque up to one step, half at the outermost slot (REWIND_STRIP_SIDE) so all of them can be seen,
+ * then gone one step further out (where a thumbnail slides in or out). */
 static inline float RewindStrip_Alpha(float p)
 {
     float d = fabsf(p);
     if (d <= 0.0f || d >= REWIND_STRIP_SIDE + 1.0f) return 0.0f;
     if (d < 1.0f) return 1.0f;
-    return 1.0f - (d - 1.0f) / REWIND_STRIP_SIDE;
+    if (d <= REWIND_STRIP_SIDE) return 1.0f - 0.5f * (d - 1.0f) / (REWIND_STRIP_SIDE - 1.0f);
+    return 0.5f * (REWIND_STRIP_SIDE + 1.0f - d);
 }
 
 /* A tap's one-thumbnail step: the strip moves one slot like the system row's slot change

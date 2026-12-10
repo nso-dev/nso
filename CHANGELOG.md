@@ -24,11 +24,13 @@ All notable changes to NSO. Newest first. Versions follow the Git tags.
   `./nobuild test` closes a running NSO first (SIGTERM, so it ends through its own cleanup and
   closes a running game; SIGKILL after 5 s). SIGTERM, SIGHUP and SIGINT end NSO the same way.
 
-- **Tapping ZL / ZR steps rewind / fast forward.** In play on NES and SNES,
-  each tap of ZL steps one thumbnail back and each tap of ZR steps one forward;
-  the screen shows the step and then resumes. Holding a trigger no longer
-  repeats; tap again to step again. The system's mapped ZL / ZR bindings work
-  too, and tapping both opens the Suspend Menu.
+- **Rewind: browse with ZL / ZR, apply with A.** A tap of ZL / ZR (Backspace / Insert) pauses the
+  game and opens the rewind screen, which stays open. Each tap of ZL moves the selection one
+  thumbnail back and each tap of ZR one forward; the game does not seek while you browse. A
+  (keyboard B) applies the chosen frame, closes the screen and resumes the game; the pad's B
+  closes it without applying. The strip shows 3 thumbnails on each side of the chosen frame (the
+  ones after it up to the game's current frame), the outermost at half opacity so all 7 are visible.
+  Holding a trigger no longer repeats. Works for Mednafen (NES / SNES) and in-process games (N64 ports).
 
 ## [0.2.2] - 2026-12-05
 

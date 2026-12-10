@@ -92,17 +92,41 @@ int main(void)
         near("pos later sliding", RewindStrip_Pos(-1, 0.5f), -0.5f, 0.001f);
         near("pos at the frame", RewindStrip_Pos(0, 1.0f), 0.0f, 0.001f);
     }
+    {   /* browsing: the thumbnails before the game's frame, then the frame; a tap moves one along */
+        uint32_t sl[8] = { 120, 0, 60, 300, 180, 30, 240, 360 }, ent[9];
+        int idx[9];
+        int n = RewindStrip_Entries(sl, 8, 300, 300, ent, idx);   /* history 300: 300 and 360 are not before the frame */
+        near("entries count", (float)n, 6.0f, 0.0f);
+        near("entries oldest", (float)ent[0], 30.0f, 0.0f);
+        near("entries slot of oldest", (float)idx[0], 5.0f, 0.0f);
+        near("entries last is the frame", (float)ent[n - 1], 300.0f, 0.0f);
+        near("entries last is live", (float)idx[n - 1], -1.0f, 0.0f);
+        near("entries sorted", (float)(ent[1] < ent[2] && ent[2] < ent[3]), 1.0f, 0.0f);
+        n = RewindStrip_Entries(sl, 8, 300, 100, ent, idx);   /* only the last 100 frames can be reached */
+        near("entries within history", (float)n, 2.0f, 0.0f);
+        near("entries first within history", (float)ent[0], 240.0f, 0.0f);
+        n = RewindStrip_Entries(sl, 8, 300, 300, ent, idx);
+        near("back from the frame", (float)RewindStrip_Neighbour(ent, n, 300, 1), 240.0f, 0.0f);
+        near("forward from the frame stays", (float)RewindStrip_Neighbour(ent, n, 300, 2), 300.0f, 0.0f);
+        near("back from the oldest stays", (float)RewindStrip_Neighbour(ent, n, 30, 1), 30.0f, 0.0f);
+        near("forward from a thumbnail", (float)RewindStrip_Neighbour(ent, n, 120, 2), 180.0f, 0.0f);
+        near("back from a thumbnail", (float)RewindStrip_Neighbour(ent, n, 120, 1), 60.0f, 0.0f);
+        /* 3 on each side of a thumbnail with 3 after it: the 7 slots are all filled */
+        near("3 before 180", (float)RewindStrip_Rank(ent, n, 30, 180.0f), 3.0f, 0.0f);
+        near("3 after 120", (float)RewindStrip_Rank(ent, n, 300, 120.0f), -3.0f, 0.0f);
+    }
     near("strip side", REWIND_STRIP_SIDE, 3.0f, 0.0f);
     /* opacity: under the selected frame opaque (covered), opaque at one step, fading to the 4th */
     near("alpha under centre", RewindStrip_Alpha(0.25f), 1.0f, 0.001f);
     near("alpha at centre", RewindStrip_Alpha(0.0f), 0.0f, 0.001f);
     near("alpha 1st", RewindStrip_Alpha(1.0f), 1.0f, 0.001f);
-    near("alpha 2nd", RewindStrip_Alpha(2.0f), 2.0f / 3.0f, 0.001f);
-    near("alpha 3rd", RewindStrip_Alpha(3.0f), 1.0f / 3.0f, 0.001f);
+    near("alpha 2nd", RewindStrip_Alpha(2.0f), 0.75f, 0.001f);
+    near("alpha 3rd", RewindStrip_Alpha(3.0f), 0.5f, 0.001f);
+    near("alpha sliding out", RewindStrip_Alpha(3.5f), 0.25f, 0.001f);
     near("alpha gone", RewindStrip_Alpha(4.0f), 0.0f, 0.001f);
     near("alpha right 1st", RewindStrip_Alpha(-1.0f), 1.0f, 0.001f);
-    near("alpha right 2nd", RewindStrip_Alpha(-2.0f), 2.0f / 3.0f, 0.001f);
-    near("alpha right 3rd", RewindStrip_Alpha(-3.0f), 1.0f / 3.0f, 0.001f);
+    near("alpha right 2nd", RewindStrip_Alpha(-2.0f), 0.75f, 0.001f);
+    near("alpha right 3rd", RewindStrip_Alpha(-3.0f), 0.5f, 0.001f);
     near("alpha right gone", RewindStrip_Alpha(-4.0f), 0.0f, 0.001f);
     /* a tap: the strip reaches the step's target in REWIND_SNAP_SEC, eased, then stays there */
     near("snap start", RewindStrip_SnapFrame(120, 60, 0.0f), 120.0f, 0.001f);
