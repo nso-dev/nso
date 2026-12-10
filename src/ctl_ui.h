@@ -262,14 +262,20 @@ static void Ctl_RawTick(void) {
 }
 
 /* nsoNavPad: the raylib pad pressed (or its stick pushed) last; another one when it leaves. */
+/* True for the frame the menu pad changed to a pad because of that pad's own press or push: that
+ * input is the player's first move with it and must count (no settle, axes armed). */
+static bool ctlNavByInput;
+
 static void Ctl_NavTick(void) {
     static bool pushed[CTL_PADS];
+    ctlNavByInput = false;
     for (int p = 0; p < CTL_PADS; p++) {
         bool press = false, push;
         if (!Ctl_IsPad(p)) { pushed[p] = false; continue; }
         for (int b = 1; b <= GAMEPAD_BUTTON_RIGHT_THUMB && !press; b++) press = IsGamepadButtonPressed(p, b);
         push = fabsf(GetGamepadAxisMovement(p, GAMEPAD_AXIS_LEFT_X)) > 0.5f || fabsf(GetGamepadAxisMovement(p, GAMEPAD_AXIS_LEFT_Y)) > 0.5f;
         if (press || (push && !pushed[p])) {
+            if (nsoNavPad != p) ctlNavByInput = true;
             nsoNavPad = p;
             if (ctlPadDev[p] >= 0) Ctrl_Copy(ctlNavUid, sizeof(ctlNavUid), ctlDev[ctlPadDev[p]].uid);
         }

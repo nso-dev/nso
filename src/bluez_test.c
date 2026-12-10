@@ -316,6 +316,18 @@ static void TestInputNode(void)
     CHECK(Bz_HasInputNodeIn(root, "c8:91:43:5e:cc:eb"));
     CHECK(!Bz_HasInputNodeIn(root, "E4:17:D8:9D:E2:06"));
     unlink(path);
+    /* a HID device with that address and no driver: its driver's setup failed */
+    snprintf(path, sizeof(path), "%s/event25/device/uevent", root);
+    f = fopen(path, "w");
+    if (f) { fputs("HID_ID=0005:0000057E:00002019\nHID_NAME=Pad\nHID_UNIQ=e4:17:d8:9d:e2:06\n", f); fclose(f); }
+    snprintf(path, sizeof(path), "%s/event25", root);
+    CHECK(Bz_HidUnboundIn(path, "E4:17:D8:9D:E2:06"));
+    CHECK(!Bz_HidUnboundIn(path, "C8:91:43:5E:CC:EB"));
+    snprintf(path, sizeof(path), "%s/event25/device/driver", root); mkdir(path, 0700);
+    snprintf(path, sizeof(path), "%s/event25", root);
+    CHECK(!Bz_HidUnboundIn(path, "E4:17:D8:9D:E2:06"));   /* bound: left alone */
+    snprintf(path, sizeof(path), "%s/event25/device/driver", root); rmdir(path);
+    snprintf(path, sizeof(path), "%s/event25/device/uevent", root); unlink(path);
     snprintf(path, sizeof(path), "%s/event25/device", root); rmdir(path);
     snprintf(path, sizeof(path), "%s/event25", root); rmdir(path);
     rmdir(root);

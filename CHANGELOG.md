@@ -4,6 +4,13 @@ All notable changes to NSO. Newest first. Versions follow the Git tags.
 
 ## [Unreleased]
 
+- **Any pad drives the menus at once.** When another connected pad took the menus, its first press
+  or stick push was swallowed (the 0.3 s connect settle and the stick re-arm ran on every menu-pad
+  change), so with two pads the second often seemed dead. Now a pad that takes the menus with its own
+  input moves them on that same input; the settle stays for a pad that just appeared.
+- **Bluetooth pad whose HID driver setup failed is retried sooner and more.** When a connected pad's
+  HID device exists with no driver bound (the kernel driver's setup timed out talking to the pad),
+  NSO reconnects it after 8 s instead of 15, up to 4 times per connection, before reporting it.
 - **Fix: Bluetooth pads disconnected right after connecting.** The "connected but no input node"
   check read only 12 characters of each input device's uniq (a Bluetooth address is 17), so it never
   found any pad's input node and disconnected / reconnected every connected pad 6 seconds after it

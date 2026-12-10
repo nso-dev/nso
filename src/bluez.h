@@ -309,7 +309,10 @@ static inline void Bz_DoRemove(DbusConn *c, const char *mac, char *adapter, size
 
 #define BZ_INPUT_WAIT   15.0  /* seconds after BlueZ says connected before the input node must exist
                                  (a HID driver's setup can take several seconds of retries) */
-#define BZ_INPUT_TRIES  1     /* reconnects tried for one connection */
+#define BZ_INPUT_FAILED 8.0   /* seconds when the pad's HID device is there with no driver: its driver's
+                                 setup failed (a failing setup gives up after ~5 s; a good one binds in ~1 s) */
+#define BZ_INPUT_TRIES  4     /* reconnects tried for one connection: a HID driver's setup can fail
+                                 intermittently (a timeout talking to the pad), a fresh connection retries it */
 
 typedef struct { char mac[18]; double since; int tries; bool reported; } BzWatch;
 
@@ -334,6 +337,35 @@ static inline bool Bz_HasInputNodeIn(const char *root, const char *mac)
 }
 
 static inline bool Bz_HasInputNode(const char *mac) { return Bz_HasInputNodeIn("/sys/class/input", mac); }
+
+/* True when some <root>/<hid device> (root: /sys/bus/hid/devices) has this address as HID_UNIQ in its
+ * uevent and no driver bound: the kernel made the HID device, but its driver's setup failed. */
+static inline bool Bz_HidUnboundIn(const char *root, const char *mac)
+{
+    char want[13], got[13], path[320], line[128];
+    DIR *dir;
+    struct dirent *e;
+    bool found = false;
+    if (!Ctrl_MacHex(mac, want)) return false;
+    dir = opendir(root);
+    if (!dir) return false;
+    while (!found && (e = readdir(dir))) {
+        FILE *f;
+        bool match = false;
+        if (e->d_name[0] == '.') continue;
+        snprintf(path, sizeof(path), "%s/%s/uevent", root, e->d_name);
+        if (!(f = fopen(path, "r"))) continue;
+        while (fgets(line, sizeof(line), f)) {
+            line[strcspn(line, "\r\n")] = '\0';
+            if (!strncmp(line, "HID_UNIQ=", 9) && Ctrl_MacHex(line + 9, got) && !strcmp(got, want)) match = true;
+        }
+        fclose(f);
+        snprintf(path, sizeof(path), "%s/%s/driver", root, e->d_name);
+        if (match && access(path, F_OK) != 0) found = true;
+    }
+    closedir(dir);
+    return found;
+}
 
 static inline BzWatch *Bz_WatchFor(BzWatch *w, int *n, const char *mac)
 {
@@ -396,7 +428,8 @@ static inline void Bz_CheckInputs(DbusConn *c, BzWatch *w, int *wn)
             continue;
         }
         e = Bz_WatchFor(w, wn, d->mac);
-        if (!e || now - e->since < BZ_INPUT_WAIT) continue;
+        if (!e || now - e->since < (Bz_HidUnboundIn("/sys/bus/hid/devices", d->mac) ? BZ_INPUT_FAILED : BZ_INPUT_WAIT))
+            continue;
         if (e->tries < BZ_INPUT_TRIES) {
             e->tries++;
             e->since = now;

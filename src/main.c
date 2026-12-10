@@ -9749,7 +9749,11 @@ int main(int argc, char **argv) {
         static int padWasNav = 0;
         static double padSettleUntil = 0.0;
         static NsoPadAxisArm armLX, armLY, armRX, armRY;
-        if (gp != padWasAvail || nsoNavPad != padWasNav) {
+        if (gp && padWasAvail && nsoNavPad != padWasNav && ctlNavByInput) {
+            /* another connected pad took the menus with a press or push: that input counts at once */
+            padWasNav = nsoNavPad;
+            armLX = armLY = armRX = armRY = (NsoPadAxisArm){ .prev = 0.0f, .armed = true };
+        } else if (gp != padWasAvail || nsoNavPad != padWasNav) {
             padWasNav = nsoNavPad;
             Nso_PadAxisArmReset(&armLX);
             Nso_PadAxisArmReset(&armLY);
