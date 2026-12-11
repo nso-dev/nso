@@ -338,10 +338,14 @@ Run in this order; everything scratch goes under `/tmp/grokbot/`, never `~`.
 
 Do not copy these into a new port:
 
-- `generate_audio_fir()` in `core/apu.c` allocates `taps * phases` doubles (phases = 7 at 48 kHz) but fills only the first
-  `taps`; the rest is uninitialised heap. When `malloc` returns dirty memory the refinement loop can run forever, so
-  `build/fuzz` (it reloads the ROM thousands of times) hangs in `./nobuild check`, and a Restart in NSO re-runs the
-  same code. Initialise the whole prototype filter (or `calloc`) and bound the loop.
+- `generate_audio_fir()` in `core/apu.c` at pin `43e94e8` sizes the Kaiser sinc window for `taps` coefficients
+  (`half = taps / 2`) although the prototype filter is `taps * phases` long, so only the first `taps` of the
+  `taps * phases` allocated doubles are written and the rest is uninitialised heap. Dirty `malloc` memory can make
+  the refinement loop run forever (`build/fuzz` hung, and a Restart in NSO re-runs the same code), and even with clean
+  memory the coefficients differ from Mednafen's. Fixed locally after the pin: `half = taps * phases / 2` (always even,
+  as in Mednafen's `generate_kaiser_sinc_lp()`), which makes the coefficients identical to Mednafen's; the three
+  `test_apu` opening-sample expectations recorded from the old output changed from 9552, 9514, 9421 to 9553, 9516, 9423.
+  A port built from the pinned archive still has the bug.
 - `module/raylib.h` is a hand copy of raylib's structs with no test tying it to the installed `raylib.h`.
 - smbr's `PLAN.md` still says the save folder is `saves/nes/smb/`; the real one, in NSO's `GameEntry`, is `saves/nes/smbr/`.
 - `mm3` (`systems/nes/mm3`, Megaman3NESRecomp) is an older NES module: C++/CMake/Python build, reads its ROM through
