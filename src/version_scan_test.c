@@ -246,7 +246,7 @@ int main(void)
         const char *root = getenv("NSO_BASE_DIR");
         char snesDir[2112];
         int listed = 0, present = 0, snesPresent = 0;
-        if (!root || !root[0]) root = "/home/vulto/mnt/nso";
+        if (!root || !root[0]) root = ".";
         snprintf(snesDir, sizeof(snesDir), "%s/%s/SNES", root, VERSION_ROM_ROOT);
         if (!exists_abs(snesDir)) {
             printf("version_scan_test: no %s (skipping live catalog check)\n", snesDir);
