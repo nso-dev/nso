@@ -63,7 +63,6 @@ static const char *Version_MednafenMod(int sys)
     if (strcmp(id, "snes") == 0) return "snes";
     if (strcmp(id, "nes") == 0) return "nes";
     if (strcmp(id, "megadrive") == 0) return "md";
-    if (strcmp(id, "n64") == 0) return "n64";   /* not Mednafen: mupen64plus (main.c NsoBundledMupen) */
     return NULL;
 }
 
@@ -433,16 +432,10 @@ static int Version_AppendMednafen(int sys, const char *title, const char *romRel
              "saves/%s/mednafen/states/%s", mod, stem[0] ? stem : "game");
     verRaw[sys][i].title = verTitle[sys][i];
     verRaw[sys][i].mednafen = mod;
-    if (strcmp(mod, "n64") == 0) {
-        /* mupen64plus: its own saves (saves/n64/mupen64plus), no NSO save-slot protocol */
-        verRaw[sys][i].dir = "mupen64plus/mupen64plus-ui-console";
-        verRaw[sys][i].binary = "./mupen64plus";
-    } else {
-        verRaw[sys][i].dir = "mednafen/src";
-        verRaw[sys][i].binary = "./mednafen";
-        verRaw[sys][i].stateDir = verState[sys][i];
-        verRaw[sys][i].externalSlots = true;
-    }
+    verRaw[sys][i].dir = "mednafen/src";
+    verRaw[sys][i].binary = "./mednafen";
+    verRaw[sys][i].stateDir = verState[sys][i];
+    verRaw[sys][i].externalSlots = true;
     verRaw[sys][i].orient = SLOT_ORIENT_INHERIT;
     if (folderKey && folderKey[0])
         snprintf(verFolderKey[sys][i], sizeof(verFolderKey[sys][i]), "%s", folderKey);

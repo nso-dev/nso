@@ -516,27 +516,6 @@ static int Ctl_MednafenWords(const PadSys *sys, const PadSysMap *map, char *buf,
     return n;
 }
 
-/* mupen64plus: Control1 = player 1 (keyboard and pad), Control2-4 the other players' pads. SDL's
- * joystick number is taken as the js order. No order saved: Control1 only, on the main pad. */
-static int Ctl_MupenWords(const PadSysMap *map, char *buf, size_t cap, char **words, int max) {
-    int n = 0;
-    size_t used = 0;
-    Ctl_Rescan();
-    if (!ctlOrderSaved) {
-        PadSysMap live;
-        if (!Ctl_LiveMap(&PADSYS_N64, map, Ctl_MainDev(), false, &live)) return 0;
-        return PadMap_MupenWords(&live, buf, cap, words, max);
-    }
-    for (int p = 1; p <= 4; p++) {
-        PadSysMap live;
-        int d = Ctl_DevOfPlayer(p);
-        if (!Ctl_LiveMap(&PADSYS_N64, map, d, p > 1, &live)) continue;
-        n = Ctl_Append(n, PadMap_MupenWordsCtl(&live, p, d >= 0 ? d : -2, p == 1, buf + used, cap - used,
-                                               words + n, max - n), words, buf, &used);
-    }
-    return n;
-}
-
 /* ---- screen state ---- */
 
 static void Ctl_Message(const char *s) {

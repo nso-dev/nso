@@ -2,7 +2,7 @@
 
 NSO is a Nintendo Switch Online-style launcher, written in C with Raylib.
 This release plays emulated games with the bundled Mednafen: NES, SNES, and
-Mega Drive; N64 ROMs with the bundled mupen64plus; and N64 PC ports (Super
+Mega Drive; and N64 PC ports (Super
 Mario 64, built on your machine; its status menu has the PC Ports and Emulated
 (box art) tabs, no Statistics). GameCube is hidden in
 the release build. Put legally obtained ROMs in each system's folder under `roms/`.
@@ -21,9 +21,6 @@ folder. You should have:
 - `nso` — the launcher (self-contained; UI fonts, system cards and sounds are embedded)
 - `mednafen` — the bundled emulator (must sit next to `nso`; there is no
   system-Mednafen fallback)
-- `mupen64plus/` — the bundled N64 emulator: the mupen64plus front end, core,
-  audio / input / RSP plugins, the GLideN64 video plugin, `data/` and their
-  licenses (must sit next to `nso`; no system fallback)
 - `nso-norumble.so` — used automatically when Rumble is turned off
 - `README.md`
 - `CHANGELOG.md`
@@ -46,8 +43,7 @@ the binary. Covers you scrape are saved under `assets/images/systems/<system>/`.
 You need `curl` only to scrape box art. OpenGL and X11 are required.
 
 If `mednafen` is missing from that folder, starting a game shows
-"Bundled Mednafen is missing" instead of doing nothing (an N64 ROM without
-`mupen64plus/` shows "Bundled mupen64plus is missing").
+"Bundled Mednafen is missing" instead of doing nothing.
 
 
 ## ROM folders and versions
@@ -251,7 +247,7 @@ Build a Linux release with:
 
 This writes `dist/nso-<version>-linux-x86_64.tar.gz`. Pass a version as
 `./nobuild release 0.2.3` or set `VERSION=0.2.3`. Release builds use the local
-Mednafen and Mupen64Plus source checkouts; `./nobuild` invokes their own build
+Mednafen source checkout; `./nobuild` invokes its own build
 tools. Mednafen is configured with only its NES, SNES and Mega Drive cores.
 The release contains no ROM, game, SMBR source archive, or prebuilt SMBR module.
 When the user selects SMBR in PC Ports, NSO downloads its pinned source commit
@@ -289,7 +285,7 @@ On the main menu, Down moves to the dock: **Downloads** (the self-updater),
 a battery gauge under each pad when BlueZ or sysfs reports a level). **Change Grip/Order**: each pad's first press takes the next
 player slot; B ends it. The slot is saved per pad (`ctrl.<id>.player` in `config/nso.cfg`; the id
 is the Bluetooth address, else the USB port plus vendor/product) and feeds Mednafen ports 1-4,
-mupen64plus `Control1-4` and the embedded games. With no slot saved, player N is pad N as before.
+the embedded games. With no slot saved, player N is pad N as before.
 **Search for Controllers** talks to BlueZ itself over the system D-Bus (no external tools): it
 scans, lists only game pads, and A pairs, trusts and connects the selected one. Y on a paired or
 connected pad asks to confirm, then disconnects and removes (forgets) it. **Button Mapping**
@@ -561,10 +557,7 @@ gear screen before anything is built.
 ## Third-party emulators
 
 NES, SNES and Mega Drive ROMs run in [Mednafen](https://mednafen.github.io/) (GPL-2.0-or-later).
-N64 ROMs run in [mupen64plus](https://github.com/mupen64plus) (mupen64plus-core, -ui-console,
--audio-sdl, -input-sdl, -rsp-hle; GPL-2.0-or-later) with the
-[GLideN64](https://github.com/gonetz/GLideN64) video plugin (GPL-2.0-or-later). Each runs as its
-own process; their licenses are in their trees and in the release's `mupen64plus/LICENSES/`.
+It runs as its own process; its license is in its tree.
 
 ## Third-party font
 

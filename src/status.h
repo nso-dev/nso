@@ -68,7 +68,6 @@ static const StatusDir status_dirs[] = {
     { "repos/gamecube/metroidprime", ST_NATIVE },
     { "repos/gamecube/papercut", ST_NATIVE },
     { "mednafen/src", ST_EMULATED },
-    { "mupen64plus/mupen64plus-ui-console", ST_EMULATED },   /* N64 ROMs (version_ui.h) */
 };
 
 static const StatusDir *Status_Lookup(const char *dir)

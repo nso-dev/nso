@@ -223,32 +223,6 @@ int main(void)
         }
     }
 
-    {   /* mupen64plus (N64): every path given, windowed at NSO's size, extra words right before the ROM */
-        char buf[4096], *w[64];
-        const NsoMupenPaths mp = { "/m/libmupen64plus.so.2", "/m/data", "/m/gfx.so", "/m/audio.so",
-                                   "/m/input.so", "/m/rsp.so" };
-        char *extra[2] = { (char *)"--set", (char *)"Input-SDL-Control1[mode]=0" };
-        int n = NsoMupenArgv(&mp, "/s/cfg", "/s", "/r/Super Mario 64.z64", 1920, 1080, buf, sizeof(buf), w, 64, NULL, 0);
-        EXPECT(n == 23);
-        EXPECT(strcmp(w[0], "--corelib") == 0 && strcmp(w[1], "/m/libmupen64plus.so.2") == 0);
-        EXPECT(strcmp(w[2], "--configdir") == 0 && strcmp(w[3], "/s/cfg") == 0);
-        EXPECT(strcmp(w[4], "--datadir") == 0 && strcmp(w[5], "/m/data") == 0);
-        EXPECT(strcmp(w[6], "--gfx") == 0 && strcmp(w[7], "/m/gfx.so") == 0);
-        EXPECT(strcmp(w[9], "/m/audio.so") == 0 && strcmp(w[11], "/m/input.so") == 0 && strcmp(w[13], "/m/rsp.so") == 0);
-        EXPECT(strcmp(w[14], "--windowed") == 0 && strcmp(w[15], "--resolution") == 0 && strcmp(w[16], "1920x1080") == 0);
-        EXPECT(strcmp(w[17], "--nosaveoptions") == 0);
-        EXPECT(strcmp(w[18], "--set") == 0 && strcmp(w[19], "Core[SaveSRAMPath]=/s/save") == 0);
-        EXPECT(strcmp(w[20], "--set") == 0 && strcmp(w[21], "Core[SaveStatePath]=/s/states") == 0);
-        EXPECT(strcmp(w[22], "/r/Super Mario 64.z64") == 0);
-        n = NsoMupenArgv(&mp, "/s/cfg", "/s", "a.z64", 1280, 720, buf, sizeof(buf), w, 64, extra, 2);
-        EXPECT(n == 25 && strcmp(w[16], "1280x720") == 0);
-        EXPECT(strcmp(w[22], "--set") == 0 && strcmp(w[23], "Input-SDL-Control1[mode]=0") == 0 && strcmp(w[24], "a.z64") == 0);
-        EXPECT(NsoMupenArgv(&mp, "/s/cfg", "/s", "a.z64", 1920, 1080, buf, 40, w, 64, NULL, 0) == 0);
-        EXPECT(NsoMupenArgv(&mp, "/s/cfg", "/s", "a.z64", 1920, 1080, buf, sizeof(buf), w, 10, NULL, 0) == 0);
-        EXPECT(NsoMupenArgv(&mp, "/s/cfg", "/s", NULL, 1920, 1080, buf, sizeof(buf), w, 64, NULL, 0) == 0);
-        EXPECT(NsoMupenArgv(NULL, "/s/cfg", "/s", "a.z64", 1920, 1080, buf, sizeof(buf), w, 64, NULL, 0) == 0);
-    }
-
     if (fails) {
         fprintf(stderr, "launch_test: %d failure(s)\n", fails);
         return 1;

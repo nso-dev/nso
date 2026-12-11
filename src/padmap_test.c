@@ -330,49 +330,6 @@ int main(void)
         CHECK(PadMap_IdField("00051234abcd80010008000f00000001", 1) == 0x1234 && PadMap_IdField("x", 1) == 0);
     }
 
-    /* mupen64plus (input-sdl): SDL 1.2 keysyms, nothing for the default map */
-    {
-        PadSysMap nm;
-        char mb[4096], *mw[48];
-        CHECK(PadMap_MupenKey(KEY_X) == 'x' && PadMap_MupenKey(KEY_ONE) == '1' && PadMap_MupenKey(KEY_ZERO) == '0');
-        CHECK(PadMap_MupenKey(KEY_ENTER) == 13 && PadMap_MupenKey(KEY_UP) == 273 && PadMap_MupenKey(KEY_LEFT) == 276);
-        CHECK(PadMap_MupenKey(KEY_LEFT_SHIFT) == 304 && PadMap_MupenKey(KEY_KP_1) == 257 && PadMap_MupenKey(KEY_KP_0) == 256);
-        CHECK(PadMap_MupenKey(0) == 0 && PadMap_MupenKey(KEY_F1) == 0);
-        PadMap_Defaults(&PADSYS_N64, &nm);
-        CHECK(PadMap_MupenWords(&nm, mb, sizeof(mb), mw, 48) == 0);
-        nm.custom = true;
-        {
-            int k = PadMap_MupenWords(&nm, mb, sizeof(mb), mw, 48);
-            CHECK(k == 40 && strcmp(mw[0], "--set") == 0 && strcmp(mw[1], "Input-SDL-Control1[version]=2") == 0 && strcmp(mw[3], "Input-SDL-Control1[mode]=0") == 0);
-            CHECK(strcmp(mw[5], "Input-SDL-Control1[plugged]=True") == 0 && strcmp(mw[7], "Input-SDL-Control1[device]=-1") == 0);
-            CHECK(strcmp(mw[9], "Input-SDL-Control1[DPad R]=") == 0);
-            CHECK(strcmp(mw[23], "Input-SDL-Control1[A Button]=key(120)") == 0);
-            CHECK(strcmp(mw[37], "Input-SDL-Control1[X Axis]=key(276,275)") == 0);
-            CHECK(strcmp(mw[39], "Input-SDL-Control1[Y Axis]=key(273,274)") == 0);
-        }
-        nm.b[N64_BTN_A].jsKind = PAD_JS_BUTTON; nm.b[N64_BTN_A].jsIdx = 1;
-        nm.b[N64_BTN_SLEFT].jsKind = PAD_JS_AXIS_NEG; nm.b[N64_BTN_SLEFT].jsIdx = 0;
-        nm.b[N64_BTN_SRIGHT].jsKind = PAD_JS_AXIS_POS; nm.b[N64_BTN_SRIGHT].jsIdx = 0;
-        nm.b[N64_BTN_Z].jsKind = PAD_JS_AXIS_POS; nm.b[N64_BTN_Z].jsIdx = 2;
-        {
-            int k = PadMap_MupenWords(&nm, mb, sizeof(mb), mw, 48);
-            CHECK(k == 40 && strcmp(mw[7], "Input-SDL-Control1[device]=0") == 0);
-            CHECK(strcmp(mw[23], "Input-SDL-Control1[A Button]=key(120) button(1)") == 0);
-            CHECK(strcmp(mw[19], "Input-SDL-Control1[Z Trig]=key(304) axis(2+)") == 0);
-            CHECK(strcmp(mw[37], "Input-SDL-Control1[X Axis]=key(276,275) axis(0-,0+)") == 0);
-            CHECK(PadMap_MupenWords(&nm, mb, 100, mw, 48) == 0 && PadMap_MupenWords(&nm, mb, sizeof(mb), mw, 39) == 0);
-        }
-        {   /* player 2 on SDL joystick 1: its own section, the pad only */
-            int k = PadMap_MupenWordsCtl(&nm, 2, 1, false, mb, sizeof(mb), mw, 48);
-            CHECK(k == 40 && strcmp(mw[1], "Input-SDL-Control2[version]=2") == 0);
-            CHECK(strcmp(mw[7], "Input-SDL-Control2[device]=1") == 0);
-            CHECK(strcmp(mw[23], "Input-SDL-Control2[A Button]=button(1)") == 0);
-            CHECK(PadMap_MupenWordsCtl(&nm, 5, 1, false, mb, sizeof(mb), mw, 48) == 0);
-            k = PadMap_MupenWordsCtl(&nm, 1, -1, true, mb, sizeof(mb), mw, 48);
-            CHECK(k == 40 && strcmp(mw[7], "Input-SDL-Control1[device]=-1") == 0 && strcmp(mw[23], "Input-SDL-Control1[A Button]=key(120)") == 0);
-        }
-    }
-
     /* Mednafen port 2: the same map on the second pad */
     {
         PadSysMap pm;

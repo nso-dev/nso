@@ -366,138 +366,6 @@ static void build_norumble(int release)
     }
 }
 
-static const Cstr mupen_bins[] = {
-    "mupen64plus/mupen64plus-ui-console/projects/unix/mupen64plus",
-    "mupen64plus/mupen64plus-core/projects/unix/libmupen64plus.so.2",
-    "mupen64plus/GLideN64/build/plugin/Release/mupen64plus-video-GLideN64.so",
-    "mupen64plus/mupen64plus-audio-sdl/projects/unix/mupen64plus-audio-sdl.so",
-    "mupen64plus/mupen64plus-input-sdl/projects/unix/mupen64plus-input-sdl.so",
-    "mupen64plus/mupen64plus-rsp-hle/projects/unix/mupen64plus-rsp-hle.so", NULL
-};
-
-static const Cstr mupen_data[] = {
-    "mupen64plus/mupen64plus-core/data/mupen64plus.ini", "mupen64plus/mupen64plus-core/data/font.ttf",
-    "mupen64plus/mupen64plus-input-sdl/data/InputAutoCfg.ini", "mupen64plus/GLideN64/ini/GLideN64.custom.ini", NULL
-};
-
-static int time_is_after(struct timespec a, struct timespec b)
-{
-    return a.tv_sec > b.tv_sec || (a.tv_sec == b.tv_sec && a.tv_nsec > b.tv_nsec);
-}
-
-/* 1 when path is one of the mupen64plus build outputs in mupen_bins (compared by device and inode, so the
- * versioned library behind the SONAME symlink counts too). */
-static int is_mupen_output(Cstr path)
-{
-    struct stat st, output_stat;
-    if (stat(path, &st) < 0) return 0;
-    for (size_t i = 0; mupen_bins[i]; ++i) {
-        if (stat(mupen_bins[i], &output_stat) == 0 &&
-            output_stat.st_dev == st.st_dev && output_stat.st_ino == st.st_ino) return 1;
-    }
-    return 0;
-}
-
-/* Raises *newest (zero-initialized by the caller) to the modification time of the newest file under
- * directory, skipping the build outputs of the mupen64plus projects (git metadata, the make _obj
- * directories and the GLideN64 cmake build directory). */
-static void newest_source_time(Cstr directory, struct timespec *newest)
-{
-    DIR *dir = opendir(directory);
-    if (!dir) return;
-    for (struct dirent *entry = readdir(dir); entry; entry = readdir(dir)) {
-        Cstr name = entry->d_name;
-        struct stat st;
-        if (!strcmp(name, ".") || !strcmp(name, "..") || !strcmp(name, ".git") ||
-            !strcmp(name, "_obj") || !strcmp(name, "build")) continue;
-        Cstr path = PATH(directory, name);
-        if (lstat(path, &st) < 0) continue;
-        if (S_ISDIR(st.st_mode)) {
-            newest_source_time(path, newest);
-        } else if (stat(path, &st) == 0 && S_ISREG(st.st_mode) && !is_mupen_output(path)) {
-            if (time_is_after(st.st_mtim, *newest)) *newest = st.st_mtim;
-        }
-    }
-    closedir(dir);
-}
-
-/* The project directory of a mupen64plus output: its first two path components
- * (mupen64plus/<project>/...). */
-static Cstr mupen_project_dir(Cstr output)
-{
-    size_t slashes = 0;
-    for (size_t i = 0; output[i]; ++i) {
-        if (output[i] == '/' && ++slashes == 2) {
-            char *copy = strndup(output, i);
-            if (!copy) PANIC("out of memory");
-            return copy;
-        }
-    }
-    return output;
-}
-
-/* Up to date when every output in mupen_bins exists and is newer than every source of its own project
- * and of mupen64plus-core, whose API headers the other projects include. */
-static int mupen64plus_up_to_date(void)
-{
-    Cstr core = NULL;
-    for (size_t i = 0; mupen_bins[i]; ++i) {
-        Cstr project = mupen_project_dir(mupen_bins[i]);
-        if (!strcmp(path_basename(project), "mupen64plus-core")) core = project;
-    }
-    for (size_t i = 0; mupen_bins[i]; ++i) {
-        struct stat output_stat;
-        struct timespec newest = {0};
-        Cstr project = mupen_project_dir(mupen_bins[i]);
-        if (stat(mupen_bins[i], &output_stat) < 0) return 0;
-        newest_source_time(project, &newest);
-        if (core && strcmp(core, project) != 0) newest_source_time(core, &newest);
-        if (time_is_after(newest, output_stat.st_mtim)) return 0;
-    }
-    return 1;
-}
-
-static void build_mupen64plus(void)
-{
-    if (mupen64plus_up_to_date()) {
-        INFO("Up to date: Mupen64Plus");
-        return;
-    }
-    Cstr root = GETCWD();
-    Cstr api = CONCAT("APIDIR=", root, "/mupen64plus/mupen64plus-core/src/api");
-    static const Cstr projects[] = {"ui-console", "audio-sdl", "input-sdl", "rsp-hle", NULL};
-    CMD_IN("mupen64plus/mupen64plus-core/projects/unix", "make", "all");
-    for (size_t i = 0; projects[i]; ++i) {
-        Cstr dir = PATH("mupen64plus", CONCAT("mupen64plus-", projects[i]), "projects", "unix");
-        CMD_IN(dir, "make", "all", api);
-    }
-    CMD("cmake", "-S", "mupen64plus/GLideN64/src", "-B", "mupen64plus/GLideN64/build", "-DMUPENPLUSAPI=On",
-        "-DCMAKE_BUILD_TYPE=Release");
-    CMD("cmake", "--build", "mupen64plus/GLideN64/build", "--parallel");
-}
-
-static void package_mupen64plus(void)
-{
-    static const Cstr licenses[] = {"core", "ui-console", "audio-sdl", "input-sdl", "rsp-hle", NULL};
-    RM("build-release/mupen64plus");
-    MKDIRS("build-release", "mupen64plus", "data");
-    MKDIRS("build-release", "mupen64plus", "LICENSES");
-    for (size_t i = 0; mupen_bins[i]; ++i) {
-        if (!PATH_EXISTS(mupen_bins[i])) PANIC("missing Mupen64Plus output: %s", mupen_bins[i]);
-        CMD("cp", "-f", mupen_bins[i], "build-release/mupen64plus/");
-    }
-    for (size_t i = 0; mupen_data[i]; ++i) {
-        if (!PATH_EXISTS(mupen_data[i])) PANIC("missing Mupen64Plus data: %s", mupen_data[i]);
-        CMD("cp", "-f", mupen_data[i], "build-release/mupen64plus/data/");
-    }
-    for (size_t i = 0; licenses[i]; ++i) {
-        Cstr name = CONCAT("mupen64plus-", licenses[i], ".txt");
-        CMD("cp", "-f", PATH("mupen64plus", CONCAT("mupen64plus-", licenses[i]), "LICENSES"),
-            PATH("build-release", "mupen64plus", "LICENSES", name));
-    }
-    CMD("cp", "-f", "mupen64plus/GLideN64/LICENSE", "build-release/mupen64plus/LICENSES/GLideN64.txt");
-}
-
 static void build_mednafen(void)
 {
     if (!PATH_EXISTS("mednafen/configure")) {
@@ -562,8 +430,6 @@ static void build_release(const char *version)
     build_dynlist();
     build_assets_pack();
     build_norumble(1);
-    build_mupen64plus();
-    package_mupen64plus();
     build_mednafen();
 
     MKDIRS("dist");
@@ -571,7 +437,6 @@ static void build_release(const char *version)
     RM(directory);
     MKDIRS("dist", name);
     CMD("cp", "-f", "dist/nso", "nso-norumble.so", "build-release/mednafen", "README.md", "CHANGELOG.md", directory);
-    CMD("cp", "-rf", "build-release/mupen64plus", directory);
     CMD("tar", "-C", "dist", "-czf", archive, name);
     INFO("Wrote %s", archive);
 }
@@ -729,7 +594,7 @@ static void clean(void)
 
 static void usage(Cstr program)
 {
-    fprintf(stderr, "Usage: %s [build|release [VERSION]|mupen64plus|mednafen|check|test|clean]\n", program);
+    fprintf(stderr, "Usage: %s [build|release [VERSION]|mednafen|check|test|clean]\n", program);
 }
 
 int main(int argc, char **argv)
@@ -745,8 +610,6 @@ int main(int argc, char **argv)
     } else if (!strcmp(target, "release")) {
         Cstr version = argc ? shift_args(&argc, &argv) : NULL;
         build_release(version);
-    } else if (!strcmp(target, "mupen64plus")) {
-        build_mupen64plus();
     } else if (!strcmp(target, "mednafen")) {
         build_mednafen();
     } else if (!strcmp(target, "check")) {

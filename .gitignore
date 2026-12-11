@@ -25,9 +25,6 @@ systems/*/*/imgui.ini
 
 # Mednafen source tree (own git repository; NES/SNES run through it)
 /mednafen/
-# mupen64plus trees (own git repositories; N64 ROMs run through them)
-/mupen64plus/
-/GLideN64/
 
 # Local runtime state
 saves/

@@ -4,6 +4,11 @@ All notable changes to NSO. Newest first. Versions follow the Git tags.
 
 ## [Unreleased]
 
+- **Mupen64Plus removed.** NSO no longer builds, ships or launches Mupen64Plus (or its GLideN64
+  plugin). N64 games are the PC ports; N64 ROMs in `roms/N64/` are no longer listed as emulated games
+  and are still used by the ports that need them. The N64 system, its art and the N64 controller
+  mapping stay.
+
 - **Home / guide from the raw joystick.** The pad's Home button (the guide button, `guide` in Map
   Controller) only reached NSO through raylib's guide button, which depends on the mapping raylib was
   given and on the pad raylib reads. NSO now also reads the taught `guide` element (else the kernel's
