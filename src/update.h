@@ -396,4 +396,23 @@ static inline int Update_Summary(const char *body, char *out, size_t n, int maxI
     return written;
 }
 
+/* ---- the Updates screen's pacing and its Update button ---- */
+
+#define UPDATE_CHECK_MIN_SEC 0.8   /* a check started on the screen shows "Checking..." at least this long */
+
+/* "Checking for updates..." is shown while the check runs and, for a check started while the screen
+ * was open, until it has been up minSec (a fast answer would only flicker). */
+static inline int Update_ShowChecking(int checking, double checkStartedAt, double screenOpenedAt,
+                                      double now, double minSec)
+{
+    if (checking) return 1;
+    return checkStartedAt >= screenOpenedAt - 0.05 && now - checkStartedAt < minSec;
+}
+
+/* Update can be pressed only with an update shown, an install folder, and nothing running. */
+static inline int Update_ButtonEnabled(int available, int canInstall, int busy)
+{
+    return available && canInstall && !busy;
+}
+
 #endif /* NSO_UPDATE_H */

@@ -37,6 +37,9 @@ enum { CTL_VIEW_MAIN = 0, CTL_VIEW_GRIP, CTL_VIEW_BT, CTL_VIEW_MAP, CTL_VIEW_TEA
 enum { CTL_ROW_GRIP = 0, CTL_ROW_SEARCH, CTL_ROW_MAPPING, CTL_ROW_COUNT };
 static bool ctlOpen;
 static int ctlView, ctlRow;
+static ScreenAnim ctlAnim;               /* open / close motion */
+static int ctlViewShown = -1;            /* a view change fades the new view in */
+static float ctlSwapT = 1.0f;
 static int ctlGripSlot[CTL_PADS], ctlGripNext;
 static char ctlMsg[160];
 static double ctlMsgUntil;
@@ -574,6 +577,9 @@ static void Ctl_Open(void) {
     Bz_Start();   /* battery levels; the search list when it opens */
     ctlOpen = true;
     ctlView = CTL_VIEW_MAIN;
+    ctlViewShown = CTL_VIEW_MAIN;
+    ctlSwapT = 1.0f;
+    ctlAnim.open = true;
     ctlRow = 0;
     ctlMsg[0] = '\0';
     ctlNextScan = 0.0;
@@ -1237,6 +1243,11 @@ static void Ctl_Draw(float sw, float sh) {
     if (ctlMsg[0] && GetTime() < ctlMsgUntil)
         StatusDrawText(f, Ctl_Fit(f, ctlMsg, fs, listW), listX, sh - 190.0f * k, fs, MENU_BAR_LABEL_COL);
 
+    if (ctlView != ctlViewShown) { ctlSwapT = 0.0f; ctlViewShown = ctlView; }   /* another view: it fades in quickly */
+    else ctlSwapT = Anim_Clamp01(ctlSwapT + GetFrameTime() / SCREEN_ANIM_SWAP_SEC);
+    if (ctlSwapT < 1.0f)
+        DrawRectangle(0, (int)(166.0f * k), (int)sw, (int)(sh - 290.0f * k), Fade(MENU_BG, 0.9f * (1.0f - Anim_EaseOutCubic(ctlSwapT))));
+
     {   /* bottom bar: the main controller (left); B Back, A OK */
         float midBot = sh - 61.0f * k, lfs = 44.0f * k, gs = 40.0f * k, x = sw - 97.0f * k;
         DrawLineEx((Vector2){ left * 0.5f, sh - 120.0f * k }, (Vector2){ sw - left * 0.5f, sh - 120.0f * k }, 2.0f * k, CTL_LINE);
@@ -1282,15 +1293,38 @@ static void Ctl_Draw(float sw, float sh) {
     }
 }
 
-/* Ctl_Draw at twice the size into a texture, shown at the screen size with bilinear filtering (each pixel the
- * mean of 2x2): anti-aliased even where the window got no MSAA (Xvfb, some drivers). Inside the home cross-fade
- * (uiInRt) the target is already supersampled, so it draws straight in. Falls back to Ctl_Draw. */
-static RenderTexture2D ctlSsRt;
+static RenderTexture2D ctlSsRt;   /* Ctl_Draw at 2x, shown bilinear: anti-aliased without MSAA */
 
+/* Blits a full-screen menu drawn 2x into tex onto the screen. v: how much of it shows (screenanim.h).
+ * Open: a plain copy (the screen is opaque, MENU_BG first, but alpha blending into the texture left
+ * edges (text) below 1 alpha, which would let the menu under it show through). Opening / closing: it
+ * fades, grows from 97 % and rises a little; for those few frames normal blending is right. */
+static void Screen_BlitAnimated(Texture2D tex, int w, int h, float sw, float sh, float v)
+{
+    Rectangle src = { 0, 0, (float)w, -(float)h };
+    if (v >= 1.0f) {
+        rlSetBlendFactors(RL_ONE, RL_ZERO, RL_FUNC_ADD);
+        BeginBlendMode(BLEND_CUSTOM);
+        DrawTexturePro(tex, src, (Rectangle){ 0, 0, sw, sh }, (Vector2){ 0, 0 }, 0.0f, WHITE);
+        EndBlendMode();
+        return;
+    }
+    float sc = 1.0f - SCREEN_ANIM_SCALE * (1.0f - v), dw = sw * sc, dh = sh * sc;
+    float rise = SCREEN_ANIM_RISE * StatusHudK(sw, sh) * (1.0f - v);
+    DrawTexturePro(tex, src, (Rectangle){ (sw - dw) * 0.5f, (sh - dh) * 0.5f + rise, dw, dh }, (Vector2){ 0, 0 }, 0.0f,
+                   Fade(WHITE, v));
+}
+
+/* Ctl_Draw supersampled 2x (as the home screen), opening / closing animated. */
 static void Ctl_DrawSmooth(float sw, float sh)
 {
     int w = (int)sw * 2, h = (int)sh * 2;
-    if (uiInRt || w < 2 || h < 2) { Ctl_Draw(sw, sh); return; }
+    float v;
+    ctlAnim.open = ctlOpen;
+    ScreenAnim_Step(&ctlAnim, GetFrameTime(), SCREEN_ANIM_OPEN_SEC);
+    if (!ScreenAnim_Drawn(&ctlAnim)) return;
+    v = ScreenAnim_Visible(&ctlAnim);
+    if (uiInRt || w < 2 || h < 2) { if (ctlOpen) Ctl_Draw(sw, sh); return; }
     if (ctlSsRt.id && (ctlSsRt.texture.width != w || ctlSsRt.texture.height != h)) {
         UnloadRenderTexture(ctlSsRt);
         ctlSsRt = (RenderTexture2D){ 0 };
@@ -1299,7 +1333,7 @@ static void Ctl_DrawSmooth(float sw, float sh)
         ctlSsRt = LoadRenderTexture(w, h);
         if (ctlSsRt.id) SetTextureFilter(ctlSsRt.texture, TEXTURE_FILTER_BILINEAR);
     }
-    if (!ctlSsRt.id) { Ctl_Draw(sw, sh); return; }
+    if (!ctlSsRt.id) { if (ctlOpen) Ctl_Draw(sw, sh); return; }
     BeginTextureMode(ctlSsRt);
     ClearBackground((Color){ 0, 0, 0, 0 });
     rlPushMatrix();
@@ -1307,11 +1341,5 @@ static void Ctl_DrawSmooth(float sw, float sh)
     Ctl_Draw(sw, sh);
     rlPopMatrix();
     EndTextureMode();
-    /* a plain copy: the screen is opaque (MENU_BG first), but alpha blending into the texture left edges
-     * (text) below 1 alpha, which would let the menu under it show through */
-    rlSetBlendFactors(RL_ONE, RL_ZERO, RL_FUNC_ADD);
-    BeginBlendMode(BLEND_CUSTOM);
-    DrawTexturePro(ctlSsRt.texture, (Rectangle){ 0, 0, (float)w, -(float)h }, (Rectangle){ 0, 0, sw, sh },
-                   (Vector2){ 0, 0 }, 0.0f, WHITE);
-    EndBlendMode();
+    Screen_BlitAnimated(ctlSsRt.texture, w, h, sw, sh, v);
 }

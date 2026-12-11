@@ -20,6 +20,8 @@
 
 #include "launch.h"
 #include "update.h"
+#include "updcore.h"
+#include "screenanim.h"
 #include "raylib.h"
 #include "rlgl.h"   /* blend factors: erase inside the sidebar icon texture */
 #ifdef NSO_RELEASE
@@ -2683,68 +2685,36 @@ static bool statusNerdLoaded;
 static Font menuBarFont;
 static bool menuBarFontLoaded;
 /* ---- Self-update (Downloads button, the Updates screen in upd_ui.h). On startup, every 6 hours and when
- * the Updates screen opens (after 10 minutes), a background curl asks the GitHub API for the latest
- * nso-dev/nso release; if its tag is newer than NSO_VERSION the download icon glows with "Update
- * Available". Update on the Updates screen runs a background script that downloads the release's linux
- * tarball to a temp dir inside the install dir (its stage in assets/cache/update-status for the
- * progress), verifies it (sha256 when GitHub reports one, ELF check, nso + mednafen present), swaps the
- * files in by rename with rollback, and NSO restarts into the new binary. Offline or on any error nothing
- * changes. Only the release build (NSO_RELEASE) installs: a dev tree never overwrites itself, except
- * into NSO_UPDATE_DIR (tests). NSO_UPDATE_API overrides the API URL (file:// mock for tests). ---- */
+ * the Updates screen opens (after 10 minutes), a worker thread (updcore.h, plain C: no curl, sh, tar or
+ * sha256sum process) asks the GitHub API for the latest nso-dev/nso release; if its tag is newer than
+ * NSO_VERSION the download icon glows with "Update Available". Update on the Updates screen runs the
+ * install on the same worker: download (its bytes shown live), SHA-256 check when GitHub reports one,
+ * gzip + tar extraction to a temp dir inside the install dir, ELF check of nso + mednafen, swap by
+ * rename with rollback; then NSO execv()s the new binary. Offline or on any error nothing changes.
+ * Only the release build (NSO_RELEASE) installs: a dev tree never overwrites itself, except into
+ * NSO_UPDATE_DIR (tests). NSO_UPDATE_API overrides the API URL (file:// or http:// mock for tests). ---- */
 #ifndef NSO_VERSION
 #define NSO_VERSION "0.2.2"
 #endif
 static bool nsoQuit = false;
 typedef enum { UPD_IDLE = 0, UPD_CHECKING, UPD_LATEST, UPD_OFFLINE, UPD_AVAILABLE, UPD_INSTALLING, UPD_RESTARTING } UpdState;
-typedef enum { UPD_STAGE_START = 0, UPD_STAGE_DOWNLOAD, UPD_STAGE_VERIFY, UPD_STAGE_INSTALL } UpdStage;
+typedef enum { UPD_STAGE_START = 0, UPD_STAGE_DOWNLOAD, UPD_STAGE_VERIFY, UPD_STAGE_EXTRACT, UPD_STAGE_INSTALL } UpdStage;
 static UpdState updState = UPD_IDLE;
 static UpdStage updStage;
 static char updTag[64];
 static UpdateInfo updInfo;
 static char updSummary[2048];
 static int updSummaryN, updMore;
-static long long updGot;            /* bytes downloaded so far */
+static long long updGot, updTotal;  /* bytes downloaded so far / the package's size */
 static double updCheckedAt = -1e9, updRestartAt;
 static bool updFailed;              /* the last install failed (nothing changed) */
-#ifndef _WIN32
-static NsoProc updProc;
-static char updJson[2400], updStatusPath[2400], updDest[2300];
+static UpdJob updJob;
+static char updDest[2300];
 static bool updAnyUrl;
-#endif
 static double updFailUntil;
 static bool nsoRestart;
 static char nsoSelfPath[2400];
 static char **nsoArgv;
-
-#ifndef _WIN32
-static const char *Update_Script =
-    "set -e\n"
-    "url=$1; dest=$2; digest=$3; st=$4\n"
-    "tmp=$(mktemp -d \"$dest/.nso-update.XXXXXX\")\n"
-    "done_list=\"\"\n"
-    "rollback() { for f in $done_list; do [ -d \"$tmp/bak.$f\" ] && rm -rf \"$dest/$f\"; mv -f \"$tmp/bak.$f\" \"$dest/$f\" 2>/dev/null || true; done; }\n"
-    "trap 'rm -rf \"$tmp\"' EXIT\n"
-    "echo \"download $tmp\" > \"$st\"\n"
-    "curl -fsSL --max-time 900 --retry 2 -A nso-updater -o \"$tmp/pkg.tar.gz\" \"$url\"\n"
-    "echo verify > \"$st\"\n"
-    "if [ -n \"$digest\" ]; then echo \"$digest  $tmp/pkg.tar.gz\" | sha256sum -c - >/dev/null; fi\n"
-    "mkdir \"$tmp/x\"\n"
-    "tar --no-same-owner --no-same-permissions -xzf \"$tmp/pkg.tar.gz\" -C \"$tmp/x\"\n"
-    "d=$(find \"$tmp/x\" -mindepth 1 -maxdepth 1 -type d | head -n 1)\n"
-    "[ -n \"$d\" ]\n"
-    "for f in nso mednafen; do\n"
-    "  [ -f \"$d/$f\" ] && [ -s \"$d/$f\" ]\n"
-    "  [ \"$(head -c 4 \"$d/$f\" | tail -c 3)\" = ELF ]\n"
-    "  chmod 755 \"$d/$f\"\n"
-    "done\n"
-    "echo install > \"$st\"\n"
-    "for f in mednafen nso-norumble.so nso; do\n"
-    "  [ -f \"$d/$f\" ] || continue\n"
-    "  if [ -e \"$dest/$f\" ]; then ln \"$dest/$f\" \"$tmp/bak.$f\"; fi\n"
-    "  if mv -f \"$d/$f\" \"$dest/$f\"; then done_list=\"$done_list $f\"; else rollback; exit 1; fi\n"
-    "done\n"
-    "exit 0\n";
-#endif
 
 /* Where an update installs: the release's own folder; a dev build only into NSO_UPDATE_DIR. "" = none. */
 static const char *Update_DestDir(void)
@@ -2763,66 +2733,29 @@ static bool Update_CanInstall(void) { return Update_DestDir()[0] != '\0'; }
 
 static void Update_Start(void)
 {
-#ifndef _WIN32
     const char *api = getenv("NSO_UPDATE_API");
-    char *argv[13];
     if (updState == UPD_CHECKING || updState == UPD_INSTALLING || updState == UPD_RESTARTING) return;
+    if (atomic_load(&updJob.running)) return;
     updAnyUrl = api && api[0];
     if (!updAnyUrl) api = UPDATE_API_LATEST;
-    snprintf(updJson, sizeof(updJson), "%s", GetDataPath("assets/cache/update-latest.json"));
-    argv[0] = "curl";
-    argv[1] = "-fsSL";
-    argv[2] = "--max-time";
-    argv[3] = "10";
-    argv[4] = "--create-dirs";
-    argv[5] = "-A";
-    argv[6] = "nso-updater";
-    argv[7] = "-H";
-    argv[8] = "Accept: application/vnd.github+json";
-    argv[9] = "-o";
-    argv[10] = updJson;
-    argv[11] = (char *)api;
-    argv[12] = NULL;
+    snprintf(updJob.url, sizeof(updJob.url), "%s", api);
+    updJob.kind = UPDJ_CHECK;
     updCheckedAt = GetTime();
-    updProc = NsoSpawnArgv(NULL, argv);
-    if (NsoProcOk(updProc)) updState = UPD_CHECKING;
+    if (UpdJob_Start(&updJob)) updState = UPD_CHECKING;
     else if (updState != UPD_AVAILABLE) updState = UPD_OFFLINE;
-#endif
 }
 
-/* A check when the last one is older than maxAge seconds (or failed / never ran). */
+/* A check when the last one is older than maxAge seconds; a failed one (offline) is retried after a minute
+ * at most, never in a loop; Check Again (Update_Start) asks at once. */
 static void Update_CheckIfStale(double maxAge)
 {
+    double age = GetTime() - updCheckedAt;
     if (updState == UPD_CHECKING || updState == UPD_INSTALLING || updState == UPD_RESTARTING) return;
-    if (updState == UPD_IDLE || updState == UPD_OFFLINE || GetTime() - updCheckedAt >= maxAge) Update_Start();
+    if (updState == UPD_IDLE || age >= maxAge || (updState == UPD_OFFLINE && age >= 60.0)) Update_Start();
 }
-
-#ifndef _WIN32
-/* The installer's stage (assets/cache/update-status) and the bytes downloaded so far. */
-static void Update_ReadStage(void)
-{
-    char *text = FileExists(updStatusPath) ? LoadFileText(updStatusPath) : NULL;
-    if (!text) return;
-    if (!strncmp(text, "download ", 9)) {
-        char path[2600];
-        struct stat st;
-        size_t n = strcspn(text + 9, "\r\n");
-        updStage = UPD_STAGE_DOWNLOAD;
-        snprintf(path, sizeof(path), "%.*s/pkg.tar.gz", (int)(n < 2400 ? n : 2400), text + 9);
-        if (stat(path, &st) == 0) updGot = (long long)st.st_size;
-    } else if (!strncmp(text, "verify", 6)) {
-        updStage = UPD_STAGE_VERIFY;
-    } else if (!strncmp(text, "install", 7)) {
-        updStage = UPD_STAGE_INSTALL;
-    }
-    UnloadFileText(text);
-}
-#endif
 
 static void Update_Poll(void)
 {
-#ifndef _WIN32
-    int code = 0;
     if (updState == UPD_RESTARTING) {   /* "Restarting NSO..." stays up a moment, then the new binary starts */
         if (GetTime() >= updRestartAt) { nsoRestart = true; nsoQuit = true; }
         return;
@@ -2831,83 +2764,60 @@ static void Update_Poll(void)
         Update_CheckIfStale(6.0 * 3600.0);   /* without anyone asking: every 6 hours */
         return;
     }
-    if (updState == UPD_INSTALLING) {
-        static double nextRead;
-        if (GetTime() >= nextRead) { nextRead = GetTime() + 0.2; Update_ReadStage(); }
+    if (updState == UPD_INSTALLING) {   /* live progress straight from the worker */
+        updStage = (UpdStage)atomic_load(&updJob.stage);
+        updGot = atomic_load(&updJob.got);
+        updTotal = atomic_load(&updJob.total);
     }
-    if (!NsoProcOk(updProc) || !NsoSpawnExited(&updProc, &code)) return;
-    updProc = NsoProcNone();
+    if (!UpdJob_Done(&updJob)) return;
     if (updState == UPD_CHECKING) {
+        UpdateInfo info;
         updState = UPD_OFFLINE;
-        if (code == 0) {
-            char *text = LoadFileText(updJson);
-            UpdateInfo info;
-            if (text) {
-                if (Update_ParseInfo(text, &info, updAnyUrl)) {
-                    updInfo = info;
-                    snprintf(updTag, sizeof(updTag), "%s", info.tag);
-                    updSummaryN = Update_Summary(info.body, updSummary, sizeof(updSummary), 6, &updMore);
-                    if (Update_VersionNewer(info.tag, NSO_VERSION)) {
-                        updState = UPD_AVAILABLE;
-                        fprintf(stderr, "NSO: update %s available (running %s)\n", updTag, NSO_VERSION);
-                    } else {
-                        updState = UPD_LATEST;
-                    }
-                }
-                UnloadFileText(text);
+        if (updJob.result == 0 && updJob.body && Update_ParseInfo(updJob.body, &info, updAnyUrl)) {
+            updInfo = info;
+            snprintf(updTag, sizeof(updTag), "%s", info.tag);
+            updSummaryN = Update_Summary(info.body, updSummary, sizeof(updSummary), 6, &updMore);
+            if (Update_VersionNewer(info.tag, NSO_VERSION)) {
+                updState = UPD_AVAILABLE;
+                fprintf(stderr, "NSO: update %s available (running %s)\n", updTag, NSO_VERSION);
+            } else {
+                updState = UPD_LATEST;
             }
         }
-        FileRemove(updJson);
-    } else if (code == 0) {
+        free(updJob.body);
+        updJob.body = NULL;
+        updJob.bodyN = updJob.bodyCap = 0;
+    } else if (updJob.result == 0) {
         updStage = UPD_STAGE_INSTALL;
         updState = UPD_RESTARTING;
-        updRestartAt = GetTime() + 1.5;
+        updRestartAt = GetTime() + 1.2;
         snprintf(nsoSelfPath, sizeof(nsoSelfPath), "%s/nso", updDest);   /* the new binary */
-        FileRemove(updStatusPath);
     } else {
+        fprintf(stderr, "NSO: update failed (code %d), nothing changed\n", updJob.result);
         updState = UPD_AVAILABLE;
         updFailed = true;
         updFailUntil = GetTime() + 5.0;
-        FileRemove(updStatusPath);
     }
-#endif
 }
 
 /* Update on the Updates screen: only does anything when an update is waiting and can be installed. */
 static bool Update_Install(void)
 {
-#ifndef _WIN32
-    char *argv[9];
-    if (updState != UPD_AVAILABLE || !Update_CanInstall()) return false;
+    if (updState != UPD_AVAILABLE || !Update_CanInstall() || atomic_load(&updJob.running)) return false;
     snprintf(updDest, sizeof(updDest), "%s", Update_DestDir());
-    snprintf(updStatusPath, sizeof(updStatusPath), "%s", GetDataPath("assets/cache/update-status"));
-    {   /* the cache dir may not exist yet (curl --create-dirs made it for the check) */
-        char dir[2400];
-        snprintf(dir, sizeof(dir), "%s", updStatusPath);
-        char *sl = strrchr(dir, '/');
-        if (sl) { *sl = '\0'; mkdir(dir, 0755); }
-    }
-    FileRemove(updStatusPath);
-    argv[0] = "sh";
-    argv[1] = "-c";
-    argv[2] = (char *)Update_Script;
-    argv[3] = "nso-update";
-    argv[4] = updInfo.url;
-    argv[5] = updDest;
-    argv[6] = updInfo.digest;
-    argv[7] = updStatusPath;
-    argv[8] = NULL;
-    updProc = NsoSpawnArgv(NULL, argv);
-    if (!NsoProcOk(updProc)) { updFailed = true; updFailUntil = GetTime() + 5.0; return false; }
+    snprintf(updJob.url, sizeof(updJob.url), "%s", updInfo.url);
+    snprintf(updJob.digest, sizeof(updJob.digest), "%s", updInfo.digest);
+    snprintf(updJob.dest, sizeof(updJob.dest), "%s", updDest);
+    updJob.size = updInfo.size;
+    updJob.kind = UPDJ_INSTALL;
+    if (!UpdJob_Start(&updJob)) { updFailed = true; updFailUntil = GetTime() + 5.0; return false; }
     updState = UPD_INSTALLING;
     updStage = UPD_STAGE_START;
     updGot = 0;
+    updTotal = updInfo.size;
     updFailed = false;
     updFailUntil = 0.0;
     return true;
-#else
-    return false;
-#endif
 }
 
 static bool Update_Glow(void) { return updState == UPD_AVAILABLE || updState == UPD_INSTALLING || updState == UPD_RESTARTING; }
@@ -3317,8 +3227,8 @@ static void DrawSystemMenu(float offsetX) {
     DrawSystemMenuBar(offsetX, sw, sh, L);
     DrawSystemMenuHud(offsetX, sw, sh);
     if (powerDialogOpen) DrawPowerDialog(sw, sh);
-    if (ctlOpen) Ctl_DrawSmooth(sw, sh);
-    if (updOpen) Upd_DrawSmooth(sw, sh);
+    Ctl_DrawSmooth(sw, sh);   /* draws while open and while its close animation runs */
+    Upd_DrawSmooth(sw, sh);
 }
 
 /* Live pad profile + the existing info-bar close/open (INFO_BAR_FADE_SEC /
@@ -10560,7 +10470,11 @@ int main(int argc, char **argv) {
                 static int shotFrames = 0;
                 shotFrames++;
                 if (ctlOpen && ctlView == CTL_VIEW_BT) Ctl_BtPoll();
-                if (shotFrames >= (ctlOpen && ctlView == CTL_VIEW_BT ? 8 * FPS : (ctlOpen || getenv("NSO_OPEN_UPDATES")) ? 2 * FPS : 2)) {   /* a full frame is in the back buffer */
+                /* NSO_SCREENSHOT_FRAMES=<n>: after n frames instead (n=4: a screen mid-way through opening) */
+                const char *sfr = getenv("NSO_SCREENSHOT_FRAMES");
+                int shotAt = sfr && atoi(sfr) > 0 ? atoi(sfr)
+                           : ctlOpen && ctlView == CTL_VIEW_BT ? 8 * FPS : (ctlOpen || getenv("NSO_OPEN_UPDATES")) ? 2 * FPS : 2;
+                if (shotFrames >= shotAt) {   /* a full frame is in the back buffer */
                     rlDrawRenderBatchActive();   /* what is still batched (after an offscreen pass) */
                     TakeScreenshot(shot);
                     nsoQuit = true;

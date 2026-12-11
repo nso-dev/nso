@@ -7,26 +7,63 @@
 
 enum { UPD_ROW_UPDATE = 0, UPD_ROW_CHECK };
 static int updRow;
+static ScreenAnim updAnim;          /* open / close motion */
+static double updOpenedAt;
+static int updShownKey = -1;        /* the state last drawn: a change fades the content in */
+static float updSwapT = 1.0f;
+static bool updWasEnabled;
+
+static bool Upd_Busy(void) { return updState == UPD_INSTALLING || updState == UPD_RESTARTING; }
+
+/* The state the screen shows: a check started here reads "Checking..." for at least
+ * UPDATE_CHECK_MIN_SEC, so a fast answer doesn't flicker. */
+static UpdState Upd_Shown(void) {
+    if (Upd_Busy()) return updState;
+    if (Update_ShowChecking(updState == UPD_CHECKING, updCheckedAt, updOpenedAt, GetTime(), UPDATE_CHECK_MIN_SEC))
+        return UPD_CHECKING;
+    return updState;
+}
+
+static bool Upd_RowEnabled(int row) {
+    UpdState st = Upd_Shown();
+    if (row == UPD_ROW_UPDATE) return Update_ButtonEnabled(st == UPD_AVAILABLE, Update_CanInstall(), Upd_Busy());
+    return st != UPD_CHECKING && !Upd_Busy();
+}
+
+/* Focus never rests on a dimmed row when the other one can be pressed: Check Again by default, Update
+ * when an update shows up. */
+static void Upd_FixFocus(void) {
+    bool en = Upd_RowEnabled(UPD_ROW_UPDATE);
+    if (en && !updWasEnabled) updRow = UPD_ROW_UPDATE;
+    if (!Upd_RowEnabled(updRow) && Upd_RowEnabled(1 - updRow)) updRow = 1 - updRow;
+    if (!en && updRow == UPD_ROW_UPDATE) updRow = UPD_ROW_CHECK;
+    updWasEnabled = en;
+}
 
 static void Upd_Open(void) {
     updOpen = true;
-    updRow = 0;
+    updAnim.open = true;
+    updOpenedAt = GetTime();
+    updRow = UPD_ROW_CHECK;
+    updWasEnabled = false;
+    updShownKey = -1;
     SetExitKey(KEY_NULL);           /* Esc is Back here */
     Update_CheckIfStale(600.0);     /* a fresh answer when the last check is older than 10 minutes */
+    Upd_FixFocus();
 }
 
 static void Upd_Close(void) {
     updOpen = false;
+    updAnim.open = false;           /* it slides out while the menu below already takes input */
     SetExitKey(KEY_ESCAPE);
 }
 
-/* The rows on the right for the state now; the count. */
+/* The rows on the right: Update (dimmed unless it can run) and Check Again; none while installing. */
 static int Upd_Rows(int rows[2]) {
-    int n = 0;
-    if (updState == UPD_CHECKING || updState == UPD_INSTALLING || updState == UPD_RESTARTING) return 0;
-    if (updState == UPD_AVAILABLE && Update_CanInstall()) rows[n++] = UPD_ROW_UPDATE;
-    rows[n++] = UPD_ROW_CHECK;
-    return n;
+    if (Upd_Busy()) return 0;
+    rows[0] = UPD_ROW_UPDATE;
+    rows[1] = UPD_ROW_CHECK;
+    return 2;
 }
 
 static void Upd_Input(bool up, bool down, bool ok, bool back) {
@@ -34,13 +71,26 @@ static void Upd_Input(bool up, bool down, bool ok, bool back) {
     back = back || IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE);
     ok = ok || IsKeyPressed(KEY_ENTER);
     if (back) { Upd_Close(); Sfx_Play(SFX_CLICK); return; }
-    if (updRow > n - 1) updRow = n > 0 ? n - 1 : 0;
-    if (up && updRow > 0) { updRow--; Sfx_Play(SFX_PLUCK); }
-    if (down && updRow < n - 1) { updRow++; Sfx_Play(SFX_PLUCK); }
-    if (!ok || n == 0) return;
+    if (n == 0) return;
+    Upd_FixFocus();
+    if (up && updRow > 0 && Upd_RowEnabled(updRow - 1)) { updRow--; Sfx_Play(SFX_PLUCK); }
+    if (down && updRow < n - 1 && Upd_RowEnabled(updRow + 1)) { updRow++; Sfx_Play(SFX_PLUCK); }
+    if (!ok || !Upd_RowEnabled(updRow)) return;   /* a dimmed row can't be pressed */
     Sfx_Play(SFX_CLICK);
-    if (rows[updRow] == UPD_ROW_UPDATE) Update_Install();
+    if (updRow == UPD_ROW_UPDATE) Update_Install();
     else Update_Start();
+}
+
+/* A row as Ctl_DrawRow, or dimmed (muted text, no ring) when it can't be pressed. */
+static void Upd_DrawRow(Font f, Rectangle r, const char *s, const char *right, bool sel, bool enabled, float k) {
+    if (enabled) { Ctl_DrawRow(f, r, s, right, sel, k); return; }
+    Color c = Fade(MENU_BAR_ICON_COL, 0.38f);
+    Vector2 m = MeasureTextEx(f, s, 40.0f * k, 0.0f);
+    DrawTextEx(f, s, (Vector2){ r.x + 36.0f * k, r.y + (r.height - m.y) * 0.5f }, 40.0f * k, 0.0f, c);
+    if (right && right[0]) {
+        Vector2 rm = MeasureTextEx(f, right, 34.0f * k, 0.0f);
+        DrawTextEx(f, right, (Vector2){ r.x + r.width - 36.0f * k - rm.x, r.y + (r.height - rm.y) * 0.5f }, 34.0f * k, 0.0f, c);
+    }
 }
 
 /* Word-wrapped text from y (line tops), lines lh apart, at most up to yMax; the y after the last line.
@@ -108,11 +158,15 @@ static void Upd_Draw(float sw, float sh) {
     float fs = 34.0f * k, divX = listX - 56.0f * k, paneR = divX - 40.0f * k;
     float secTitle = 44.0f * k, secGap = 34.0f * k;
     float row0 = 172.0f * k + secTitle, row1 = row0 + tileH + secGap * 2.0f + secTitle;
-    bool known = updInfo.tag[0] != '\0', avail = updState == UPD_AVAILABLE;
-    bool busy = updState == UPD_INSTALLING || updState == UPD_RESTARTING;
+    UpdState st = Upd_Shown();
+    bool known = updInfo.tag[0] != '\0', avail = st == UPD_AVAILABLE;
+    bool busy = Upd_Busy();
     char cur[32];
     int rows[2], nRows = Upd_Rows(rows);
     snprintf(cur, sizeof(cur), "%s", NSO_VERSION);
+    Upd_FixFocus();
+    if ((int)st != updShownKey) { updSwapT = updShownKey < 0 ? 1.0f : 0.0f; updShownKey = (int)st; }
+    else updSwapT = Anim_Clamp01(updSwapT + GetFrameTime() / SCREEN_ANIM_SWAP_SEC);
 
     DrawRectangle(0, 0, (int)sw, (int)sh, MENU_BG);
     {   /* title */
@@ -133,7 +187,7 @@ static void Upd_Draw(float sw, float sh) {
         float x0 = left + ((paneR - left) - (tileW * 2.0f + tileGap)) * 0.5f;
         const char *latest = known ? updInfo.tag : "-";
         Upd_DrawTile(f, (Rectangle){ x0, row0, tileW, tileH }, T(S_UPD_INSTALLED), cur,
-                     updState == UPD_LATEST ? T(S_UPD_CURRENT) : "", MENU_BAR_ICON_COL, false, k);
+                     st == UPD_LATEST ? T(S_UPD_CURRENT) : "", MENU_BAR_ICON_COL, false, k);
         Upd_DrawTile(f, (Rectangle){ x0 + tileW + tileGap, row0, tileW, tileH }, T(S_UPD_LATEST), latest,
                      (avail || busy) ? T(S_UPD_NEW) : "", MENU_BAR_LABEL_COL, avail || busy, k);
     }
@@ -168,7 +222,7 @@ static void Upd_Draw(float sw, float sh) {
         float y = top, nfs = 30.0f * k;
         const char *head, *sub = "";
         Color subCol = MENU_BAR_LABEL_COL;
-        switch (updState) {
+        switch (st) {
             case UPD_CHECKING: head = T(S_UPD_ST_CHECKING); break;
             case UPD_LATEST: head = T(S_UPD_ST_LATEST); sub = TextFormat("NSO %s", cur); break;
             case UPD_AVAILABLE:
@@ -188,29 +242,28 @@ static void Upd_Draw(float sw, float sh) {
         y += 130.0f * k;
         if (busy) {   /* the progress: downloaded bytes of the package, then a full bar while it installs */
             float frac = updState == UPD_RESTARTING || updStage == UPD_STAGE_VERIFY || updStage == UPD_STAGE_INSTALL ? 1.0f
-                       : updInfo.size > 0 ? (float)((double)updGot / (double)updInfo.size) : 0.0f;
+                       : updTotal > 0 ? (float)((double)updGot / (double)updTotal) : 0.0f;
             float bar = 10.0f * k;
             frac = fmaxf(0.0f, fminf(1.0f, frac));
             DrawRectangleRounded((Rectangle){ listX, y, listW, bar }, 1.0f, 8, CTL_CARD);
-            if (updState == UPD_INSTALLING && updInfo.size <= 0 && updStage <= UPD_STAGE_DOWNLOAD) {
+            if (updState == UPD_INSTALLING && updTotal <= 0 && updStage <= UPD_STAGE_DOWNLOAD) {
                 float t = (float)fmod(GetTime() * 0.6, 1.0), seg = listW * 0.25f;   /* size unknown: a moving segment */
                 DrawRectangleRounded((Rectangle){ listX + (listW - seg) * t, y, seg, bar }, 1.0f, 8, MENU_BAR_LABEL_COL);
             } else if (frac > 0.0f) {
                 DrawRectangleRounded((Rectangle){ listX, y, fmaxf(bar, listW * frac), bar }, 1.0f, 8, MENU_BAR_LABEL_COL);
             }
             y += 40.0f * k;
-            if (updState == UPD_INSTALLING && updStage <= UPD_STAGE_DOWNLOAD && updInfo.size > 0)
+            if (updState == UPD_INSTALLING && updStage <= UPD_STAGE_DOWNLOAD && updTotal > 0)
                 StatusDrawText(f, TextFormat("%d%%   %.1f / %.1f MB", (int)(frac * 100.0f + 0.5f),
-                                             (double)updGot / 1048576.0, (double)updInfo.size / 1048576.0), listX, y, fs, MENU_BAR_LABEL_COL);
+                                             (double)updGot / 1048576.0, (double)updTotal / 1048576.0), listX, y, fs, MENU_BAR_LABEL_COL);
             y += 50.0f * k;
             if (updState == UPD_INSTALLING)
                 Upd_Wrap(f, T(S_UPD_KEEP), nfs, listX, 0.0f, listW, y, 40.0f * k, sh - 150.0f * k, MENU_BAR_ICON_COL);
         } else {
-            if (updRow > nRows - 1) updRow = nRows > 0 ? nRows - 1 : 0;
             for (int i = 0; i < nRows; i++) Ctl_DrawRowLine((Rectangle){ listX, y + (float)i * (rowH + rowGap), listW, rowH }, rowGap, k);
             for (int i = 0; i < nRows; i++, y += rowH + rowGap)
-                Ctl_DrawRow(f, (Rectangle){ listX, y, listW, rowH }, T(rows[i] == UPD_ROW_UPDATE ? S_UPD_ROW_UPDATE : S_UPD_ROW_CHECK),
-                            rows[i] == UPD_ROW_UPDATE ? updInfo.tag : NULL, updRow == i, k);
+                Upd_DrawRow(f, (Rectangle){ listX, y, listW, rowH }, T(rows[i] == UPD_ROW_UPDATE ? S_UPD_ROW_UPDATE : S_UPD_ROW_CHECK),
+                            rows[i] == UPD_ROW_UPDATE && avail ? updInfo.tag : NULL, updRow == i, Upd_RowEnabled(rows[i]), k);
             y += rowGap;
         }
         if (avail || updState == UPD_INSTALLING) {   /* the restart notice */
@@ -220,12 +273,15 @@ static void Upd_Draw(float sw, float sh) {
         }
     }
 
+    if (updSwapT < 1.0f)   /* the state changed: the new content fades in quickly (no flicker, no wait) */
+        DrawRectangle(0, (int)(166.0f * k), (int)sw, (int)(sh - 290.0f * k), Fade(MENU_BG, 0.9f * (1.0f - Anim_EaseOutCubic(updSwapT))));
+
     {   /* bottom bar: the main controller (left); B Back, A OK */
         float midBot = sh - 61.0f * k, lfs = 44.0f * k, gs = 40.0f * k, x = sw - 97.0f * k;
         DrawLineEx((Vector2){ left * 0.5f, sh - 120.0f * k }, (Vector2){ sw - left * 0.5f, sh - 120.0f * k }, 2.0f * k, CTL_LINE);
         Ctl_DrawPlayerBar(left + 60.0f * k, sh - 16.0f * k, 120.0f * k, 76.0f * k, 120.0f * k + 28.0f * k, 0.0f,
                           5.0f * k, 11.0f * k, 6.0f * k, MENU_BG);
-        if (nRows > 0) {
+        if (nRows > 0 && Upd_RowEnabled(updRow)) {
             x -= MeasureTextEx(f, T(S_CTL_OK), lfs, 0.0f).x;
             StatusDrawText(f, T(S_CTL_OK), x, midBot, lfs, STATUS_INK);
             x -= 15.0f * k + StatusMeasureCp(f, STATUS_A_GLYPH, gs).x;
@@ -239,13 +295,18 @@ static void Upd_Draw(float sw, float sh) {
     }
 }
 
-/* Upd_Draw supersampled 2x, as Ctl_DrawSmooth. */
+/* Upd_Draw supersampled 2x, as Ctl_DrawSmooth; while opening / closing it fades and grows in (screenanim.h). */
 static RenderTexture2D updSsRt;
 
 static void Upd_DrawSmooth(float sw, float sh)
 {
     int w = (int)sw * 2, h = (int)sh * 2;
-    if (uiInRt || w < 2 || h < 2) { Upd_Draw(sw, sh); return; }
+    float v;
+    updAnim.open = updOpen;
+    ScreenAnim_Step(&updAnim, GetFrameTime(), SCREEN_ANIM_OPEN_SEC);
+    if (!ScreenAnim_Drawn(&updAnim)) return;
+    v = ScreenAnim_Visible(&updAnim);
+    if (uiInRt || w < 2 || h < 2) { if (updOpen) Upd_Draw(sw, sh); return; }
     if (updSsRt.id && (updSsRt.texture.width != w || updSsRt.texture.height != h)) {
         UnloadRenderTexture(updSsRt);
         updSsRt = (RenderTexture2D){ 0 };
@@ -254,7 +315,7 @@ static void Upd_DrawSmooth(float sw, float sh)
         updSsRt = LoadRenderTexture(w, h);
         if (updSsRt.id) SetTextureFilter(updSsRt.texture, TEXTURE_FILTER_BILINEAR);
     }
-    if (!updSsRt.id) { Upd_Draw(sw, sh); return; }
+    if (!updSsRt.id) { if (updOpen) Upd_Draw(sw, sh); return; }
     BeginTextureMode(updSsRt);
     ClearBackground((Color){ 0, 0, 0, 0 });
     rlPushMatrix();
@@ -262,9 +323,5 @@ static void Upd_DrawSmooth(float sw, float sh)
     Upd_Draw(sw, sh);
     rlPopMatrix();
     EndTextureMode();
-    rlSetBlendFactors(RL_ONE, RL_ZERO, RL_FUNC_ADD);
-    BeginBlendMode(BLEND_CUSTOM);
-    DrawTexturePro(updSsRt.texture, (Rectangle){ 0, 0, (float)w, -(float)h }, (Rectangle){ 0, 0, sw, sh },
-                   (Vector2){ 0, 0 }, 0.0f, WHITE);
-    EndBlendMode();
+    Screen_BlitAnimated(updSsRt.texture, w, h, sw, sh, v);
 }

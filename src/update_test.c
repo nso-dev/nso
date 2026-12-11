@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include "update.h"
+#include "screenanim.h"
 
 static int fails;
 #define CHECK(c) do { if (!(c)) { fprintf(stderr, "update_test: FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
@@ -100,6 +101,31 @@ int main(void)
         CHECK(n == 1 && strlen(out) <= 110 && strcmp(out + strlen(out) - 3, "...") == 0);
         CHECK(Update_Summary("", out, sizeof out, 6, &more) == 0 && out[0] == '\0');
         CHECK(Update_Summary(NULL, out, sizeof out, 6, &more) == 0);
+    }
+
+    /* pacing: "Checking..." stays up 0.8 s for a check started on the screen, not for an old one */
+    CHECK(Update_ShowChecking(1, 0.0, 0.0, 99.0, UPDATE_CHECK_MIN_SEC));
+    CHECK(Update_ShowChecking(0, 10.0, 10.0, 10.3, UPDATE_CHECK_MIN_SEC));
+    CHECK(!Update_ShowChecking(0, 10.0, 10.0, 10.9, UPDATE_CHECK_MIN_SEC));
+    CHECK(!Update_ShowChecking(0, 2.0, 10.0, 10.1, UPDATE_CHECK_MIN_SEC));   /* checked before it opened */
+    /* the Update button: only with an update, somewhere to install it, and nothing running */
+    CHECK(Update_ButtonEnabled(1, 1, 0));
+    CHECK(!Update_ButtonEnabled(0, 1, 0));   /* up to date / checking / offline */
+    CHECK(!Update_ButtonEnabled(1, 0, 0));   /* dev build */
+    CHECK(!Update_ButtonEnabled(1, 1, 1));   /* installing */
+    /* screen motion: eased, snappy (done within its duration), both ways */
+    {
+        ScreenAnim a = { 0.0f, true };
+        int frames = 0;
+        CHECK(Anim_EaseOutCubic(0.0f) == 0.0f && Anim_EaseOutCubic(1.0f) == 1.0f);
+        CHECK(Anim_EaseOutCubic(0.5f) > 0.8f);   /* most of the way in the first half: feels quick */
+        while (a.t < 1.0f && frames < 100) { ScreenAnim_Step(&a, 1.0f / 60.0f, SCREEN_ANIM_OPEN_SEC); frames++; }
+        CHECK(frames <= 9 && ScreenAnim_Visible(&a) == 1.0f);   /* 0.14 s at 60 fps */
+        a.open = false;
+        ScreenAnim_Step(&a, 1.0f / 60.0f, SCREEN_ANIM_OPEN_SEC);
+        CHECK(ScreenAnim_Visible(&a) < 0.75f && ScreenAnim_Drawn(&a));   /* a close moves at once */
+        for (int i = 0; i < 20; i++) ScreenAnim_Step(&a, 1.0f / 60.0f, SCREEN_ANIM_OPEN_SEC);
+        CHECK(!ScreenAnim_Drawn(&a));
     }
 
     if (!fails) puts("update_test: ok");

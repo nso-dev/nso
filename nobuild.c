@@ -445,6 +445,7 @@ struct Test { Cstr source, output, libraries; };
 static const struct Test test_list[] = {
     {"src/scrape_test.c", "tests/scrape_test", NULL}, {"src/romid_test.c", "tests/romid_test", NULL},
     {"src/update_test.c", "tests/update_test", NULL}, {"src/savestate_test.c", "tests/savestate_test", NULL},
+    {"src/updcore_test.c", "tests/updcore_test", "-pthread -ldl"},
     {"src/repos_test.c", "tests/repos_test", NULL}, {"src/portget_test.c", "tests/portget_test", NULL},
     {"src/lang_test.c", "tests/lang_test", NULL}, {"src/launch_test.c", "tests/launch_test", "-lm"},
     {"src/input_test.c", "tests/input_test", NULL}, {"src/order_test.c", "tests/order_test", NULL},
@@ -579,7 +580,7 @@ static void clean(void)
     RM("dist/nso");
     static const Cstr outputs[] = {
         "nso", "nso-norumble.so", "nobuild.old",
-        "tests/scrape_test", "tests/romid_test", "tests/update_test", "tests/savestate_test",
+        "tests/scrape_test", "tests/romid_test", "tests/update_test", "tests/updcore_test", "tests/savestate_test",
         "tests/repos_test", "tests/portget_test", "tests/lang_test", "tests/launch_test",
         "tests/input_test", "tests/order_test", "tests/gridlayout_test", "tests/embed_test",
         "tests/sfx_test", "tests/sm64reloc_test", "tests/sort_test", "tests/catalog_test",

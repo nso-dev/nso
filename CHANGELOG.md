@@ -4,6 +4,18 @@ All notable changes to NSO. Newest first. Versions follow the Git tags.
 
 ## [Unreleased]
 
+- **Updater in plain C.** Checking and installing updates no longer runs sh, curl, tar or sha256sum:
+  a worker thread downloads (http:// over its own socket client; https:// through the system libcurl,
+  loaded at run time, so NSO neither links nor needs it to build), checks the SHA-256 on the way,
+  unpacks gzip + tar itself (streamed, no size cap, unsafe paths refused, permissions kept), checks
+  that nso and mednafen are real programs, swaps them in by rename with rollback, and restarts NSO with
+  execv. The Updates screen shows the download live. A failed check is retried after a minute, not in
+  a loop.
+- **Updates and Controllers screens: smooth but quick.** They open and close in 0.14 s (fade, a slight
+  grow and rise, cubic ease-out) without holding input, and a change of view or state fades in.
+  "Checking for updates..." stays up at least 0.8 s when a check starts on the screen, so it doesn't
+  flicker. Update and Restart is always listed but dimmed and unpressable when there's nothing to
+  install (up to date, checking, offline, development build); focus stays on Check Again.
 - **Updates screen (the Downloads button).** The dock's download icon now opens an Updates screen in
   the Controllers screen's style: the installed and the latest version, "What's New" (a short list made
   from the release notes: one line per change, markdown removed, "...and N more changes"), the state
