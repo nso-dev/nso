@@ -2657,6 +2657,11 @@ static Rectangle SystemTileRect(int i, float *radius) {
 #define MENU_BAR_ICON_COUNT   3
 enum { MENU_BAR_DL = 0, MENU_BAR_CTL = 1, MENU_BAR_PWR = 2 };   /* menuBarFocus */
 static bool ctlOpen;   /* the Controllers screen (ctl_ui.h) */
+static bool updOpen;   /* the Updates screen (upd_ui.h) */
+static void Upd_Open(void);
+static void Upd_Close(void);
+static void Upd_Input(bool up, bool down, bool ok, bool back);
+static void Upd_DrawSmooth(float sw, float sh);
 static void Ctl_Draw(float sw, float sh);
 static void Ctl_DrawSmooth(float sw, float sh);
 static bool uiInRt;   /* drawing into an offscreen target already (the home cross-fade) */
@@ -2677,25 +2682,33 @@ static Font statusNerdFont;
 static bool statusNerdLoaded;
 static Font menuBarFont;
 static bool menuBarFontLoaded;
-/* ---- Self-update (Downloads button). On startup a background curl asks the
- * GitHub API for the latest Vulto/nso release; if its tag is newer than
- * NSO_VERSION the download icon glows. Pressing it (only then) runs a
- * background script that downloads the release's linux tarball to a temp dir
- * inside the install dir, verifies it (sha256 when GitHub reports one, ELF
- * check, nso + mednafen present), swaps the files in by rename with rollback,
- * and NSO re-execs itself. Offline or on any error nothing happens. Only the
- * release build (NSO_RELEASE) does this: a dev tree never overwrites itself.
- * NSO_UPDATE_API overrides the API URL (file:// mock for tests). ---- */
+/* ---- Self-update (Downloads button, the Updates screen in upd_ui.h). On startup, every 6 hours and when
+ * the Updates screen opens (after 10 minutes), a background curl asks the GitHub API for the latest
+ * nso-dev/nso release; if its tag is newer than NSO_VERSION the download icon glows with "Update
+ * Available". Update on the Updates screen runs a background script that downloads the release's linux
+ * tarball to a temp dir inside the install dir (its stage in assets/cache/update-status for the
+ * progress), verifies it (sha256 when GitHub reports one, ELF check, nso + mednafen present), swaps the
+ * files in by rename with rollback, and NSO restarts into the new binary. Offline or on any error nothing
+ * changes. Only the release build (NSO_RELEASE) installs: a dev tree never overwrites itself, except
+ * into NSO_UPDATE_DIR (tests). NSO_UPDATE_API overrides the API URL (file:// mock for tests). ---- */
 #ifndef NSO_VERSION
 #define NSO_VERSION "0.2.2"
 #endif
 static bool nsoQuit = false;
-typedef enum { UPD_IDLE = 0, UPD_CHECKING, UPD_AVAILABLE, UPD_INSTALLING } UpdState;
+typedef enum { UPD_IDLE = 0, UPD_CHECKING, UPD_LATEST, UPD_OFFLINE, UPD_AVAILABLE, UPD_INSTALLING, UPD_RESTARTING } UpdState;
+typedef enum { UPD_STAGE_START = 0, UPD_STAGE_DOWNLOAD, UPD_STAGE_VERIFY, UPD_STAGE_INSTALL } UpdStage;
 static UpdState updState = UPD_IDLE;
+static UpdStage updStage;
 static char updTag[64];
-#if defined(NSO_RELEASE) && !defined(_WIN32)
+static UpdateInfo updInfo;
+static char updSummary[2048];
+static int updSummaryN, updMore;
+static long long updGot;            /* bytes downloaded so far */
+static double updCheckedAt = -1e9, updRestartAt;
+static bool updFailed;              /* the last install failed (nothing changed) */
+#ifndef _WIN32
 static NsoProc updProc;
-static char updUrl[1024], updDigest[80], updJson[2400];
+static char updJson[2400], updStatusPath[2400], updDest[2300];
 static bool updAnyUrl;
 #endif
 static double updFailUntil;
@@ -2703,15 +2716,17 @@ static bool nsoRestart;
 static char nsoSelfPath[2400];
 static char **nsoArgv;
 
-#if defined(NSO_RELEASE) && !defined(_WIN32)
+#ifndef _WIN32
 static const char *Update_Script =
     "set -e\n"
-    "url=$1; dest=$2; digest=$3\n"
+    "url=$1; dest=$2; digest=$3; st=$4\n"
     "tmp=$(mktemp -d \"$dest/.nso-update.XXXXXX\")\n"
     "done_list=\"\"\n"
     "rollback() { for f in $done_list; do [ -d \"$tmp/bak.$f\" ] && rm -rf \"$dest/$f\"; mv -f \"$tmp/bak.$f\" \"$dest/$f\" 2>/dev/null || true; done; }\n"
     "trap 'rm -rf \"$tmp\"' EXIT\n"
+    "echo \"download $tmp\" > \"$st\"\n"
     "curl -fsSL --max-time 900 --retry 2 -A nso-updater -o \"$tmp/pkg.tar.gz\" \"$url\"\n"
+    "echo verify > \"$st\"\n"
     "if [ -n \"$digest\" ]; then echo \"$digest  $tmp/pkg.tar.gz\" | sha256sum -c - >/dev/null; fi\n"
     "mkdir \"$tmp/x\"\n"
     "tar --no-same-owner --no-same-permissions -xzf \"$tmp/pkg.tar.gz\" -C \"$tmp/x\"\n"
@@ -2722,6 +2737,7 @@ static const char *Update_Script =
     "  [ \"$(head -c 4 \"$d/$f\" | tail -c 3)\" = ELF ]\n"
     "  chmod 755 \"$d/$f\"\n"
     "done\n"
+    "echo install > \"$st\"\n"
     "for f in mednafen nso-norumble.so nso; do\n"
     "  [ -f \"$d/$f\" ] || continue\n"
     "  if [ -e \"$dest/$f\" ]; then ln \"$dest/$f\" \"$tmp/bak.$f\"; fi\n"
@@ -2730,36 +2746,29 @@ static const char *Update_Script =
     "exit 0\n";
 #endif
 
-#if defined(NSO_RELEASE) && !defined(_WIN32)
-static const char *NsoSelfPath(void)
+/* Where an update installs: the release's own folder; a dev build only into NSO_UPDATE_DIR. "" = none. */
+static const char *Update_DestDir(void)
 {
-    if (nsoSelfPath[0]) return nsoSelfPath;
 #ifndef _WIN32
-    {
-        ssize_t n = readlink("/proc/self/exe", nsoSelfPath, sizeof(nsoSelfPath) - 1);
-        static const char deleted[] = " (deleted)";
-        if (n > 0) {
-            nsoSelfPath[n] = '\0';
-            if ((size_t)n > sizeof(deleted) - 1
-                && strcmp(nsoSelfPath + (size_t)n - (sizeof(deleted) - 1), deleted) == 0)
-                nsoSelfPath[(size_t)n - (sizeof(deleted) - 1)] = '\0';
-        } else {
-            nsoSelfPath[0] = '\0';
-        }
-    }
+    const char *t = getenv("NSO_UPDATE_DIR");
+    if (t && t[0]) return t;
+#ifdef NSO_RELEASE
+    return NsoExeDir();
 #endif
-    return nsoSelfPath;
+#endif
+    return "";
 }
-#endif
+
+static bool Update_CanInstall(void) { return Update_DestDir()[0] != '\0'; }
 
 static void Update_Start(void)
 {
-#if defined(NSO_RELEASE) && !defined(_WIN32)
+#ifndef _WIN32
     const char *api = getenv("NSO_UPDATE_API");
     char *argv[13];
-    NsoSelfPath();
+    if (updState == UPD_CHECKING || updState == UPD_INSTALLING || updState == UPD_RESTARTING) return;
     updAnyUrl = api && api[0];
-    if (!updAnyUrl) api = "https://api.github.com/repos/Vulto/nso/releases/latest";
+    if (!updAnyUrl) api = UPDATE_API_LATEST;
     snprintf(updJson, sizeof(updJson), "%s", GetDataPath("assets/cache/update-latest.json"));
     argv[0] = "curl";
     argv[1] = "-fsSL";
@@ -2774,61 +2783,126 @@ static void Update_Start(void)
     argv[10] = updJson;
     argv[11] = (char *)api;
     argv[12] = NULL;
+    updCheckedAt = GetTime();
     updProc = NsoSpawnArgv(NULL, argv);
-    updState = NsoProcOk(updProc) ? UPD_CHECKING : UPD_IDLE;
+    if (NsoProcOk(updProc)) updState = UPD_CHECKING;
+    else if (updState != UPD_AVAILABLE) updState = UPD_OFFLINE;
 #endif
 }
 
+/* A check when the last one is older than maxAge seconds (or failed / never ran). */
+static void Update_CheckIfStale(double maxAge)
+{
+    if (updState == UPD_CHECKING || updState == UPD_INSTALLING || updState == UPD_RESTARTING) return;
+    if (updState == UPD_IDLE || updState == UPD_OFFLINE || GetTime() - updCheckedAt >= maxAge) Update_Start();
+}
+
+#ifndef _WIN32
+/* The installer's stage (assets/cache/update-status) and the bytes downloaded so far. */
+static void Update_ReadStage(void)
+{
+    char *text = FileExists(updStatusPath) ? LoadFileText(updStatusPath) : NULL;
+    if (!text) return;
+    if (!strncmp(text, "download ", 9)) {
+        char path[2600];
+        struct stat st;
+        size_t n = strcspn(text + 9, "\r\n");
+        updStage = UPD_STAGE_DOWNLOAD;
+        snprintf(path, sizeof(path), "%.*s/pkg.tar.gz", (int)(n < 2400 ? n : 2400), text + 9);
+        if (stat(path, &st) == 0) updGot = (long long)st.st_size;
+    } else if (!strncmp(text, "verify", 6)) {
+        updStage = UPD_STAGE_VERIFY;
+    } else if (!strncmp(text, "install", 7)) {
+        updStage = UPD_STAGE_INSTALL;
+    }
+    UnloadFileText(text);
+}
+#endif
+
 static void Update_Poll(void)
 {
-#if defined(NSO_RELEASE) && !defined(_WIN32)
+#ifndef _WIN32
     int code = 0;
-    if (updState != UPD_CHECKING && updState != UPD_INSTALLING) return;
+    if (updState == UPD_RESTARTING) {   /* "Restarting NSO..." stays up a moment, then the new binary starts */
+        if (GetTime() >= updRestartAt) { nsoRestart = true; nsoQuit = true; }
+        return;
+    }
+    if (updState != UPD_CHECKING && updState != UPD_INSTALLING) {
+        Update_CheckIfStale(6.0 * 3600.0);   /* without anyone asking: every 6 hours */
+        return;
+    }
+    if (updState == UPD_INSTALLING) {
+        static double nextRead;
+        if (GetTime() >= nextRead) { nextRead = GetTime() + 0.2; Update_ReadStage(); }
+    }
     if (!NsoProcOk(updProc) || !NsoSpawnExited(&updProc, &code)) return;
     updProc = NsoProcNone();
     if (updState == UPD_CHECKING) {
-        updState = UPD_IDLE;
+        updState = UPD_OFFLINE;
         if (code == 0) {
             char *text = LoadFileText(updJson);
+            UpdateInfo info;
             if (text) {
-                if (Update_ParseRelease(text, updTag, sizeof(updTag), updUrl, sizeof(updUrl),
-                                        updDigest, sizeof(updDigest), updAnyUrl)
-                    && Update_VersionNewer(updTag, NSO_VERSION)) {
-                    updState = UPD_AVAILABLE;
-                    fprintf(stderr, "NSO: update %s available (running %s)\n", updTag, NSO_VERSION);
+                if (Update_ParseInfo(text, &info, updAnyUrl)) {
+                    updInfo = info;
+                    snprintf(updTag, sizeof(updTag), "%s", info.tag);
+                    updSummaryN = Update_Summary(info.body, updSummary, sizeof(updSummary), 6, &updMore);
+                    if (Update_VersionNewer(info.tag, NSO_VERSION)) {
+                        updState = UPD_AVAILABLE;
+                        fprintf(stderr, "NSO: update %s available (running %s)\n", updTag, NSO_VERSION);
+                    } else {
+                        updState = UPD_LATEST;
+                    }
                 }
                 UnloadFileText(text);
             }
         }
         FileRemove(updJson);
     } else if (code == 0) {
-        updState = UPD_IDLE;
-        nsoRestart = true;
-        nsoQuit = true;
+        updStage = UPD_STAGE_INSTALL;
+        updState = UPD_RESTARTING;
+        updRestartAt = GetTime() + 1.5;
+        snprintf(nsoSelfPath, sizeof(nsoSelfPath), "%s/nso", updDest);   /* the new binary */
+        FileRemove(updStatusPath);
     } else {
         updState = UPD_AVAILABLE;
+        updFailed = true;
         updFailUntil = GetTime() + 5.0;
+        FileRemove(updStatusPath);
     }
 #endif
 }
 
-/* Downloads button pressed: only does anything when an update is waiting. */
+/* Update on the Updates screen: only does anything when an update is waiting and can be installed. */
 static bool Update_Install(void)
 {
-#if defined(NSO_RELEASE) && !defined(_WIN32)
-    char *argv[8];
-    if (updState != UPD_AVAILABLE) return false;
+#ifndef _WIN32
+    char *argv[9];
+    if (updState != UPD_AVAILABLE || !Update_CanInstall()) return false;
+    snprintf(updDest, sizeof(updDest), "%s", Update_DestDir());
+    snprintf(updStatusPath, sizeof(updStatusPath), "%s", GetDataPath("assets/cache/update-status"));
+    {   /* the cache dir may not exist yet (curl --create-dirs made it for the check) */
+        char dir[2400];
+        snprintf(dir, sizeof(dir), "%s", updStatusPath);
+        char *sl = strrchr(dir, '/');
+        if (sl) { *sl = '\0'; mkdir(dir, 0755); }
+    }
+    FileRemove(updStatusPath);
     argv[0] = "sh";
     argv[1] = "-c";
     argv[2] = (char *)Update_Script;
     argv[3] = "nso-update";
-    argv[4] = updUrl;
-    argv[5] = (char *)NsoExeDir();
-    argv[6] = updDigest;
-    argv[7] = NULL;
+    argv[4] = updInfo.url;
+    argv[5] = updDest;
+    argv[6] = updInfo.digest;
+    argv[7] = updStatusPath;
+    argv[8] = NULL;
     updProc = NsoSpawnArgv(NULL, argv);
-    if (!NsoProcOk(updProc)) { updFailUntil = GetTime() + 5.0; return false; }
+    if (!NsoProcOk(updProc)) { updFailed = true; updFailUntil = GetTime() + 5.0; return false; }
     updState = UPD_INSTALLING;
+    updStage = UPD_STAGE_START;
+    updGot = 0;
+    updFailed = false;
     updFailUntil = 0.0;
     return true;
 #else
@@ -2836,7 +2910,7 @@ static bool Update_Install(void)
 #endif
 }
 
-static bool Update_Glow(void) { return updState == UPD_AVAILABLE || updState == UPD_INSTALLING; }
+static bool Update_Glow(void) { return updState == UPD_AVAILABLE || updState == UPD_INSTALLING || updState == UPD_RESTARTING; }
 
 static int menuBarFocus = -1;     /* -1 = system cards, else MENU_BAR_DL / _CTL / _PWR */
 static bool powerDialogOpen = false;
@@ -3094,11 +3168,11 @@ static void DrawSystemMenuBar(float offsetX, float sw, float sh, SystemRowLayout
             bool sel = (menuBarFocus == i);
             bool glow = (i == MENU_BAR_DL && Update_Glow());
             Vector2 m;
-            if (glow) {   /* an update is waiting: soft pulsing halo behind the download icon */
-                float pulse = 0.55f + 0.45f * sinf((float)GetTime() * 3.0f);
-                for (int g = 4; g >= 1; g--)
-                    DrawCircleV((Vector2){ cx, midY }, diam * (0.5f + 0.16f * (float)g),
-                                Fade(MENU_BAR_LABEL_COL, 0.10f * pulse));
+            if (glow) {   /* an update is waiting: a soft, slowly breathing halo behind the download icon */
+                float pulse = 0.5f + 0.5f * sinf((float)GetTime() * 2.2f);
+                for (int g = 6; g >= 1; g--)
+                    DrawCircleV((Vector2){ cx, midY }, diam * (0.47f + 0.075f * (float)g * (0.85f + 0.15f * pulse)),
+                                Fade(MENU_BAR_LABEL_COL, (0.035f + 0.05f * pulse) * (float)(7 - g) / 6.0f));
             }
             if (sel) {
                 DrawMenuBarCursor((Vector2){ cx, midY }, diam, ringW);
@@ -3106,15 +3180,21 @@ static void DrawSystemMenuBar(float offsetX, float sw, float sh, SystemRowLayout
             m = StatusMeasureCp(menuBarFont, cps[i], icon);
             StatusDrawCp(menuBarFont, cps[i], cx - m.x * 0.5f, midY, icon,
                          (sel || glow) ? WHITE : MENU_BAR_ICON_COL);
-            if (sel && i == MENU_BAR_DL && (Update_Glow() || GetTime() < updFailUntil)) {
+            if (i == MENU_BAR_DL && (Update_Glow() || GetTime() < updFailUntil)) {
+                /* the legend above the icon, always on while an update waits (no need to select it) */
                 char note[96];
                 float nfs = 32.0f * kHud;
                 Vector2 nm;
                 if (GetTime() < updFailUntil) snprintf(note, sizeof(note), "%s", T(S_UPD_FAILED));
-                else snprintf(note, sizeof(note), T(updState == UPD_INSTALLING ? S_UPD_INSTALLING : S_UPD_AVAILABLE), updTag);
+                else if (updState == UPD_INSTALLING || updState == UPD_RESTARTING)
+                    snprintf(note, sizeof(note), T(S_UPD_INSTALLING), updTag);
+                else snprintf(note, sizeof(note), "%s", T(S_UPD_BADGE));
                 nm = MeasureTextEx(textFont, note, nfs, 0.0f);
-                DrawTextEx(textFont, note, (Vector2){ bx + (bw - nm.x) * 0.5f, by - nm.y - 14.0f * kHud },
-                           nfs, 0.0f, MENU_BAR_LABEL_COL);
+                {
+                    float nx = fmaxf(cx - nm.x * 0.5f, 8.0f * kHud), ny = by - nm.y - 14.0f * kHud;
+                    float a = 0.8f + 0.2f * sinf((float)GetTime() * 2.2f);
+                    DrawTextEx(textFont, note, (Vector2){ nx, ny }, nfs, 0.0f, Fade(MENU_BAR_LABEL_COL, a));
+                }
             }
             if (sel) {
                 const char *lab = T(i == MENU_BAR_PWR ? S_BAR_SHUTDOWN : i == MENU_BAR_CTL ? S_BAR_CONTROLLERS : S_BAR_DOWNLOADS);
@@ -3238,6 +3318,7 @@ static void DrawSystemMenu(float offsetX) {
     DrawSystemMenuHud(offsetX, sw, sh);
     if (powerDialogOpen) DrawPowerDialog(sw, sh);
     if (ctlOpen) Ctl_DrawSmooth(sw, sh);
+    if (updOpen) Upd_DrawSmooth(sw, sh);
 }
 
 /* Live pad profile + the existing info-bar close/open (INFO_BAR_FADE_SEC /
@@ -5780,6 +5861,7 @@ static float sbPanelShift = 0.0f;
 #include "gamesel_ui.h"
 #include "padui.h"
 #include "ctl_ui.h"
+#include "upd_ui.h"
 
 /* The map of a system (padmap.h) is the games' buttons; NSO's own menus do not read it (one input on
  * every screen: the nav pad, ctl_ui.h). */
@@ -6328,7 +6410,7 @@ static bool OverlayActive(void) {
         || sbWidthPhase != SB_WIDTH_IDLE
         || mosaicExitPhase != MOSAIC_EXIT_NONE
         || liveConfirm != 0
-        || powerDialogOpen || ctlOpen;
+        || powerDialogOpen || ctlOpen || updOpen;
 }
 
 /* Select-games pipeline (gamesel.h) of a catalog game, -1 = none. */
@@ -8328,6 +8410,7 @@ static void StartEnterMosaic(void) {
     menuBarFocus = -1;
     powerDialogOpen = false;
     if (ctlOpen) Ctl_Close();
+    if (updOpen) Upd_Close();
     /* Splash first: the enter transition over the menu, then the system's own art. */
     currentState = SPLASH;
     splashTimer = 0.0f;
@@ -8870,6 +8953,7 @@ static void SlideEffect(Color mosaicBg, Font font)
                     menuBarFocus = -1;
                     powerDialogOpen = false;
                     if (ctlOpen) Ctl_Close();
+                    if (updOpen) Upd_Close();
                     sidebarExpandPending = false;
                     sidebarOpen = false;
                     sidebarClosing = false;
@@ -9028,6 +9112,7 @@ static void Home_DismissOverlays(void)
     mosaicExitPhase = MOSAIC_EXIT_NONE;
     powerDialogOpen = false;
     if (ctlOpen) Ctl_Close();
+    if (updOpen) Upd_Close();
     if (currentState == MOSAIC) InfoBar_Request(INFO_BAR_MOSAIC);
 }
 
@@ -9244,6 +9329,7 @@ static void Home_GoToMainMenu(void)
     menuBarFocus = -1;
     powerDialogOpen = false;
     if (ctlOpen) Ctl_Close();
+    if (updOpen) Upd_Close();
     introOpacity = 0.0f;
     introFrames = FPS;
     mosaicIntroPhase = MOSAIC_INTRO_NONE;
@@ -9764,6 +9850,22 @@ int main(int argc, char **argv) {
             }
         }
 
+        {   /* Debug: NSO_OPEN_UPDATES=bar focuses the dock's download icon after the intro; 1 opens the Updates screen */
+            static bool updAuto = false;
+            const char *ou = getenv("NSO_OPEN_UPDATES");
+            if (ou && ou[0] && !updAuto && currentState == SYSTEMS && introFrames >= FPS) {
+                updAuto = true;
+                menuBarFocus = MENU_BAR_DL;
+                if (strcmp(ou, "bar") != 0) Upd_Open();
+            }
+            /* NSO_OPEN_UPDATES=install: Update and Restart as soon as the update is found (the install test) */
+            static bool updAutoInstall = false;
+            if (ou && !strcmp(ou, "install") && updOpen && !updAutoInstall && updState == UPD_AVAILABLE) {
+                updAutoInstall = true;
+                Update_Install();
+            }
+        }
+
         /* Debug: NSO_AUTOSELECT=<system index> enters that system after 1.5s
          * (lets the splash be captured without a keyboard). */
         static bool autoSelected = false;
@@ -10104,6 +10206,11 @@ int main(int argc, char **argv) {
                         nsoQuit = true;
                         break;
                     }
+                    if (updOpen) {
+                        Upd_Input(IsKeyPressed(KEY_UP) || gpUp, IsKeyPressed(KEY_DOWN) || gpDown,
+                                  IsKeyPressed(KEY_A) || gpConfirm, IsKeyPressed(KEY_B) || gpBack);
+                        break;
+                    }
                     if (ctlOpen) {
                         Ctl_Input(IsKeyPressed(KEY_UP) || gpUp, IsKeyPressed(KEY_DOWN) || gpDown,
                                   IsKeyPressed(KEY_LEFT) || gpLeft, IsKeyPressed(KEY_RIGHT) || gpRight,
@@ -10157,7 +10264,8 @@ int main(int argc, char **argv) {
                         bool ok = IsKeyPressed(KEY_A) || gpConfirm;
                         bool okBar = ok;
                         if (menuBarFocus == MENU_BAR_DL && okBar) {
-                            if (Update_Install()) Sfx_Play(SFX_CLICK);   /* no update: does nothing */
+                            Upd_Open();   /* the Updates screen (upd_ui.h) */
+                            Sfx_Play(SFX_CLICK);
                         } else if (menuBarFocus == MENU_BAR_CTL && okBar) {
                             Ctl_Open();
                             Sfx_Play(SFX_CLICK);
@@ -10452,7 +10560,7 @@ int main(int argc, char **argv) {
                 static int shotFrames = 0;
                 shotFrames++;
                 if (ctlOpen && ctlView == CTL_VIEW_BT) Ctl_BtPoll();
-                if (shotFrames >= (ctlOpen && ctlView == CTL_VIEW_BT ? 8 * FPS : ctlOpen ? FPS : 2)) {   /* a full frame is in the back buffer */
+                if (shotFrames >= (ctlOpen && ctlView == CTL_VIEW_BT ? 8 * FPS : (ctlOpen || getenv("NSO_OPEN_UPDATES")) ? 2 * FPS : 2)) {   /* a full frame is in the back buffer */
                     rlDrawRenderBatchActive();   /* what is still batched (after an offscreen pass) */
                     TakeScreenshot(shot);
                     nsoQuit = true;

@@ -11,10 +11,10 @@ int main(void)
         "{\n \"tag_name\": \"v0.2.2\",\n \"assets\": [\n"
         "  {\"name\": \"nso-0.2.2-src.tar.gz\", \"digest\": \"sha256:"
         "1111111111111111111111111111111111111111111111111111111111111111\","
-        "   \"browser_download_url\": \"https://github.com/Vulto/nso/releases/download/v0.2.2/nso-0.2.2-src.tar.gz\"},\n"
+        "   \"browser_download_url\": \"https://github.com/nso-dev/nso/releases/download/v0.2.2/nso-0.2.2-src.tar.gz\"},\n"
         "  {\"name\": \"nso-0.2.2-linux-x86_64.tar.gz\", \"digest\": \"sha256:"
         "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcd\","
-        "   \"browser_download_url\": \"https://github.com/Vulto/nso/releases/download/v0.2.2/nso-0.2.2-linux-x86_64.tar.gz\"}\n"
+        "   \"browser_download_url\": \"https://github.com/nso-dev/nso/releases/download/v0.2.2/nso-0.2.2-linux-x86_64.tar.gz\"}\n"
         " ]\n}";
 
     CHECK(Update_VersionNewer("v0.2.2", "0.2.1"));
@@ -43,6 +43,64 @@ int main(void)
     CHECK(!Update_ParseRelease("{\"tag_name\":\"v1.0.0\",\"assets\":[]}", tag, sizeof tag, url, sizeof url, dig, sizeof dig, 0));
     CHECK(!Update_ParseRelease("{\"tag_name\":\"v1;rm\",\"assets\":[]}", tag, sizeof tag, url, sizeof url, dig, sizeof dig, 1));
     CHECK(!Update_ParseRelease("not json", tag, sizeof tag, url, sizeof url, dig, sizeof dig, 1));
+
+    /* release info: name, unescaped notes, package size, restart */
+    {
+        static const char rel[] =
+            "{\"url\":\"x\",\"author\":{\"login\":\"Vulto\"},\"tag_name\":\"v0.3.0\",\"target_commitish\":\"main\","
+            "\"name\":\"NSO 0.3.0 \\u2014 updates\",\"assets\":[{\"name\":\"nso-0.3.0-src.tar.gz\",\"size\":11,"
+            "\"browser_download_url\":\"https://github.com/nso-dev/nso/releases/download/v0.3.0/nso-0.3.0-src.tar.gz\"},"
+            "{\"name\":\"nso-0.3.0-linux-x86_64.tar.gz\",\"size\": 39867492,\"digest\":null,"
+            "\"browser_download_url\":\"https://github.com/nso-dev/nso/releases/download/v0.3.0/nso-0.3.0-linux-x86_64.tar.gz\"}],"
+            "\"body\":\"## Changes\\r\\n\\r\\n- **Updates menu.** The Downloads button opens it.\\n"
+            "- Fix: \\\"quoted\\\" `code` and [a link](https://x.y) \\ud83c\\udfae\\n\"}";
+        UpdateInfo u;
+        CHECK(Update_ParseInfo(rel, &u, 0));
+        CHECK(strcmp(u.tag, "v0.3.0") == 0);
+        CHECK(strcmp(u.name, "NSO 0.3.0 \xe2\x80\x94 updates") == 0);
+        CHECK(u.size == 39867492LL);
+        CHECK(u.restart == 1);
+        CHECK(strstr(u.body, "- **Updates menu.**") != NULL);
+        CHECK(strstr(u.body, "\"quoted\"") != NULL);
+        CHECK(strstr(u.body, "\xf0\x9f\x8e\xae") != NULL);   /* surrogate pair -> one UTF-8 emoji */
+        CHECK(Update_VersionNewer(u.tag, "0.2.2"));          /* update available */
+        CHECK(!Update_VersionNewer(u.tag, "0.3.0"));         /* up to date */
+        CHECK(!Update_ParseInfo("not json", &u, 1));
+    }
+    /* summary: bullets, bold titles, first sentences, markdown stripped, the rest counted */
+    {
+        char out[2048];
+        int more = -1, n;
+        static const char notes[] =
+            "NSO 0.3.0 \xe2\x80\x94 intro paragraph that is not a bullet.\n\n"
+            "## Changes\n\n"
+            "- **Mupen64Plus removed.** NSO no longer builds, ships or launches it.\n"
+            "- **#1** \xe2\x80\x94 Games launch. Mednafen is bundled next to `nso`.\n"
+            "- **Any pad drives the menus at once.** When another\n  connected pad took the menus...\n"
+            "  - nested detail, left out\n"
+            "- Plain change with a [link](https://example.com) and `code`. Second sentence.\n"
+            "```\n- not a bullet in code\n```\n"
+            "- Fifth\n- Sixth\n- Seventh\n\n"
+            "**Full Changelog**: https://github.com/nso-dev/nso/compare/v0.2.2...v0.3.0\n";
+        n = Update_Summary(notes, out, sizeof out, 6, &more);
+        CHECK(n == 6);
+        CHECK(more == 1);
+        CHECK(strncmp(out, "Mupen64Plus removed.\n", 21) == 0);
+        CHECK(strstr(out, "\n#1 \xe2\x80\x94 Games launch.\n") != NULL);
+        CHECK(strstr(out, "\nAny pad drives the menus at once.\n") != NULL);
+        CHECK(strstr(out, "\nPlain change with a link and code.\n") != NULL);
+        CHECK(strstr(out, "nested") == NULL && strstr(out, "intro") == NULL && strstr(out, "not a bullet") == NULL);
+        CHECK(strstr(out, "Full Changelog") == NULL && strstr(out, "**") == NULL && strstr(out, "`") == NULL);
+        /* no bullets: the paragraphs, each shortened to its first sentence */
+        n = Update_Summary("# Title\n\nFirst release. Details follow here.\n\nSecond paragraph\nwraps here.", out, sizeof out, 6, &more);
+        CHECK(n == 2 && more == 0);
+        CHECK(strcmp(out, "First release.\nSecond paragraph wraps here.") == 0);
+        /* a long change is cut at a word with "..." */
+        n = Update_Summary("- aaaa bbbb cccc dddd eeee ffff gggg hhhh iiii jjjj kkkk llll mmmm nnnn oooo pppp qqqq rrrr ssss tttt uuuu vvvv wwww xxxx yyyy zzzz", out, sizeof out, 6, &more);
+        CHECK(n == 1 && strlen(out) <= 110 && strcmp(out + strlen(out) - 3, "...") == 0);
+        CHECK(Update_Summary("", out, sizeof out, 6, &more) == 0 && out[0] == '\0');
+        CHECK(Update_Summary(NULL, out, sizeof out, 6, &more) == 0);
+    }
 
     if (!fails) puts("update_test: ok");
     return fails ? 1 : 0;

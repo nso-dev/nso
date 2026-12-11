@@ -4,6 +4,20 @@ All notable changes to NSO. Newest first. Versions follow the Git tags.
 
 ## [Unreleased]
 
+- **Updates screen (the Downloads button).** The dock's download icon now opens an Updates screen in
+  the Controllers screen's style: the installed and the latest version, "What's New" (a short list made
+  from the release notes: one line per change, markdown removed, "...and N more changes"), the state
+  (checking, up to date, offline, available, downloading with a progress bar and MB, checking the
+  download, installing, restarting), Update and Restart / Check Again, and the restart notice ("Restart
+  required: NSO restarts by itself to finish"). Keyboard and any pad: Up / Down, A, B / Esc. NSO checks
+  for a new release on its own at startup, every 6 hours, and when the screen opens (after 10 minutes);
+  when one is out the download icon glows softly and "Update Available" (PT "Atualização disponível")
+  shows above it without selecting it. Checks and the update now use github.com/nso-dev/nso (the
+  release URLs under Vulto/nso no longer matched after the move, so no update was ever found). A dev
+  build checks too but only installs into `NSO_UPDATE_DIR` (tests); `NSO_OPEN_UPDATES=bar|1|install`
+  opens it for screenshots and the install test. `tests/update_test` covers the release info (name,
+  escaped notes, package size, restart) and the summary.
+
 - **Mupen64Plus removed.** NSO no longer builds, ships or launches Mupen64Plus (or its GLideN64
   plugin). N64 games are the PC ports; N64 ROMs in `roms/N64/` are no longer listed as emulated games
   and are still used by the ports that need them. The N64 system, its art and the N64 controller
