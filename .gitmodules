@@ -1,0 +1,3 @@
+[submodule "mednafen"]
+	path = mednafen
+	url = https://github.com/nso-dev/mednafen.git

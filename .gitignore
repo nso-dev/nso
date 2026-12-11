@@ -23,8 +23,6 @@ systems/*/*/imgui.ini
 /systems/n64/ddr64
 /systems/n64/waverace64-recomp
 
-# Mednafen source tree (own git repository; NES/SNES run through it)
-/mednafen/
 
 # Local runtime state
 saves/
