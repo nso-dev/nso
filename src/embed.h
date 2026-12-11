@@ -2267,7 +2267,7 @@ bool Embed_Update(float dt)
      * press may also reach Raylib after focus moves to NSO; don't consume that
      * same press as an immediate close. Continue/Back remain the close actions. */
     bool toggle = !embed.external
-        && (IsKeyPressed(KEY_END) || (gp && IsGamepadButtonPressed(nsoNavPad, GAMEPAD_BUTTON_MIDDLE)));
+        && Ctl_GuidePressed(IsKeyPressed(KEY_END) || (gp && IsGamepadButtonPressed(nsoNavPad, GAMEPAD_BUTTON_MIDDLE)));
 
     float st = dt / EMBED_MENU_ANIM_SEC;
     embed.crtT = embed.crtOpen ? fminf(1.0f, embed.crtT + st) : fmaxf(0.0f, embed.crtT - st);

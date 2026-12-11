@@ -402,6 +402,32 @@ static bool Ctl_StarDown(void) {
     return r.kind && JsPad_DownOn(ctlDev[d].js, r.kind, r.idx);
 }
 
+/* The pad's Home / guide button, read from the raw js device (as Star is): what Map Controller taught
+ * as "guide", else the button the kernel calls BTN_MODE. raylib only knows the guide button through the
+ * mapping it was given, and a pad whose guide is not a raylib gamepad button never reaches it; the raw
+ * js device sees every button. Any connected pad counts. */
+static bool Ctl_GuideDown(void) {
+    for (int d = 0; d < ctlDevN; d++) {
+        char raw[16];
+        CtrlRaw r = { 0, -1 };
+        if (Ctrl_MapGet(Ctl_TaughtOf(d), "guide", raw, sizeof(raw))) r = Ctrl_RawParse(raw);
+        if (!r.kind) {
+            int b = Ctrl_JsButtonOf(&ctlDev[d].caps, CTRL_BTN_MODE);
+            if (b >= 0) r = (CtrlRaw){ 1, b };
+        }
+        if (r.kind && JsPad_DownOn(ctlDev[d].js, r.kind, r.idx)) return true;
+    }
+    return false;
+}
+
+/* True once per press of Home / guide: the raylib guide button or the raw js one. */
+static bool Ctl_GuidePressed(bool raylibPressed) {
+    static bool was = false;
+    bool down = Ctl_GuideDown(), edge = down && !was;
+    was = down;
+    return raylibPressed || edge;
+}
+
 /* SDL_GAMECONTROLLERCONFIG for an SDL port (env word N64PAD_SDL): the connected N64-typed pads
  * with taught C buttons; 0 when there is none. */
 static int Ctl_SdlN64Config(char *out, size_t cap) {

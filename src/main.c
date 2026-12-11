@@ -71,6 +71,7 @@
 #include "crtparams.h"
 #define CRTGEOM_IMPLEMENTATION
 #include "crtgeom.h"
+static bool Ctl_GuidePressed(bool raylibPressed);   /* ctl_ui.h: Home / guide from raylib or raw js */
 #define EMBED_IMPLEMENTATION
 #include "embed.h"
 #define REWIND_IMPLEMENTATION
@@ -9947,9 +9948,9 @@ int main(int argc, char **argv) {
          * Guide request into a pause plus a signal back to the host. */
         if (Live_Busy() && currentState != EMBED && launchingGameIdx < ActiveGameCount()) {
             const GameEntry *runningGame = &ActiveGames()[launchingGameIdx];
-            bool menuPressed = IsKeyPressed(KEY_END)
+            bool menuPressed = Ctl_GuidePressed(IsKeyPressed(KEY_END)
                 || (IsGamepadAvailable(nsoNavPad)
-                    && IsGamepadButtonPressed(nsoNavPad, GAMEPAD_BUTTON_MIDDLE));
+                    && IsGamepadButtonPressed(nsoNavPad, GAMEPAD_BUTTON_MIDDLE)));
             if (GameUsesMenuLauncher(runningGame) && menuPressed && NsoProcOk(gamePid))
                 kill(gamePid, SIGUSR1);
         }

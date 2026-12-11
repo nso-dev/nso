@@ -4,6 +4,12 @@ All notable changes to NSO. Newest first. Versions follow the Git tags.
 
 ## [Unreleased]
 
+- **Home / guide from the raw joystick.** The pad's Home button (the guide button, `guide` in Map
+  Controller) only reached NSO through raylib's guide button, which depends on the mapping raylib was
+  given and on the pad raylib reads. NSO now also reads the taught `guide` element (else the kernel's
+  BTN_MODE) from the raw js device, as it does for Star, on any connected pad, and opens the Suspend
+  Menu with it in an in-process game and in a game launched through NSO.
+
 - **N64 pads: C buttons on a stick, ZR in Map Controller, one press per prompt.** A pad that reports
   the C buttons as the two halves of an axis now gets the other half of each pair when only one was
   taught (C-Up `+a3` gives C-Down `-a3`), so all four work and NSO rebuilds the right stick from
