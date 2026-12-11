@@ -1124,7 +1124,7 @@ static void Ctl_Draw(float sw, float sh) {
     Font f = slotFont.texture.id ? slotFont : GetFontDefault();
     int pads[CTL_PADS], np = Ctl_Pads(pads);
     float left = 96.0f * k, top = 200.0f * k, listX = sw - 96.0f * k - 640.0f * k, listW = 640.0f * k;
-    float rowH = 92.0f * k, rowGap = 22.0f * k, tileW = 236.0f * k, tileH = 268.0f * k, tileGap = 28.0f * k;
+    float rowH = 92.0f * k, rowGap = 48.0f * k, tileW = 236.0f * k, tileH = 268.0f * k, tileGap = 28.0f * k;
     float fs = 34.0f * k, divX = listX - 56.0f * k, paneR = divX - 40.0f * k;
     float secTitle = 44.0f * k, secGap = 34.0f * k;   /* a section: its centred title, then its tiles */
     float row0 = 172.0f * k + secTitle, row1 = row0 + tileH + secGap * 2.0f + secTitle;

@@ -128,6 +128,33 @@ int main(void)
         CHECK(!ScreenAnim_Drawn(&a));
     }
 
+    /* numbered items ("**#1** — ...", "1. ...") and characters the font lacks */
+    {
+        char sum[1024], x[256];
+        int more = 0, n;
+        n = Update_Summary("- **#1** \xe2\x80\x94 Games launch.\n- **#2** \xe2\x80\x94 config/ is created.\n", sum, sizeof sum, 6, &more);
+        CHECK(n == 2 && !strcmp(sum, "#1 \xe2\x80\x94 Games launch.\n#2 \xe2\x80\x94 config/ is created."));
+        n = Update_Summary("1. First change\n2) Second change\n3. Third\n", sum, sizeof sum, 6, &more);
+        CHECK(n == 3 && !strcmp(sum, "First change\nSecond change\nThird"));
+        snprintf(x, sizeof x, "#3 / #11 \xe2\x88\x92 5 \xe2\x80\xa6 \xe2\x80\x9cquoted\xe2\x80\x9d it\xe2\x80\x99s a\xe2\x86\x92" "b \xe2\x80\xa2 c \xf0\x9f\x8e\xae d; e=f <g> | h");
+        Update_FontSafe(x);
+        CHECK(!strcmp(x, "#3 / #11 - 5 ... \"quoted\" it's a->b - c d; e=f <g> | h"));
+        /* every character left is one the font has */
+        {
+            int okAll = 1;
+            for (size_t i = 0; x[i]; ) {
+                size_t l;
+                Update_Utf8Decode(x + i, strlen(x + i), &l);
+                if (!Update_FontHas(x + i, l)) okAll = 0;
+                i += l;
+            }
+            CHECK(okAll);
+        }
+        snprintf(x, sizeof x, "a\xc2\xa0\xc2\xa0 b \xe2\x80\x8b c");
+        Update_FontSafe(x);
+        CHECK(!strcmp(x, "a b c"));
+    }
+
     if (!fails) puts("update_test: ok");
     return fails ? 1 : 0;
 }

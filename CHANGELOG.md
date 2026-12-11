@@ -4,6 +4,12 @@ All notable changes to NSO. Newest first. Versions follow the Git tags.
 
 ## [Unreleased]
 
+- **Updates and Controllers screens: more room around the row separators.** The gap between rows grew
+  from 22 to 48 px (at 1080p), so the horizontal lines no longer crowd the rows or the focus ring.
+- **Updates screen: no more '?' in What's New.** The numbered items of the release notes ("#1", "#2")
+  showed as "?1" because the menu font had no '#'; it now loads '#', '=', ';', '<', '>', '|'. Release
+  names and notes are rewritten so any other character the font lacks becomes plain text ("-" for a
+  minus or bullet, "..." for an ellipsis, straight quotes, "->") or is dropped.
 - **Updater in plain C.** Checking and installing updates no longer runs sh, curl, tar or sha256sum:
   a worker thread downloads (http:// over its own socket client; https:// through the system libcurl,
   loaded at run time, so NSO neither links nor needs it to build), checks the SHA-256 on the way,

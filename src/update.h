@@ -207,6 +207,95 @@ static inline const char *Update_JsonText(const char *p, const char *end, char *
 }
 
 /* Update_ParseRelease plus the release's name, notes, the package size and whether it restarts NSO. */
+/* ---- text the menu font can draw ----
+ * The UI font (main.c, LoadCodepoints) only has these characters; anything else is drawn as '?'.
+ * Update_FontSafe rewrites release-note text so every character is one of them. */
+#define UPDATE_FONT_CHARS \
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789" \
+    " .,!?()[]{}@'#-:/_+%&\"~*$=;<>|" \
+    "\xc3\xa1\xc3\xa0\xc3\xa2\xc3\xa3\xc3\xa9\xc3\xaa\xc3\xad\xc3\xb3\xc3\xb4\xc3\xb5\xc3\xba\xc3\xa7" \
+    "\xc3\x81\xc3\x82\xc3\x83\xc3\x89\xc3\x8a\xc3\x8d\xc3\x93\xc3\x94\xc3\x95\xc3\x9a\xc3\x87\xc3\xab\xc3\x8b" \
+    "\xc4\x81\xc4\x93\xc4\xab\xc5\x8d\xc5\xab\xc3\xbf\xc3\xa4\xc3\xb6\xc3\xbc\xc4\x80\xc4\x92\xc4\xaa\xc5\x8c\xc5\xaa\xc3\x84\xc3\x96\xc3\x9c" \
+    "\xc3\x97\xc2\xbd\xc2\xb2\xc2\xb3\xe2\x98\x86\xe2\x80\xbc\xe2\x80\x94\xe2\x80\x93\xe2\x80\xb2\xe2\x80\xb9\xe2\x80\xba"
+
+static inline int Update_FontHas(const char *ch, size_t len)
+{
+    const char *set = UPDATE_FONT_CHARS;
+    for (size_t i = 0; set[i]; ) {
+        unsigned char c = (unsigned char)set[i];
+        size_t l = (c & 0x80) == 0 ? 1 : (c & 0xE0) == 0xC0 ? 2 : (c & 0xF0) == 0xE0 ? 3 : 4;
+        if (l == len && memcmp(set + i, ch, len) == 0) return 1;
+        i += l;
+    }
+    return 0;
+}
+
+static inline unsigned Update_Utf8Decode(const char *s, size_t len, size_t *l)
+{
+    unsigned char c = (unsigned char)s[0];
+    *l = 1;
+    if (c < 0x80) return c;
+    if ((c & 0xE0) == 0xC0 && len >= 2) { *l = 2; return ((c & 0x1Fu) << 6) | ((unsigned char)s[1] & 0x3Fu); }
+    if ((c & 0xF0) == 0xE0 && len >= 3) { *l = 3; return ((c & 0x0Fu) << 12) | (((unsigned char)s[1] & 0x3Fu) << 6) | ((unsigned char)s[2] & 0x3Fu); }
+    if ((c & 0xF8) == 0xF0 && len >= 4) { *l = 4; return ((c & 0x07u) << 18) | (((unsigned char)s[1] & 0x3Fu) << 12) | (((unsigned char)s[2] & 0x3Fu) << 6) | ((unsigned char)s[3] & 0x3Fu); }
+    return 0xFFFD;
+}
+
+/* Common symbols the font lacks, as plain text it has; NULL = drop the character. */
+static inline const char *Update_FontFallback(unsigned cp)
+{
+    switch (cp) {
+        case 0x2010: case 0x2011: case 0x2012: case 0x2015: case 0x2212: return "-";   /* hyphens, minus */
+        case 0x2018: case 0x2019: case 0x201A: return "'";
+        case 0x201C: case 0x201D: case 0x201E: case 0x2033: return "\"";
+        case 0x2026: return "...";
+        case 0x2192: case 0x21D2: case 0x2794: case 0x27A1: return "->";
+        case 0x2190: case 0x21D0: return "<-";
+        case 0x2194: return "<->";
+        case 0x2022: case 0x2023: case 0x25E6: case 0x2043: case 0x00B7: case 0x2219: return "-";
+        case 0x00A0: case 0x2002: case 0x2003: case 0x2009: case 0x202F: return " ";
+        case 0x200B: case 0x200C: case 0x200D: case 0xFE0F: case 0xFEFF: return "";
+        case 0x00F7: case 0x2044: case 0x2215: return "/";
+        case 0x2264: return "<=";
+        case 0x2265: return ">=";
+        case 0x2260: return "!=";
+        case 0x2122: return "(TM)";
+        case 0x2713: case 0x2714: return "+";
+        case 0x00B9: return "1";
+        case 0x00AB: return "\xe2\x80\xb9";   /* ‹ › are loaded */
+        case 0x00BB: return "\xe2\x80\xba";
+        default: return NULL;
+    }
+}
+
+/* Rewrites s in place: characters the font lacks become plain equivalents or are dropped, so nothing
+ * is drawn as '?'. Spaces left doubled by a dropped character are collapsed. */
+static inline void Update_FontSafe(char *s)
+{
+    size_t len = strlen(s), i = 0, u = 0, w = 0;
+    while (i < len) {
+        size_t l;
+        unsigned cp = Update_Utf8Decode(s + i, len - i, &l);
+        if (l > len - i) l = len - i;
+        if (Update_FontHas(s + i, l)) {
+            for (size_t k = 0; k < l; k++) s[u++] = s[i + k];
+        } else {
+            const char *rep = Update_FontFallback(cp);
+            if (!rep && cp >= 0x20 && cp < 0x7F) { s[u++] = (char)cp; rep = ""; }   /* printable ASCII: keep */
+            if (rep) for (const char *r = rep; *r; r++) s[u++] = *r;
+        }
+        i += l;
+    }
+    s[u] = '\0';
+    for (size_t r = 0; s[r]; r++) {
+        if (s[r] == ' ' && w > 0 && s[w - 1] == ' ') continue;
+        s[w++] = s[r];
+    }
+    while (w > 0 && s[w - 1] == ' ') w--;
+    s[w] = '\0';
+    if (s[0] == ' ') memmove(s, s + 1, strlen(s));
+}
+
 static inline int Update_ParseInfo(const char *json, UpdateInfo *u, int allowAnyUrl)
 {
     const char *end, *tagAt, *p, *at;
@@ -219,6 +308,7 @@ static inline int Update_ParseInfo(const char *json, UpdateInfo *u, int allowAny
     p = tagAt ? strstr(tagAt, "\"name\"") : NULL;   /* the release's own name follows its tag */
     if (p) Update_JsonText(p + 6, end, u->name, sizeof(u->name));
     if (!u->name[0]) snprintf(u->name, sizeof(u->name), "NSO %s", u->tag);
+    else Update_FontSafe(u->name);
     p = strstr(json, "\"body\"");
     if (p) Update_JsonText(p + 6, end, u->body, sizeof(u->body));
     at = strstr(json, u->url);
@@ -371,6 +461,7 @@ static inline int Update_Summary(const char *body, char *out, size_t n, int maxI
                         if (written < maxItems) {
                             size_t pl;
                             Update_Shorten(plain, be, 110);
+                            Update_FontSafe(plain);
                             pl = strlen(plain);
                             if (used + pl + 2 < n) {
                                 if (used) out[used++] = '\n';
