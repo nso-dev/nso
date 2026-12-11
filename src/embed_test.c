@@ -3,6 +3,7 @@
 
 #define NES_FPS (1789773.0 / 29780.5)
 #include <stdio.h>
+#include <string.h>
 
 static int fails = 0;
 #define CHECK(c) do { if (!(c)) { fprintf(stderr, "FAIL %s:%d %s\n", __FILE__, __LINE__, #c); fails++; } } while (0)
@@ -18,6 +19,8 @@ static const char *FakeRaylibOther(void) { return "0.0-other"; }
 static const char *FakeRaylibNull(void) { return NULL; }
 static double fakeDtSum, fakeDtLast;
 static int fakeDtCalls;
+static void FakeLusSize(unsigned int *w, unsigned int *h) { *w = 1440; *h = 1080; }
+static void FakeLusZero(unsigned int *w, unsigned int *h) { *w = *h = 0; }
 static void FakeFrameDt(double s) { fakeDtSum += s; fakeDtLast = s; fakeDtCalls++; }
 
 /* NSO's run loop as embed.h runs it, without the GL parts: one tick of `loopDt` seconds at game rate
@@ -195,6 +198,21 @@ int main(void)
     }
     CHECK(Embed_LoadBlack(EMBED_LOAD_SEC) == 1.0f && Embed_LoadBlack(0.0f) == 0.0f);
     CHECK(Embed_LoadBlack(EMBED_LOAD_FADE_SEC * 0.5f) > 0.4f && Embed_LoadBlack(EMBED_LOAD_FADE_SEC * 0.5f) < 0.6f);
+    {   /* data source: the config value wins, else the card's default, else none (a ROM key) */
+        CHECK(strcmp(Embed_DataSource("repos/x", "saves/y"), "repos/x") == 0);
+        CHECK(strcmp(Embed_DataSource("", "saves/y"), "saves/y") == 0);
+        CHECK(strcmp(Embed_DataSource(NULL, "saves/y"), "saves/y") == 0);
+        CHECK(Embed_DataSource("", NULL) == NULL && Embed_DataSource(NULL, "") == NULL);
+    }
+    {   /* NsoLusEmbedHost's answer: the module's own size, else the NSO window, else none */
+        int w = -1, h = -1;
+        CHECK(Embed_LusHostSize(FakeLusSize, 1920, 1080, &w, &h) && w == 1440 && h == 1080);
+        CHECK(Embed_LusHostSize(NULL, 1920, 1080, &w, &h) && w == 1920 && h == 1080);
+        CHECK(Embed_LusHostSize(FakeLusZero, 800, 600, &w, &h) && w == 800 && h == 600);
+        w = h = -1;
+        CHECK(!Embed_LusHostSize(NULL, 0, 0, &w, &h) && w == -1 && h == -1);
+        CHECK(Embed_LusHostSize(FakeLusSize, 0, 0, NULL, NULL));
+    }
     puts("embed_test: ok");
     return 0;
 }

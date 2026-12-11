@@ -36,6 +36,8 @@ typedef struct {
     int orient;           /* SLOT_ORIENT_INHERIT, SLOT_ORIENT_USA, or SLOT_ORIENT_JAPAN */
     const struct NsoRomImport *romImport; /* NULL = none; auto-import in launch.h */
     const char *embedRomKey; /* Optional config key supplying an embedded module's runtime data path. */
+    const char *embedDataDefault; /* Optional NSO-relative data dir used when embedRomKey is absent from the config
+                                     (never for a ROM key: a ROM has no default). */
     const char *appDir;   /* NULL = none; else NSO-relative dir passed as APP_FOLDER_PATH
                              (N64Recomp ports keep config, saves and the stored ROM there) */
     const char *args;     /* NULL = none; extra command-line arguments, space-separated

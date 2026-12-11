@@ -7919,7 +7919,8 @@ NsoProc LaunchGame(const GameEntry *game) {
 }
 
 /* Embedded card: module = dir/binary. If embedRomKey is set, module data
- * comes from that config path. Self-contained modules use stateDir as data_path. */
+ * comes from that config path, else from embedDataDefault (cards whose key names a folder).
+ * Self-contained modules use stateDir as data_path. */
 static bool StartEmbeddedGame(const GameEntry *game) {
     char module[2304], dataPath[2048];
     if (game->embedRomKey && game->embedRomKey[0]) {
@@ -7936,8 +7937,10 @@ static bool StartEmbeddedGame(const GameEntry *game) {
         } else if (pa) {   /* found by its SHA-1, only read */
             if (!PortGet_Rom(pa, rom, dataPath, sizeof(dataPath))) { stateLoadPath[0] = '\0'; return false; }
         } else {
-            if (!rom[0]) { stateLoadPath[0] = '\0'; return false; }
-            snprintf(dataPath, sizeof(dataPath), "%s", rom[0] == '/' ? rom : GetDataPath(rom));
+            const char *src = Embed_DataSource(rom, game->embedDataDefault);
+            if (!src) { stateLoadPath[0] = '\0'; return false; }
+            snprintf(dataPath, sizeof(dataPath), "%s", src[0] == '/' ? src : GetDataPath(src));
+            if (!rom[0]) EnsureDirectoryTree(dataPath);   /* the default folder is NSO's own: made on first start */
         }
     } else {
         if (!game->embeddedModule) { stateLoadPath[0] = '\0'; return false; }

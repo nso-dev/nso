@@ -138,6 +138,7 @@ GameEntry n64_games[] = {
         .orient = SLOT_ORIENT_INHERIT,
         .embeddedModule = true,
         .embedRomKey = "n64.spaghettikart_dir",   /* config and saves (mk64.o2r / spaghetti.o2r here win over systems/n64/spaghettikart's); rewind and fast forward, no suspend points */
+        .embedDataDefault = "saves/n64/spaghettikart",   /* where Mk64_CopyOldSaves and the port keep its config and saves when the key is unset */
     },
     {
         .title = "Mario Party 3",

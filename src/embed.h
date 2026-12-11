@@ -146,6 +146,35 @@ static inline Rectangle Embed_TextureSrc(int width, int height, bool flip_y)
     return (Rectangle){ 0, 0, (float)width, flip_y ? -(float)height : (float)height };
 }
 
+/* An embedded game's data source: the config key's value, else the card's embedDataDefault;
+ * NULL when neither exists (a ROM key has no default, so the game does not start). */
+static inline const char *Embed_DataSource(const char *cfgValue, const char *dataDefault)
+{
+    if (cfgValue && cfgValue[0]) return cfgValue;
+    if (dataDefault && dataDefault[0]) return dataDefault;
+    return NULL;
+}
+
+/* LUS-based ports (libultraship's Fast3dGui) ask the host for the size they may render at through
+ * NsoLusEmbedHost(&w, &h); a module may also carry that function itself, else NSO answers (the
+ * implementation part below, exported to modules by tools/raylib-dynlist.sh). The answer is the
+ * module's own NsoLusHostSize (the picture's size inside the window) when it has one, else the NSO
+ * window; false when there is neither (not embedded). */
+typedef void (*nsolus_host_size_fn)(unsigned int *width, unsigned int *height);
+static inline bool Embed_LusHostSize(nsolus_host_size_fn moduleSize, int hostW, int hostH, int *w, int *h)
+{
+    unsigned int mw = 0, mh = 0;
+    if (moduleSize) moduleSize(&mw, &mh);
+    if (mw == 0 || mh == 0) {
+        if (hostW < 1 || hostH < 1) return false;
+        mw = (unsigned int)hostW;
+        mh = (unsigned int)hostH;
+    }
+    if (w) *w = (int)mw;
+    if (h) *h = (int)mh;
+    return true;
+}
+
 /* Live dest: PC ports that follow the host window use Embed_DestRectWindow;
  * emulated in-process games keep Embed_DestForScreen. */
 #ifdef EMBED_IMPLEMENTATION
@@ -502,6 +531,7 @@ static struct {
     nsomod_skip_interp_fn skipInterp;
     nsomod_host_size_fn hostSize;          /* optional: PC ports that follow the NSO window */
     int hostW, hostH;                      /* cached NSO window; set at start and on resize */
+    nsolus_host_size_fn lusHostSize;       /* optional: the module's NsoLusHostSize (NsoLusEmbedHost's answer) */
     int nativeW, nativeH;                  /* the module's declared (native) frame size */
     int aspX, aspY;                        /* display aspect of the last frame (0 = its width:height) */
     bool fillWindow;                       /* dest touches the NSO window, keeping aspect */
@@ -739,6 +769,7 @@ static void Embed_BindPort(void)
     embed.willLogic = embed.so ? (nsomod_will_logic_fn)dlsym(embed.so, NSOMOD_WILL_LOGIC_ENTRY) : NULL;
     embed.skipInterp = embed.so ? (nsomod_skip_interp_fn)dlsym(embed.so, NSOMOD_SKIP_INTERP_ENTRY) : NULL;
     embed.hostSize = embed.so ? (nsomod_host_size_fn)dlsym(embed.so, NSOMOD_HOST_SIZE_ENTRY) : NULL;
+    embed.lusHostSize = embed.so ? (nsolus_host_size_fn)dlsym(embed.so, "NsoLusHostSize") : NULL;
     embed.fillWindow = (embed.hostSize != NULL);
     embed.frameTexture = embed.so ? (nsomod_frame_texture_fn)dlsym(embed.so, NSOMOD_FRAME_TEXTURE_ENTRY) : NULL;
     embed.setTarget = embed.so ? (nsomod_set_target_fn)dlsym(embed.so, NSOMOD_SET_TARGET_ENTRY) : NULL;
@@ -1001,6 +1032,15 @@ void Embed_Unload(void)
 }
 
 bool Embed_IsActive(void) { return embed.active; }
+
+/* Host symbol of LUS-based module games (libultraship src/fast/Fast3dGui.cpp calls it every frame):
+ * the largest size the game may render at in NSO's window. Exported with the raylib API
+ * (tools/raylib-dynlist.sh, tools/host-exports.txt), so a module that leaves it undefined still
+ * loads. A module built with its own copy (-Bsymbolic) keeps using that one. */
+__attribute__((visibility("default"), used)) bool NsoLusEmbedHost(int *w, int *h)
+{
+    return Embed_LusHostSize(embed.lusHostSize, embed.hostW, embed.hostH, w, h);
+}
 bool Embed_IsLeaving(void) { return embed.active && (embed.quitting || embed.closing); }
 bool Embed_IsClosing(void) { return embed.active && embed.closing; }
 bool Embed_NeedsFastExit(void) { return embedPersistentSeen; }

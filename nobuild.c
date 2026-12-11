@@ -197,7 +197,7 @@ static void build_dynlist(void)
     Cstr rlgl_h = CONCAT(include_dir, "/rlgl.h");
     MKDIRS("build-release");
     Cstr_Array args = cstr_array_make("sh", "tools/raylib-dynlist.sh", output, raylib_h, rlgl_h, NULL);
-    Cstr_Array inputs = cstr_array_make("tools/raylib-dynlist.sh", raylib_h, rlgl_h, NULL);
+    Cstr_Array inputs = cstr_array_make("tools/raylib-dynlist.sh", "tools/host-exports.txt", raylib_h, rlgl_h, NULL);
     run_if_inputs_changed(output, "build-release/raylib-dynlist.flags", args, inputs);
 }
 
@@ -539,6 +539,7 @@ static void check(void)
             "nm -D --defined-only tests/sharedrl_test | grep -qw rlDrawRenderBatchActive && "
             "nm -D --defined-only tests/sharedrl_test | grep -qw LoadRenderTexture && "
             "! nm -D --defined-only tests/sharedrl_test | grep -qw main");
+        CMD("sh", "-c", "grep -qw NsoLusEmbedHost build-release/raylib.dynlist");   /* host symbols modules leave undefined */
         write_signature(stamp, "passed");
         ran++;
     }
