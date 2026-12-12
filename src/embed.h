@@ -2325,6 +2325,257 @@ static void Embed_PortsetInput(float dt, bool gp, bool end)
 bool Embed_PortSetOpen(void) { return embed.active && embed.portsetOpen; }
 
 
+/* The rewind screen shows the frame just played (zero-copy: read back from the GPU). */
+static void Embed_RewindShow(NsomodFrame *f)
+{
+    if (embed.frameTexture) {
+        int rw_, rh_;
+        Embed_GpuFrame(f);
+        const unsigned char *px = Embed_GpuRewindPixels(&rw_, &rh_);
+        if (px) Rewind_LocalShow(px, rw_, rh_);
+    } else Rewind_LocalShow(f->rgb24, f->width, f->height);
+}
+
+/* A tap: back to the snapshot the step stops at (its frame, which holds one), then that frame again.
+ * True when the screen moved. */
+static bool Embed_RewindTap(NsomodFrame *f, size_t sz)
+{
+    const uint32_t stride = Rewind_LocalStride(), to = Rewind_LocalStopAt();
+    const int slot = (int)((to / stride) % EMBED_RW_SNAPS);
+    if (!(to > 0 && to < embed.rwFrame && to % stride == 0 && embedSnapFrame[slot] == to && Rewind_LocalHistory() > 0))
+        return false;
+    while (embed.rwFrame > to && Rewind_LocalHistory() > 0) {
+        embed.rwFrame--;
+        Rewind_LocalPublish(NULL, 0, 0, true);   /* counts down; at `to` the screen pauses */
+    }
+    NsomodInput none = { 0 };
+    if (embed.rwFrame == to && embed.snap->load(embed.ring + (size_t)slot * sz)) {
+        for (int k = 0; k < EMBED_RW_SNAPS; k++) if (embedSnapFrame[k] > to) embedSnapFrame[k] = 0;   /* the future is gone */
+        Embed_SendDt(embedSnapDt[slot]);
+        *f = Embed_CallFrame(&none);
+        Embed_RewindShow(f);
+    } else {   /* the module cannot go there: nothing to rewind */
+        for (int k = 0; k < EMBED_RW_SNAPS; k++) embedSnapFrame[k] = 0;
+        Rewind_LocalClear();
+    }
+    Embed_SnapWindow();
+    return true;
+}
+
+/* Every frame back this tick allows (counted one by one, so a step stops at its frame), then one jump to the
+ * last one's snapshot and that frame again: one restore and one game frame per tick, not one per frame.
+ * i is the first frame of the tick still to run; true when the screen moved. */
+static bool Embed_RewindBack(int i, int n, NsomodFrame *f, size_t sz)
+{
+    bool rwPaused, rwBack, rwFf;
+    uint32_t from = embed.rwFrame;
+    for (; i < n; i++) {
+        Rewind_LocalCtl(&rwPaused, &rwBack, &rwFf);
+        if (rwPaused || !rwBack || Rewind_LocalHistory() == 0) break;
+        embed.rwFrame--;
+        Rewind_LocalPublish(NULL, 0, 0, true);
+    }
+    if (embed.rwFrame == from) return false;
+    NsomodInput none = { 0 };
+    if (embed.snap->load(embed.ring + (size_t)(embed.rwFrame % EMBED_RW_FRAMES) * sz)) {
+        Embed_SendDt(embedRwDt[embed.rwFrame % EMBED_RW_FRAMES]);   /* the step it had */
+        *f = Embed_CallFrame(&none);
+        Embed_RewindShow(f);
+    } else {   /* older than the game's history: stay here, nothing more to rewind */
+        embed.rwFrame = from;
+        Rewind_LocalClear();
+    }
+    return true;
+}
+
+/* One forward frame with rewind on: keep the snapshots and thumbnails the rewind screen needs. */
+static void Embed_PlayRecorded(double stepDt, size_t sz, NsomodInput *p1, NsomodFrame *f)
+{
+    bool logic = !embed.willLogic || embed.willLogic();
+    const bool rec = logic;
+    bool snapped = false;
+    if (rec && embedRewindTap) {   /* one whole snapshot a second, in this frame */
+        const uint32_t stride = Rewind_LocalStride(), next = embed.rwFrame + 1;
+        if (!embedSnapPrimed && next % stride != 0) {   /* not kept: the first one is the slow one, so it comes
+                                                          * with the game's first frame, not a second later */
+            Embed_PerfSave(embed.ring);
+            embedSnapPrimed = true;
+        }
+        if (next % stride == 0) {
+            embedSnapPrimed = true;
+            const int slot = (int)((next / stride) % EMBED_RW_SNAPS);
+            Embed_PerfSave(embed.ring + (size_t)slot * sz);
+            embedSnapFrame[slot] = next;
+            embedSnapDt[slot] = stepDt;
+            snapped = true;
+        }
+    } else if (rec) {
+        Embed_PerfSave(embed.ring + (size_t)((embed.rwFrame + 1) % EMBED_RW_FRAMES) * sz);
+        embedRwDt[(embed.rwFrame + 1) % EMBED_RW_FRAMES] = stepDt;
+    }
+    Embed_SendDt(stepDt);
+    *f = Embed_CallFrame(p1);
+    if (!rec) return;
+    embed.rwFrame++;
+    if (snapped) Embed_SnapWindow();
+    if (embed.frameTexture) {   /* Zero-copy picture: read a picture back only for a thumbnail */
+        int rw_, rh_;
+        const unsigned char *px = NULL;
+        if (Rewind_LocalPixelsDue()) { Embed_GpuFrame(f); px = Embed_GpuRewindPixels(&rw_, &rh_); }
+        if (px) Rewind_LocalPublish(px, rw_, rh_, false);
+        else Rewind_LocalPublishCount();
+    } else Rewind_LocalPublish(f->rgb24, f->width, f->height, false);
+}
+
+/* The n game frames due this tick; f is the last one. True when the audio must drop instead of play out
+ * (a rewind step or fast forward). */
+static bool Embed_RunFrames(int n, double stepDt, NsomodInput *p1, NsomodFrame *f)
+{
+    bool fast = false;
+    for (int i = 0; i < n; i++) {
+        bool rwPaused, rwBack, rwFf;
+        if (!embed.ring) { Embed_SendDt(stepDt); *f = Embed_CallFrame(p1); continue; }
+        Rewind_LocalCtl(&rwPaused, &rwBack, &rwFf);   /* a step stops by itself */
+        if (rwPaused) break;
+        size_t sz = embed.snap->size;
+        if (rwBack && embedRewindTap) { if (Embed_RewindTap(f, sz)) fast = true; break; }
+        if (rwBack) { if (Embed_RewindBack(i, n, f, sz)) fast = true; break; }
+        Embed_PlayRecorded(stepDt, sz, p1, f);
+        fast |= rwFf;
+    }
+    return fast;
+}
+
+/* The menu closing: still paused. Returns what Embed_Update returns. */
+static bool Embed_MenuExit(float st)
+{
+    embed.menuT = fmaxf(0.0f, embed.menuT - st);
+    embed.acc = 0.0; embed.dtPend = 0.0;
+    if (embed.menuT <= 0.0f && embed.loadSlot) { Embed_LoadSlot(embed.loadSlot - 1); embed.loadSlot = 0; }
+    if (embed.menuT <= 0.0f && embed.external) {
+        if (embed.quitting || embed.closing) {
+            /* Keep the child paused; main parks it, and closes it when closing. */
+            embed.externalResult = EMBED_EXTERNAL_QUIT;
+            return false;
+        }
+        if (embed.externalRestartRequested) {
+            Embed_ExternalCommand("restart", 0);
+            embed.externalResult = EMBED_EXTERNAL_RESTART;
+            return false;
+        }
+        if (embed.externalResumeRequested) {
+            if (embed.externalLoadRequested) {   /* hard cut to black first; the child loads when it ends */
+                embed.externalLoadRequested = false;
+                embed.externalLoadPending = true;
+                embed.blackT = EMBED_LOAD_SEC;
+                return true;
+            }
+            Embed_ExternalCommand("resume", 0);
+            embed.externalResult = EMBED_EXTERNAL_RESUME;
+            return false;
+        }
+    }
+    if (embed.menuT <= 0.0f && (embed.quitting || embed.closing)) return false;
+    if (embed.menuT <= 0.0f && embed.audio && embed.blackT <= 0.0f && !embed.loadThreadStarted) {
+        if (embed.rewindHandoff) {   /* the rewind screen follows: nothing the menu paused may play out */
+            StopAudioStream(embed.stream);
+            PlayAudioStream(embed.stream);
+            embed.pendN = 0;
+        } else ResumeAudioStream(embed.stream);
+    }
+    if (embed.menuT <= 0.0f) embed.rewindHandoff = false;
+    return true;
+}
+
+/* Suspend point loading: still paused. Returns what Embed_Update returns. */
+static bool Embed_BlackHold(float dt)
+{
+    embed.blackT = fmaxf(0.0f, embed.blackT - dt);
+    embed.acc = 0.0; embed.dtPend = 0.0;
+    if (embed.blackT <= 0.0f && embed.audio) ResumeAudioStream(embed.stream);
+    if (embed.blackT <= 0.0f && embed.externalLoadPending) {   /* straight into the loaded state */
+        embed.externalLoadPending = false;
+        embed.externalLoaded = true;
+        Embed_ExternalCommand("load", embed.externalLoadSlot);
+        embed.externalResult = EMBED_EXTERNAL_RESUME;
+        return false;
+    }
+    return true;
+}
+
+/* The pause menu is open: no game frames. Returns what Embed_Update returns. */
+static bool Embed_MenuInput(float dt, bool gp, bool toggle)
+{
+    embed.acc = 0.0; embed.dtPend = 0.0;
+    if (embed.crtOpen) { Embed_CrtInput(dt, gp, toggle); return true; }
+    if (embed.portsetOpen) { Embed_PortsetInput(dt, gp, toggle); return true; }
+    if (toggle) {
+        if (embed.external) embed.externalResumeRequested = true;
+        Embed_SetMenu(false);
+        return true;
+    }
+    if (embed.slotsFocus) { Embed_SlotsInput(gp); return true; }
+    if (IsKeyPressed(KEY_B) || Embed_MenuBackPressed()) {
+        if (embed.external) embed.externalResumeRequested = true;
+        Embed_SetMenu(false);
+        return true;
+    }
+    if (IsKeyPressed(KEY_UP) || (gp && IsGamepadButtonPressed(nsoNavPad, GAMEPAD_BUTTON_LEFT_FACE_UP)) || embed.navY < 0) {
+        embed.menuSel = Embed_NextMenuItem(embed.menuSel, -1);
+        Sfx_Play(SFX_MENU_TICK);
+    }
+    if (IsKeyPressed(KEY_DOWN) || (gp && IsGamepadButtonPressed(nsoNavPad, GAMEPAD_BUTTON_LEFT_FACE_DOWN)) || embed.navY > 0) {
+        embed.menuSel = Embed_NextMenuItem(embed.menuSel, 1);
+        Sfx_Play(SFX_MENU_TICK);
+    }
+    bool slots = embed.menuSel == EMBED_MENU_LOAD || embed.menuSel == EMBED_MENU_SAVE;
+    bool right = IsKeyPressed(KEY_RIGHT) || (gp && IsGamepadButtonPressed(nsoNavPad, GAMEPAD_BUTTON_LEFT_FACE_RIGHT)) || embed.navX > 0;
+    bool ok = IsKeyPressed(KEY_A) || Embed_MenuConfirmPressed();
+    if (embed.menuSel == EMBED_MENU_CRT && (ok || right)) {
+        Embed_CrtOpenScreen();
+    } else if (embed.menuSel == EMBED_MENU_PORTSET && (ok || right)) {
+        Embed_PortsetOpenScreen();
+    } else if (slots && Embed_MenuItemAvailable(embed.menuSel) && (ok || right)) {
+        if (embed.stateDir[0]) { embed.slotsFocus = true; embed.slotSel = 0; Sfx_Play(SFX_MENU_ENTER); }
+    } else if (ok) {
+        Sfx_Play(SFX_CLICK);
+        if (embed.menuSel == EMBED_MENU_QUIT) embed.quitting = true;
+        if (embed.menuSel == EMBED_MENU_CLOSE) embed.closing = true;
+        if (embed.menuSel == EMBED_MENU_RESTART) {
+            if (embed.external) embed.externalRestartRequested = true;
+            else if (!Embed_Reload()) return false;
+        }
+        if (embed.external && embed.menuSel == EMBED_MENU_CONTINUE) embed.externalResumeRequested = true;
+        Embed_SetMenu(false);
+    }
+    return true;
+}
+
+/* Loop rate and vsync for the game's pace; returns dt, snapped to one refresh on a vsync tick. */
+static float Embed_LoopPace(float dt, double paceFps)
+{
+    {   /* Zero-copy picture: a game above 60 fps (its FPS setting) draws every one of its frames: NSO's loop runs at
+         * that rate (at most the display's refresh), and back at 60 (main.c FPS) otherwise */
+        int want = 60;
+        if (embed.frameTexture && paceFps > 60.0) {
+            int hz = embed.refreshHz;
+            want = (int)(paceFps + 0.5);
+            if (hz >= 60 && want > hz) want = hz;
+        }
+        const int hz = embed.refreshHz >= 30 ? embed.refreshHz : 60;
+        if (!embedVsync && !embedVsyncOff) { SetWindowState(FLAG_VSYNC_HINT); embedVsync = true; embedVsyncFast = 0; }
+        else if (embedVsync) {   /* far faster than the refresh for half a second: vsync does nothing here */
+            embedVsyncFast = dt > 0.0f && dt < 1.0 / (1.5 * hz) ? embedVsyncFast + 1 : 0;
+            if (embedVsyncFast > hz / 2) { ClearWindowState(FLAG_VSYNC_HINT); embedVsync = false; embedVsyncOff = true; }
+        }
+        if (embedVsync) {   /* the refresh paces the loop: no second limiter on top; a vsync tick's dt is one refresh */
+            if (embedLoopFps != 0) { SetTargetFPS(0); embedLoopFps = 0; }
+            if (fabs(dt - 1.0 / hz) < 0.25 / hz) dt = (float)(1.0 / hz);
+        } else if (want != embedLoopFps) { SetTargetFPS(want); embedLoopFps = want; }
+    }
+    return dt;
+}
+
 bool Embed_Update(float dt)
 {
     if (!embed.active) return false;
@@ -2355,103 +2606,10 @@ bool Embed_Update(float dt)
     embed.crtT = embed.crtOpen ? fminf(1.0f, embed.crtT + st) : fmaxf(0.0f, embed.crtT - st);
     embed.portsetT = embed.portsetOpen ? fminf(1.0f, embed.portsetT + st) : fmaxf(0.0f, embed.portsetT - st);
     if (embed.menuOpen) embed.menuT = fminf(1.0f, embed.menuT + st);
-    else if (embed.menuT > 0.0f) {   /* exit animation: still paused */
-        embed.menuT = fmaxf(0.0f, embed.menuT - st);
-        embed.acc = 0.0; embed.dtPend = 0.0;
-        if (embed.menuT <= 0.0f && embed.loadSlot) { Embed_LoadSlot(embed.loadSlot - 1); embed.loadSlot = 0; }
-        if (embed.menuT <= 0.0f && embed.external) {
-            if (embed.quitting || embed.closing) {
-                /* Keep the child paused; main parks it, and closes it when closing. */
-                embed.externalResult = EMBED_EXTERNAL_QUIT;
-                return false;
-            }
-            if (embed.externalRestartRequested) {
-                Embed_ExternalCommand("restart", 0);
-                embed.externalResult = EMBED_EXTERNAL_RESTART;
-                return false;
-            }
-            if (embed.externalResumeRequested) {
-                if (embed.externalLoadRequested) {   /* hard cut to black first; the child loads when it ends */
-                    embed.externalLoadRequested = false;
-                    embed.externalLoadPending = true;
-                    embed.blackT = EMBED_LOAD_SEC;
-                    return true;
-                }
-                Embed_ExternalCommand("resume", 0);
-                embed.externalResult = EMBED_EXTERNAL_RESUME;
-                return false;
-            }
-        }
-        if (embed.menuT <= 0.0f && (embed.quitting || embed.closing)) return false;
-        if (embed.menuT <= 0.0f && embed.audio && embed.blackT <= 0.0f && !embed.loadThreadStarted) {
-            if (embed.rewindHandoff) {   /* the rewind screen follows: nothing the menu paused may play out */
-                StopAudioStream(embed.stream);
-                PlayAudioStream(embed.stream);
-                embed.pendN = 0;
-            } else ResumeAudioStream(embed.stream);
-        }
-        if (embed.menuT <= 0.0f) embed.rewindHandoff = false;
-        return true;
-    }
-    if (embed.blackT > 0.0f) {   /* suspend point loading: still paused */
-        embed.blackT = fmaxf(0.0f, embed.blackT - dt);
-        embed.acc = 0.0; embed.dtPend = 0.0;
-        if (embed.blackT <= 0.0f && embed.audio) ResumeAudioStream(embed.stream);
-        if (embed.blackT <= 0.0f && embed.externalLoadPending) {   /* straight into the loaded state */
-            embed.externalLoadPending = false;
-            embed.externalLoaded = true;
-            Embed_ExternalCommand("load", embed.externalLoadSlot);
-            embed.externalResult = EMBED_EXTERNAL_RESUME;
-            return false;
-        }
-        return true;
-    }
+    else if (embed.menuT > 0.0f) return Embed_MenuExit(st);   /* exit animation: still paused */
+    if (embed.blackT > 0.0f) return Embed_BlackHold(dt);   /* suspend point loading: still paused */
 
-    if (embed.menuOpen) {   /* paused: no game frames */
-        embed.acc = 0.0; embed.dtPend = 0.0;
-        if (embed.crtOpen) { Embed_CrtInput(dt, gp, toggle); return true; }
-        if (embed.portsetOpen) { Embed_PortsetInput(dt, gp, toggle); return true; }
-        if (toggle) {
-            if (embed.external) embed.externalResumeRequested = true;
-            Embed_SetMenu(false);
-            return true;
-        }
-        if (embed.slotsFocus) { Embed_SlotsInput(gp); return true; }
-        if (IsKeyPressed(KEY_B) || Embed_MenuBackPressed()) {
-            if (embed.external) embed.externalResumeRequested = true;
-            Embed_SetMenu(false);
-            return true;
-        }
-        if (IsKeyPressed(KEY_UP) || (gp && IsGamepadButtonPressed(nsoNavPad, GAMEPAD_BUTTON_LEFT_FACE_UP)) || embed.navY < 0) {
-            embed.menuSel = Embed_NextMenuItem(embed.menuSel, -1);
-            Sfx_Play(SFX_MENU_TICK);
-        }
-        if (IsKeyPressed(KEY_DOWN) || (gp && IsGamepadButtonPressed(nsoNavPad, GAMEPAD_BUTTON_LEFT_FACE_DOWN)) || embed.navY > 0) {
-            embed.menuSel = Embed_NextMenuItem(embed.menuSel, 1);
-            Sfx_Play(SFX_MENU_TICK);
-        }
-        bool slots = embed.menuSel == EMBED_MENU_LOAD || embed.menuSel == EMBED_MENU_SAVE;
-        bool right = IsKeyPressed(KEY_RIGHT) || (gp && IsGamepadButtonPressed(nsoNavPad, GAMEPAD_BUTTON_LEFT_FACE_RIGHT)) || embed.navX > 0;
-        bool ok = IsKeyPressed(KEY_A) || Embed_MenuConfirmPressed();
-        if (embed.menuSel == EMBED_MENU_CRT && (ok || right)) {
-            Embed_CrtOpenScreen();
-        } else if (embed.menuSel == EMBED_MENU_PORTSET && (ok || right)) {
-            Embed_PortsetOpenScreen();
-        } else if (slots && Embed_MenuItemAvailable(embed.menuSel) && (ok || right)) {
-            if (embed.stateDir[0]) { embed.slotsFocus = true; embed.slotSel = 0; Sfx_Play(SFX_MENU_ENTER); }
-        } else if (ok) {
-            Sfx_Play(SFX_CLICK);
-            if (embed.menuSel == EMBED_MENU_QUIT) embed.quitting = true;
-            if (embed.menuSel == EMBED_MENU_CLOSE) embed.closing = true;
-            if (embed.menuSel == EMBED_MENU_RESTART) {
-                if (embed.external) embed.externalRestartRequested = true;
-                else if (!Embed_Reload()) return false;
-            }
-            if (embed.external && embed.menuSel == EMBED_MENU_CONTINUE) embed.externalResumeRequested = true;
-            Embed_SetMenu(false);
-        }
-        return true;
-    }
+    if (embed.menuOpen) return Embed_MenuInput(dt, gp, toggle);   /* paused: no game frames */
     if (toggle) { Embed_SetMenu(true); return true; }
 
     if (embed.external) return true;
@@ -2461,25 +2619,7 @@ bool Embed_Update(float dt)
     if (embed.skipInterp) embed.skipInterp(rwFf || rwBack);
     double paceFps = (embed.presentFps && !rwFf && !rwBack && !rwPaused) ? embed.presentFps() : embed.fps;
     if (paceFps < 1.0) paceFps = embed.fps;
-    {   /* Zero-copy picture: a game above 60 fps (its FPS setting) draws every one of its frames: NSO's loop runs at
-         * that rate (at most the display's refresh), and back at 60 (main.c FPS) otherwise */
-        int want = 60;
-        if (embed.frameTexture && paceFps > 60.0) {
-            int hz = embed.refreshHz;
-            want = (int)(paceFps + 0.5);
-            if (hz >= 60 && want > hz) want = hz;
-        }
-        const int hz = embed.refreshHz >= 30 ? embed.refreshHz : 60;
-        if (!embedVsync && !embedVsyncOff) { SetWindowState(FLAG_VSYNC_HINT); embedVsync = true; embedVsyncFast = 0; }
-        else if (embedVsync) {   /* far faster than the refresh for half a second: vsync does nothing here */
-            embedVsyncFast = dt > 0.0f && dt < 1.0 / (1.5 * hz) ? embedVsyncFast + 1 : 0;
-            if (embedVsyncFast > hz / 2) { ClearWindowState(FLAG_VSYNC_HINT); embedVsync = false; embedVsyncOff = true; }
-        }
-        if (embedVsync) {   /* the refresh paces the loop: no second limiter on top; a vsync tick's dt is one refresh */
-            if (embedLoopFps != 0) { SetTargetFPS(0); embedLoopFps = 0; }
-            if (fabs(dt - 1.0 / hz) < 0.25 / hz) dt = (float)(1.0 / hz);
-        } else if (want != embedLoopFps) { SetTargetFPS(want); embedLoopFps = want; }
-    }
+    dt = Embed_LoopPace(dt, paceFps);
     int n = Embed_PaceFramesMax(&embed.acc, dt, paceFps, Embed_PaceMax(paceFps, embedLoopFps ? embedLoopFps : (embed.refreshHz >= 30 ? embed.refreshHz : 60)));
     if (rwPaused) n = 0;
     const double stepDt = Embed_FrameDt(&embed.dtPend, dt, n);   /* before fast forward multiplies n */
@@ -2494,106 +2634,7 @@ bool Embed_Update(float dt)
         }
         NsomodFrame f = { 0 };
         const double perfT0 = Embed_Perf() ? GetTime() : 0.0;
-        for (int i = 0; i < n; i++) {
-            if (!embed.ring) { Embed_SendDt(stepDt); f = Embed_CallFrame(&p1); continue; }
-            Rewind_LocalCtl(&rwPaused, &rwBack, &rwFf);   /* a step stops by itself */
-            if (rwPaused) break;
-            size_t sz = embed.snap->size;
-            if (rwBack && embedRewindTap) {   /* a tap: back to the snapshot the step stops at (its frame, which
-                                               * holds one), then that frame again */
-                const uint32_t stride = Rewind_LocalStride(), to = Rewind_LocalStopAt();
-                const int slot = (int)((to / stride) % EMBED_RW_SNAPS);
-                if (to > 0 && to < embed.rwFrame && to % stride == 0 && embedSnapFrame[slot] == to && Rewind_LocalHistory() > 0) {
-                    while (embed.rwFrame > to && Rewind_LocalHistory() > 0) {
-                        embed.rwFrame--;
-                        Rewind_LocalPublish(NULL, 0, 0, true);   /* counts down; at `to` the screen pauses */
-                    }
-                    NsomodInput none = { 0 };
-                    if (embed.rwFrame == to && embed.snap->load(embed.ring + (size_t)slot * sz)) {
-                        for (int k = 0; k < EMBED_RW_SNAPS; k++) if (embedSnapFrame[k] > to) embedSnapFrame[k] = 0;   /* the future is gone */
-                        Embed_SendDt(embedSnapDt[slot]);
-                        f = Embed_CallFrame(&none);
-                        if (embed.frameTexture) {
-                            int rw_, rh_;
-                            Embed_GpuFrame(&f);
-                            const unsigned char *px = Embed_GpuRewindPixels(&rw_, &rh_);
-                            if (px) Rewind_LocalShow(px, rw_, rh_);
-                        } else Rewind_LocalShow(f.rgb24, f.width, f.height);
-                    } else {   /* the module cannot go there: nothing to rewind */
-                        for (int k = 0; k < EMBED_RW_SNAPS; k++) embedSnapFrame[k] = 0;
-                        Rewind_LocalClear();
-                    }
-                    Embed_SnapWindow();
-                    fast = true;
-                }
-                break;
-            }
-            if (rwBack) {   /* every frame back this tick allows (counted one by one, so a step stops at its
-                              * frame), then one jump to the last one's snapshot and that frame again: one
-                              * restore and one game frame per tick, not one per frame */
-                uint32_t from = embed.rwFrame;
-                for (; i < n; i++) {
-                    Rewind_LocalCtl(&rwPaused, &rwBack, &rwFf);
-                    if (rwPaused || !rwBack || Rewind_LocalHistory() == 0) break;
-                    embed.rwFrame--;
-                    Rewind_LocalPublish(NULL, 0, 0, true);
-                }
-                if (embed.rwFrame != from) {
-                    NsomodInput none = { 0 };
-                    if (embed.snap->load(embed.ring + (size_t)(embed.rwFrame % EMBED_RW_FRAMES) * sz)) {
-                        Embed_SendDt(embedRwDt[embed.rwFrame % EMBED_RW_FRAMES]);   /* the step it had */
-                        f = Embed_CallFrame(&none);
-                        if (embed.frameTexture) {   /* zero-copy: the picture is on the GPU */
-                            int rw_, rh_;
-                            Embed_GpuFrame(&f);
-                            const unsigned char *px = Embed_GpuRewindPixels(&rw_, &rh_);
-                            if (px) Rewind_LocalShow(px, rw_, rh_);
-                        } else Rewind_LocalShow(f.rgb24, f.width, f.height);
-                    } else {   /* older than the game's history: stay here, nothing more to rewind */
-                        embed.rwFrame = from;
-                        Rewind_LocalClear();
-                    }
-                    fast = true;
-                }
-                break;
-            }
-            bool logic = !embed.willLogic || embed.willLogic();
-            const bool rec = logic;
-            bool snapped = false;
-            if (rec && embedRewindTap) {   /* one whole snapshot a second, in this frame */
-                const uint32_t stride = Rewind_LocalStride(), next = embed.rwFrame + 1;
-                if (!embedSnapPrimed && next % stride != 0) {   /* not kept: the first one is the slow one, so it comes
-                                                                  * with the game's first frame, not a second later */
-                    Embed_PerfSave(embed.ring);
-                    embedSnapPrimed = true;
-                }
-                if (next % stride == 0) {
-                    embedSnapPrimed = true;
-                    const int slot = (int)((next / stride) % EMBED_RW_SNAPS);
-                    Embed_PerfSave(embed.ring + (size_t)slot * sz);
-                    embedSnapFrame[slot] = next;
-                    embedSnapDt[slot] = stepDt;
-                    snapped = true;
-                }
-            } else if (rec) {
-                Embed_PerfSave(embed.ring + (size_t)((embed.rwFrame + 1) % EMBED_RW_FRAMES) * sz);
-                embedRwDt[(embed.rwFrame + 1) % EMBED_RW_FRAMES] = stepDt;
-            }
-            Embed_SendDt(stepDt);
-            f = Embed_CallFrame(&p1);
-            if (rec) {
-                embed.rwFrame++;
-                if (snapped) Embed_SnapWindow();
-                if (embed.frameTexture) {   /* Zero-copy picture: read a picture back only for a thumbnail */
-                    int rw_, rh_;
-                    const unsigned char *px = NULL;
-                    if (Rewind_LocalPixelsDue()) { Embed_GpuFrame(&f); px = Embed_GpuRewindPixels(&rw_, &rh_); }
-                    if (px) Rewind_LocalPublish(px, rw_, rh_, false);
-                    else Rewind_LocalPublishCount();
-                } else Rewind_LocalPublish(f.rgb24, f.width, f.height, false);
-            }
-            fast |= rwFf;
-        }
+        fast = Embed_RunFrames(n, stepDt, &p1, &f);
         if (embedPerf) Embed_PerfLine('F', perfT0, (GetTime() - perfT0) * 1000.0, n);
         if (embed.rumblePad)   /* each player's motor on that player's pad */
             for (int p = 0; p < N64PAD_MAX_RUMBLE; p++) N64Pad_RumblePad(p, embed.rumblePad(p));

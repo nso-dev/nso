@@ -286,6 +286,125 @@ static int ScrapeMenu_NesBestIndex(const char **cands, int cn)
 }
 
 
+/* The title at scrapeGame, its cover path (derived from the ROM when the catalog has none) and its catalog
+ * names. False to skip it: not selected, or no ROM to name a cover after. */
+static bool ScrapeMenu_Item(GameEntry *games, const char **title, const char **rel, const char **alias,
+                            const char **catalog)
+{
+    GameEntry *game;
+    if (scrapeListCount > 0) {
+        *title = scrapeListTitle[scrapeGame];
+        *rel = scrapeListDest[scrapeGame];
+        *alias = scrapeListAlias[scrapeGame][0] ? scrapeListAlias[scrapeGame] : NULL;
+        return true;
+    }
+    game = &games[scrapeGame];
+    *title = game->title ? game->title : "";
+    *rel = game->boxartPath;
+    *catalog = ScrapeMenu_CatalogTitle(game);
+    if (scrapeOnlyOn && (scrapeGame >= MAX_GAMES || !scrapeOnly[scrapeGame])) return false;
+    if (!*rel || (*rel)[0] == '\0') {
+        /* No cover path yet: a ROM on disk gets the slug path the
+         * startup cover guess finds again. */
+        char rom[2400];
+        if (scrapeGame >= MAX_GAMES || !ScrapeMenu_RomPath(game, rom, sizeof(rom))) return false;
+        RomId_DestPath(scrapeId, *title, scrapeDerived[scrapeGame],
+                       sizeof(scrapeDerived[scrapeGame]));
+        if (scrapeDerived[scrapeGame][0])
+            Version_SetBoxart(currentSystem, game, scrapeDerived[scrapeGame]);
+        *rel = game->boxartPath;
+    }
+    return true;
+}
+
+/* The Named_Boxarts file for the title: the exact name from Select games when the index has it, else the
+ * ROM's DAT name, else the title rules. byId is set when the DAT name picked it. */
+static const char *ScrapeMenu_FileFor(const char *title, const char *alias, const char *catalog, int *byId)
+{
+    const char *file = NULL;
+    if (scrapeListCount > 0) {
+        file = scrapeListFile[scrapeGame][0] ? scrapeListFile[scrapeGame] : NULL;
+        if (file && scrapeNameCount > 0) {
+            int found = 0, ni;
+            for (ni = 0; ni < scrapeNameCount; ni++) {
+                if (scrapeNames[ni] && strcmp(scrapeNames[ni], file) == 0) { found = 1; break; }
+            }
+            if (!found) file = NULL;
+        }
+    }
+    if (!file) {
+        /* The ROM's DAT name is the box-art filename; title rules only
+         * for ROMs the DAT does not know. */
+        const char *idName = scrapeListCount > 0 ? NULL : ScrapeMenu_IdName(scrapeGame);
+        file = RomId_PickCover(idName, title, catalog, (const char **)scrapeNames,
+                               scrapeNameCount, byId);
+        if (!file && alias)
+            file = Scrape_MatchLooseCatalog(alias, catalog, (const char **)scrapeNames, scrapeNameCount);
+    }
+    return file;
+}
+
+/* Same-game region/revision box arts: pause for a choice when there are two or more (true, the picker
+ * owns the scan now); otherwise settle *file on the one to download. */
+static bool ScrapeMenu_Choose(const char *title, const char *alias, const char *catalog, const char *dest,
+                              const char **file)
+{
+    /* NES collects more than the picker cap so dated/hack names
+     * earlier in the index cannot hide a 512x731 official art. */
+    enum { NES_ART_CAND_MAX = 256 };
+    const char *cands[NES_ART_CAND_MAX];
+    const char *q = title;
+    int nes = ScrapeMenu_IsNes();
+    int cap = nes ? NES_ART_CAND_MAX : SCRAPE_CHOICE_MAX;
+    int cn = Scrape_CollectMatchesCatalog(q, catalog, (const char **)scrapeNames,
+                                   scrapeNameCount, cands, cap);
+    int best = 0;
+    if (cn <= 0 && alias) {
+        q = alias;
+        cn = Scrape_CollectMatchesCatalog(q, catalog, (const char **)scrapeNames,
+                                   scrapeNameCount, cands, cap);
+    }
+    if (nes && cn >= 1)
+        best = ScrapeMenu_NesBestIndex(cands, cn);
+    if (cn >= 2 && !scrapeAutoPick) {
+        int ci, shown = 0;
+        const char *win = cands[best];
+        scrapeChoiceCur = 0;
+        if (nes && win) {
+            scrapeChoices[shown++] = win;
+            for (ci = 0; ci < cn && shown < SCRAPE_CHOICE_MAX; ci++)
+                if (cands[ci] && strcmp(cands[ci], win) != 0)
+                    scrapeChoices[shown++] = cands[ci];
+        } else {
+            for (ci = 0; ci < cn && shown < SCRAPE_CHOICE_MAX; ci++) {
+                scrapeChoices[shown] = cands[ci];
+                if (*file && cands[ci] && strcmp(cands[ci], *file) == 0)
+                    scrapeChoiceCur = shown;
+                shown++;
+            }
+        }
+        scrapeChoiceN = shown;
+        snprintf(scrapeChoiceTitle, sizeof(scrapeChoiceTitle), "%s", title);
+        snprintf(scrapeDest, sizeof(scrapeDest), "%s", dest);
+        scrapeActive = scrapeGame;
+        scrapeAliasHops = 0;
+        scrapePhase = SCRAPE_CHOOSE;
+        return true;
+    }
+    if (cn >= 1) {
+        if (nes) {
+            *file = cands[best];
+        } else {
+            int ci, keep = 0;
+            for (ci = 0; ci < cn; ci++)
+                if (*file && cands[ci] && strcmp(cands[ci], *file) == 0)
+                    keep = 1;
+            if (!keep) *file = cands[0];
+        }
+    }
+    return false;
+}
+
 static void ScrapeMenu_Advance(void)
 {
     int count = scrapeListCount > 0 ? scrapeListCount : ActiveGameTotal();   /* hidden titles get their covers too */
@@ -306,35 +425,10 @@ static void ScrapeMenu_Advance(void)
         int present, byId = 0;
         enum { SCRAPE_SCAN_BURST = 8 };
 
-        if (scrapeListCount > 0) {
-            title = scrapeListTitle[scrapeGame];
-            rel = scrapeListDest[scrapeGame];
-            alias = scrapeListAlias[scrapeGame][0] ? scrapeListAlias[scrapeGame] : NULL;
-        } else {
-            GameEntry *game = &games[scrapeGame];
-            title = game->title ? game->title : "";
-            rel = game->boxartPath;
-            catalog = ScrapeMenu_CatalogTitle(game);
-            if (scrapeOnlyOn && (scrapeGame >= MAX_GAMES || !scrapeOnly[scrapeGame])) {
-                scrapeGame++;
-                continue;
-            }
-            if (!rel || rel[0] == '\0') {
-                /* No cover path yet: a ROM on disk gets the slug path the
-                 * startup cover guess finds again. */
-                char rom[2400];
-                if (scrapeGame >= MAX_GAMES || !ScrapeMenu_RomPath(game, rom, sizeof(rom))) {
-                    scrapeGame++;
-                    continue;
-                }
-                RomId_DestPath(scrapeId, title, scrapeDerived[scrapeGame],
-                               sizeof(scrapeDerived[scrapeGame]));
-                if (scrapeDerived[scrapeGame][0])
-                    Version_SetBoxart(currentSystem, game, scrapeDerived[scrapeGame]);
-                rel = game->boxartPath;
-            }
+        if (!ScrapeMenu_Item(games, &title, &rel, &alias, &catalog)) {
+            scrapeGame++;
+            continue;
         }
-
         {
             char prog[160];
             snprintf(prog, sizeof(prog), "%.130s  %d/%d", title, scrapeGame + 1, count);
@@ -351,87 +445,11 @@ static void ScrapeMenu_Advance(void)
             if (++work >= SCRAPE_SCAN_BURST) return;
             continue;
         }
-        if (scrapeListCount > 0) {
-            file = scrapeListFile[scrapeGame][0] ? scrapeListFile[scrapeGame] : NULL;
-            if (file && scrapeNameCount > 0) {
-                int found = 0, ni;
-                for (ni = 0; ni < scrapeNameCount; ni++) {
-                    if (scrapeNames[ni] && strcmp(scrapeNames[ni], file) == 0) { found = 1; break; }
-                }
-                if (!found) file = NULL;
-            }
-        } else {
-            file = NULL;
-        }
-        if (!file) {
-            /* The ROM's DAT name is the box-art filename; title rules only
-             * for ROMs the DAT does not know. */
-            const char *idName = scrapeListCount > 0 ? NULL : ScrapeMenu_IdName(scrapeGame);
-            file = RomId_PickCover(idName, title, catalog, (const char **)scrapeNames,
-                                   scrapeNameCount, &byId);
-            if (!file && alias)
-                file = Scrape_MatchLooseCatalog(alias, catalog, (const char **)scrapeNames, scrapeNameCount);
-        }
-        /* Same-game region/revision box arts: pause for a choice when there
-         * are two or more. An exact filename from Select games or the ROM's
-         * own DAT name is already a pick, so it skips the picker. */
-        if (file && !byId && !(scrapeListCount > 0 && scrapeListFile[scrapeGame][0])) {
-            /* NES collects more than the picker cap so dated/hack names
-             * earlier in the index cannot hide a 512x731 official art. */
-            enum { NES_ART_CAND_MAX = 256 };
-            const char *cands[NES_ART_CAND_MAX];
-            const char *q = title;
-            int nes = ScrapeMenu_IsNes();
-            int cap = nes ? NES_ART_CAND_MAX : SCRAPE_CHOICE_MAX;
-            int cn = Scrape_CollectMatchesCatalog(q, catalog, (const char **)scrapeNames,
-                                           scrapeNameCount, cands, cap);
-            if (cn <= 0 && alias) {
-                q = alias;
-                cn = Scrape_CollectMatchesCatalog(q, catalog, (const char **)scrapeNames,
-                                           scrapeNameCount, cands, cap);
-            }
-            {
-                int best = 0;
-                if (nes && cn >= 1)
-                    best = ScrapeMenu_NesBestIndex(cands, cn);
-                if (cn >= 2 && !scrapeAutoPick) {
-                    int ci, shown = 0;
-                    const char *win = cands[best];
-                    scrapeChoiceCur = 0;
-                    if (nes && win) {
-                        scrapeChoices[shown++] = win;
-                        for (ci = 0; ci < cn && shown < SCRAPE_CHOICE_MAX; ci++)
-                            if (cands[ci] && strcmp(cands[ci], win) != 0)
-                                scrapeChoices[shown++] = cands[ci];
-                    } else {
-                        for (ci = 0; ci < cn && shown < SCRAPE_CHOICE_MAX; ci++) {
-                            scrapeChoices[shown] = cands[ci];
-                            if (file && cands[ci] && strcmp(cands[ci], file) == 0)
-                                scrapeChoiceCur = shown;
-                            shown++;
-                        }
-                    }
-                    scrapeChoiceN = shown;
-                    snprintf(scrapeChoiceTitle, sizeof(scrapeChoiceTitle), "%s", title);
-                    snprintf(scrapeDest, sizeof(scrapeDest), "%s", dest);
-                    scrapeActive = scrapeGame;
-                    scrapeAliasHops = 0;
-                    scrapePhase = SCRAPE_CHOOSE;
-                    return;
-                }
-                if (cn >= 1) {
-                    if (nes) {
-                        file = cands[best];
-                    } else {
-                        int ci, keep = 0;
-                        for (ci = 0; ci < cn; ci++)
-                            if (file && cands[ci] && strcmp(cands[ci], file) == 0)
-                                keep = 1;
-                        if (!keep) file = cands[0];
-                    }
-                }
-            }
-        }
+        file = ScrapeMenu_FileFor(title, alias, catalog, &byId);
+        /* An exact filename from Select games or the ROM's own DAT name is already a pick, so it skips the picker. */
+        if (file && !byId && !(scrapeListCount > 0 && scrapeListFile[scrapeGame][0])
+            && ScrapeMenu_Choose(title, alias, catalog, dest, &file))
+            return;
         if (!file || !playlist || Scrape_ImageUrl(url, sizeof(url), playlist, file) != 0) {
             scrapeMisses++;
             Msg_Set(&scrapeMsg, S_SCRAPE_NO_ART, 0, title);
@@ -927,6 +945,129 @@ static void CoverReveal_Update(float dt)
     }
 }
 
+/* The index download exited with code: parse it and start on the first title. */
+static void ScrapeMenu_IndexDone(int code)
+{
+    int size = 0;
+    unsigned char *data;
+    char *text;
+    int parsed;
+    if (code != 0) {
+        ScrapeMenu_Idle(code == 127 ? S_SCRAPE_NO_CURL : S_SCRAPE_DOWNLOAD_FAILED);
+        return;
+    }
+    data = LoadFileData(scrapePart, &size);
+    FileRemove(scrapePart);
+    scrapePart[0] = '\0';
+    if (!data || size <= 0) {
+        if (data) UnloadFileData(data);
+        ScrapeMenu_Idle(S_SCRAPE_DOWNLOAD_FAILED);
+        return;
+    }
+    text = malloc((size_t)size + 1);
+    if (!text) {
+        UnloadFileData(data);
+        ScrapeMenu_Idle(S_SCRAPE_DOWNLOAD_FAILED);
+        return;
+    }
+    memcpy(text, data, (size_t)size);
+    text[size] = '\0';
+    UnloadFileData(data);
+    parsed = Scrape_ParseIndex(text, &scrapeNames, &scrapeNameCount);
+    free(text);
+    if (parsed != 0) {
+        ScrapeMenu_Idle(S_SCRAPE_INDEX_TOO_LARGE);
+        return;
+    }
+    if (scrapeNameCount == 0) {
+        ScrapeMenu_Idle(S_SCRAPE_NO_INDEX);
+        return;
+    }
+    scrapeGame = 0;
+    ScrapeMenu_Advance();
+}
+
+/* A cover was installed: reload it, and arm the reveal of a NEW placeholder. */
+static void ScrapeMenu_CoverArrived(void)
+{
+    Boxart_MissReset();
+    if (scrapeActive >= 0) {
+        int gi = CoverReveal_GridIndex(scrapeActive);
+        int wasNew = 0;
+        if (gi >= 0 && gi < MAX_GAMES && gi < ActiveGameTotal()) {
+            const GameEntry *g = &ActiveGames()[gi];
+            wasNew = GameIsLaunchable(g)
+                && (gameBoxarts[gi].id == 0 || CoverReveal_IsKey(gi)
+                    || CoverReveal_ShowNew(gi));
+        }
+        UnloadBoxart(scrapeActive);
+        GetBoxart(scrapeActive);
+        if (gi >= 0 && gi < ActiveGameCount() && gi != scrapeActive)
+            GetBoxart(gi);
+        if (wasNew) CoverReveal_Arm(gi);
+    }
+}
+
+/* A cover download exited with code: follow a text alias, or install the image and go on. */
+static void ScrapeMenu_FileDone(int code)
+{
+    int ok = code == 0 && FileExists(scrapePart) && GetFileLength(scrapePart) > 0;
+    if (ok && scrapeAliasHops < 2) {
+        char alias[256];
+        if (Scrape_AliasTarget(scrapePart, alias, sizeof(alias))) {
+            char url[2048];
+            char part[2200];
+            const char *playlist = Scrape_Playlist(scrapeId);
+            snprintf(part, sizeof(part), "%s", scrapePart);
+            FileRemove(scrapePart);
+            scrapePart[0] = '\0';
+            scrapeAliasHops++;
+            if (playlist && Scrape_ImageUrl(url, sizeof(url), playlist, alias) == 0
+                && ScrapeMenu_SpawnCurl(url, part))
+                return;
+            scrapeMisses++;
+            scrapeAliasHops = 0;
+            scrapeGame++;
+            ScrapeMenu_Advance();
+            return;
+        }
+    }
+    if (ok && Scrape_LooksLikeImage(scrapePart) && ScrapeMenu_Decodes(scrapePart)) {
+        FileRemove(scrapeDest);
+        if (FileMove(scrapePart, scrapeDest) != 0) {
+            FileRemove(scrapePart);
+            scrapeMisses++;
+        } else {
+            ScrapeMenu_CoverArrived();
+        }
+    } else {
+        FileRemove(scrapePart);
+        scrapeMisses++;
+        Msg_Set(&scrapeMsg, S_SCRAPE_DOWNLOAD_FAILED, 0, NULL);
+    }
+    scrapePart[0] = '\0';
+    scrapeAliasHops = 0;
+    scrapeGame++;
+    ScrapeMenu_Advance();
+}
+
+/* The release year/month downloads exited with code. */
+static void ScrapeMenu_DatesDone(int code)
+{
+    char *year = code == 0 ? LoadFileText(scrapePart) : NULL;
+    char *month = code == 0 ? LoadFileText(scrapePart2) : NULL;
+    if (year && month) SortPanel_DatesScrape(year, month);
+    if (year) UnloadFileText(year);
+    if (month) UnloadFileText(month);
+    FileRemove(scrapePart);
+    FileRemove(scrapePart2);
+    scrapePart[0] = '\0';
+    scrapePart2[0] = '\0';
+    if (scrapeIndexNext) ScrapeMenu_StartIndex();
+    else if (year && month) ScrapeMenu_Finish();
+    else ScrapeMenu_Idle(S_SCRAPE_DOWNLOAD_FAILED);
+}
+
 static void ScrapeMenu_Poll(void)
 {
 
@@ -953,118 +1094,11 @@ static void ScrapeMenu_Poll(void)
         return;
     }
 
-    if (scrapePhase == SCRAPE_INDEX) {
-        int size = 0;
-        unsigned char *data;
-        char *text;
-        int parsed;
-        if (code != 0) {
-            ScrapeMenu_Idle(code == 127 ? S_SCRAPE_NO_CURL : S_SCRAPE_DOWNLOAD_FAILED);
-            return;
-        }
-        data = LoadFileData(scrapePart, &size);
-        FileRemove(scrapePart);
-        scrapePart[0] = '\0';
-        if (!data || size <= 0) {
-            if (data) UnloadFileData(data);
-            ScrapeMenu_Idle(S_SCRAPE_DOWNLOAD_FAILED);
-            return;
-        }
-        text = malloc((size_t)size + 1);
-        if (!text) {
-            UnloadFileData(data);
-            ScrapeMenu_Idle(S_SCRAPE_DOWNLOAD_FAILED);
-            return;
-        }
-        memcpy(text, data, (size_t)size);
-        text[size] = '\0';
-        UnloadFileData(data);
-        parsed = Scrape_ParseIndex(text, &scrapeNames, &scrapeNameCount);
-        free(text);
-        if (parsed != 0) {
-            ScrapeMenu_Idle(S_SCRAPE_INDEX_TOO_LARGE);
-            return;
-        }
-        if (scrapeNameCount == 0) {
-            ScrapeMenu_Idle(S_SCRAPE_NO_INDEX);
-            return;
-        }
-        scrapeGame = 0;
-        ScrapeMenu_Advance();
-        return;
-    }
+    if (scrapePhase == SCRAPE_INDEX) { ScrapeMenu_IndexDone(code); return; }
 
-    if (scrapePhase == SCRAPE_FILE) {
-        int ok = code == 0 && FileExists(scrapePart) && GetFileLength(scrapePart) > 0;
-        if (ok && scrapeAliasHops < 2) {
-            char alias[256];
-            if (Scrape_AliasTarget(scrapePart, alias, sizeof(alias))) {
-                char url[2048];
-                char part[2200];
-                const char *playlist = Scrape_Playlist(scrapeId);
-                snprintf(part, sizeof(part), "%s", scrapePart);
-                FileRemove(scrapePart);
-                scrapePart[0] = '\0';
-                scrapeAliasHops++;
-                if (playlist && Scrape_ImageUrl(url, sizeof(url), playlist, alias) == 0
-                    && ScrapeMenu_SpawnCurl(url, part))
-                    return;
-                scrapeMisses++;
-                scrapeAliasHops = 0;
-                scrapeGame++;
-                ScrapeMenu_Advance();
-                return;
-            }
-        }
-        if (ok && Scrape_LooksLikeImage(scrapePart) && ScrapeMenu_Decodes(scrapePart)) {
-            FileRemove(scrapeDest);
-            if (FileMove(scrapePart, scrapeDest) != 0) {
-                FileRemove(scrapePart);
-                scrapeMisses++;
-            } else {
-                Boxart_MissReset();
-                if (scrapeActive >= 0) {
-                    int gi = CoverReveal_GridIndex(scrapeActive);
-                    int wasNew = 0;
-                    if (gi >= 0 && gi < MAX_GAMES && gi < ActiveGameTotal()) {
-                        const GameEntry *g = &ActiveGames()[gi];
-                        wasNew = GameIsLaunchable(g)
-                            && (gameBoxarts[gi].id == 0 || CoverReveal_IsKey(gi)
-                                || CoverReveal_ShowNew(gi));
-                    }
-                    UnloadBoxart(scrapeActive);
-                    GetBoxart(scrapeActive);
-                    if (gi >= 0 && gi < ActiveGameCount() && gi != scrapeActive)
-                        GetBoxart(gi);
-                    if (wasNew) CoverReveal_Arm(gi);
-                }
-            }
-        } else {
-            FileRemove(scrapePart);
-            scrapeMisses++;
-            Msg_Set(&scrapeMsg, S_SCRAPE_DOWNLOAD_FAILED, 0, NULL);
-        }
-        scrapePart[0] = '\0';
-        scrapeAliasHops = 0;
-        scrapeGame++;
-        ScrapeMenu_Advance();
-        return;
-    }
+    if (scrapePhase == SCRAPE_FILE) { ScrapeMenu_FileDone(code); return; }
 
-    if (scrapePhase == SCRAPE_DATES) {
-        char *year = code == 0 ? LoadFileText(scrapePart) : NULL;
-        char *month = code == 0 ? LoadFileText(scrapePart2) : NULL;
-        if (year && month) SortPanel_DatesScrape(year, month);
-        if (year) UnloadFileText(year);
-        if (month) UnloadFileText(month);
-        FileRemove(scrapePart);
-        FileRemove(scrapePart2);
-        scrapePart[0] = '\0';
-        scrapePart2[0] = '\0';
-        if (scrapeIndexNext) ScrapeMenu_StartIndex();
-        else if (year && month) ScrapeMenu_Finish();
-        else ScrapeMenu_Idle(S_SCRAPE_DOWNLOAD_FAILED);
-    }
+    if (scrapePhase == SCRAPE_DATES) ScrapeMenu_DatesDone(code);
 }
 
 #endif

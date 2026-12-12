@@ -2070,18 +2070,10 @@ static void CoverDestInSlot(Rectangle slot, Texture2D tex, float scale,
     *oy = slot.y - v_offset + (slot.height - *dh) * 0.5f;
 }
 
-static void DrawSlotImages(const GridLayout *layout, Texture2D *images, int numImgs) {
-    if (numImgs <= 0 || !layout) return;
-
-    int origin_x = layout->originX;
-    int content_w = layout->contentW;
+/* The covers other than the selected one, shrunk and dimmed by the lift mode mv. */
+static void DrawSlotImages_Others(const GridLayout *layout, Texture2D *images, int numImgs, float mv) {
     int screen_h = layout->screenH;
     float v_offset = viewportY;
-
-    if (layout->rowCount < 1) return;
-
-    float mv = liftT;
-    if (mv > 0.0f) DrawRectangle(0, 0, GetScreenWidth(), screen_h, Fade(MOVE_BG, mv));
     float othersScale = 1.0f - (1.0f - MOVE_OTHERS_SCALE) * mv;
     Color othersTint = ColorLerp(WHITE, (Color){ 222, 222, 222, 255 }, mv);
 
@@ -2118,112 +2110,126 @@ static void DrawSlotImages(const GridLayout *layout, Texture2D *images, int numI
                 Repo_BadgeDraw(slotFont, (Rectangle){ox, oy, draw_w, draw_h});
         }
     }
+}
 
-    if (GameIdx >= 0 && GameIdx < numImgs) {
-        Rectangle item = layout->items[GameIdx];
-        float x = item.x;
-        float y = item.y;
+/* The selected cover: lift glide, shadow, flip and the cursor outline. */
+static void DrawSlotImages_Selected(const GridLayout *layout, Texture2D *images, float mv) {
+    int origin_x = layout->originX;
+    int content_w = layout->contentW;
+    int screen_h = layout->screenH;
+    float v_offset = viewportY;
+    Rectangle item = layout->items[GameIdx];
+    float x = item.x;
+    float y = item.y;
 
-        /* Lifted cover glides between slots (also back on B) instead of
-         * jumping; plain cursor moves outside move mode still jump. */
-        static int glideIdx = -1;
-        static float gFromX, gFromY, gCurX, gCurY;
-        static double gStart = 0.0;
-        double now = GetTime();
-        bool gliding = glideIdx >= 0 && now - gStart < (double)MOVE_GLIDE_SEC;
-        if (gridLifted || liftT > 0.0f || gliding) {
-            if (glideIdx < 0) {
-                glideIdx = GameIdx; gCurX = x; gCurY = y; gStart = now - MOVE_GLIDE_SEC;
-            } else if (glideIdx != GameIdx) {
-                glideIdx = GameIdx; gFromX = gCurX; gFromY = gCurY; gStart = now;
-            }
-            float u = fminf(1.0f, (float)(now - gStart) / MOVE_GLIDE_SEC);
-            float e = u < 0.5f ? 4.0f * u * u * u : 1.0f - powf(-2.0f * u + 2.0f, 3.0f) * 0.5f;
-            if (u < 1.0f) { x = gFromX + (x - gFromX) * e; y = gFromY + (y - gFromY) * e; }
-            gCurX = x; gCurY = y;
-        } else {
-            glideIdx = -1;
+    /* Lifted cover glides between slots (also back on B) instead of
+     * jumping; plain cursor moves outside move mode still jump. */
+    static int glideIdx = -1;
+    static float gFromX, gFromY, gCurX, gCurY;
+    static double gStart = 0.0;
+    double now = GetTime();
+    bool gliding = glideIdx >= 0 && now - gStart < (double)MOVE_GLIDE_SEC;
+    if (gridLifted || liftT > 0.0f || gliding) {
+        if (glideIdx < 0) {
+            glideIdx = GameIdx; gCurX = x; gCurY = y; gStart = now - MOVE_GLIDE_SEC;
+        } else if (glideIdx != GameIdx) {
+            glideIdx = GameIdx; gFromX = gCurX; gFromY = gCurY; gStart = now;
         }
+        float u = fminf(1.0f, (float)(now - gStart) / MOVE_GLIDE_SEC);
+        float e = u < 0.5f ? 4.0f * u * u * u : 1.0f - powf(-2.0f * u + 2.0f, 3.0f) * 0.5f;
+        if (u < 1.0f) { x = gFromX + (x - gFromX) * e; y = gFromY + (y - gFromY) * e; }
+        gCurX = x; gCurY = y;
+    } else {
+        glideIdx = -1;
+    }
 
-        float scale = animScales[GameIdx];
-        float draw_x, draw_y_scaled, scaled_w, scaled_h;
-        bool hideFlip = hideFlipPhase == HIDEFLIP_FLIP && GameIdx == hideFlipIdx;
-        bool hideFlipGone = hideFlip && !HideAnim_CoverVisible(hideFlipT);
-        int showNew = !hideFlip && CoverReveal_ShowNew(GameIdx);
-        Texture2D lay = showNew ? (Texture2D){ 0 } : images[GameIdx];
-        CoverDestInSlot((Rectangle){ x, y, item.width, item.height },
-                        lay, scale, v_offset,
-                        &draw_x, &draw_y_scaled, &scaled_w, &scaled_h);
-        ClampTileToContent(&draw_x, &draw_y_scaled, scaled_w, scaled_h,
-                           origin_x, content_w, screen_h, MOSAIC_CURSOR_PAD);
-        if (hideFlip && !hideFlipGone) {
-            float sx = HideAnim_FlipScale(hideFlipT);
-            float cx = draw_x + scaled_w * 0.5f;
-            scaled_w *= sx;
-            draw_x = cx - scaled_w * 0.5f;
-        } else if (!hideFlip) {
-            CoverReveal_ApplyScale(GameIdx, &draw_x, &scaled_w);
+    float scale = animScales[GameIdx];
+    float draw_x, draw_y_scaled, scaled_w, scaled_h;
+    bool hideFlip = hideFlipPhase == HIDEFLIP_FLIP && GameIdx == hideFlipIdx;
+    bool hideFlipGone = hideFlip && !HideAnim_CoverVisible(hideFlipT);
+    int showNew = !hideFlip && CoverReveal_ShowNew(GameIdx);
+    Texture2D lay = showNew ? (Texture2D){ 0 } : images[GameIdx];
+    CoverDestInSlot((Rectangle){ x, y, item.width, item.height },
+                    lay, scale, v_offset,
+                    &draw_x, &draw_y_scaled, &scaled_w, &scaled_h);
+    ClampTileToContent(&draw_x, &draw_y_scaled, scaled_w, scaled_h,
+                       origin_x, content_w, screen_h, MOSAIC_CURSOR_PAD);
+    if (hideFlip && !hideFlipGone) {
+        float sx = HideAnim_FlipScale(hideFlipT);
+        float cx = draw_x + scaled_w * 0.5f;
+        scaled_w *= sx;
+        draw_x = cx - scaled_w * 0.5f;
+    } else if (!hideFlip) {
+        CoverReveal_ApplyScale(GameIdx, &draw_x, &scaled_w);
+    }
+    if (hideFlipGone) return;
+
+    if (gridLifted || mv > 0.0f) {
+        /* Picked up (video): soft shadow all round, fading in with the mode. */
+        for (int k = 1; k <= 8; k++) {
+            float g = (float)k * 2.5f;
+            DrawRectangleRounded((Rectangle){ draw_x - g, draw_y_scaled - g + 4.0f,
+                                              scaled_w + 2.0f * g, scaled_h + 2.0f * g },
+                                 0.04f, 6, Fade(BLACK, 0.07f * mv));
         }
-        if (!hideFlipGone) {
-
-        if (gridLifted || mv > 0.0f) {
-            /* Picked up (video): soft shadow all round, fading in with the mode. */
-            for (int k = 1; k <= 8; k++) {
-                float g = (float)k * 2.5f;
-                DrawRectangleRounded((Rectangle){ draw_x - g, draw_y_scaled - g + 4.0f,
-                                                  scaled_w + 2.0f * g, scaled_h + 2.0f * g },
-                                     0.04f, 6, Fade(BLACK, 0.07f * mv));
-            }
-        } else {
-            /* Selected cover: the shared soft shadow, fading in with grow. */
-            float grow = (MOSAIC_SELECT_SCALE > 1.0f)
-                ? (scale - 1.0f) / (MOSAIC_SELECT_SCALE - 1.0f) : 1.0f;
-            if (grow < 0.0f) grow = 0.0f;
-            if (grow > 1.0f) grow = 1.0f;
-            if (grow > 0.0f) {
-                DrawSoftShadow((Rectangle){ draw_x, draw_y_scaled, scaled_w, scaled_h },
-                               0.04f, 8, grow);
-            }
-        }
-
-        if (!showNew) {
-            DrawTexturePro(images[GameIdx],
-                           (Rectangle){0, 0, (float)images[GameIdx].width,
-                                       (float)images[GameIdx].height},
-                           (Rectangle){draw_x, draw_y_scaled, scaled_w, scaled_h},
-                           (Vector2){0, 0},
-                           0.0f,
-                           GameTint(GameIdx));
-        }
-        DrawMissingCover(lay, (Rectangle){draw_x, draw_y_scaled, scaled_w, scaled_h},
-                         GameTint(GameIdx),
-                         (GameIdx < ActiveGameCount()) ? &ActiveGames()[GameIdx] : NULL);
-        if (Repo_Offer(Game_Repo(&ActiveGames()[GameIdx])))
-            Repo_BadgeDraw(slotFont, (Rectangle){draw_x, draw_y_scaled, scaled_w, scaled_h});
-
-        float pulse = sinf((float)GetTime() * 5.6f) * 0.5f + 0.5f;
-        unsigned char r = (unsigned char)(255 * (1.0f - pulse));
-        unsigned char g = (unsigned char)(255 * (1.0f - pulse));
-        unsigned char b = (unsigned char)(255 * (1.0f - pulse));
-        unsigned char a = (unsigned char)(255 * (1.0f - pulse * 0.95f));
-        Color line_color = {r, g, b, a};
-
-        if (!hideFlip && !coverRevealFlip[GameIdx]) {
-            if (gridLifted) {
-                /* Video: thin light edge on the lifted cover, no cursor pulse. */
-                DrawRectangleLinesEx(
-                    (Rectangle){draw_x - 1.0f, draw_y_scaled - 1.0f, scaled_w + 2.0f, scaled_h + 2.0f},
-                    2.0f,
-                    (Color){ 225, 228, 228, 255 });
-            } else {
-                DrawRectangleLinesEx(
-                    (Rectangle){draw_x - 1.0f, draw_y_scaled - 1.0f, scaled_w + 2.0f, scaled_h + 2.0f},
-                    2.0f,
-                    line_color);
-            }
-        }
+    } else {
+        /* Selected cover: the shared soft shadow, fading in with grow. */
+        float grow = (MOSAIC_SELECT_SCALE > 1.0f)
+            ? (scale - 1.0f) / (MOSAIC_SELECT_SCALE - 1.0f) : 1.0f;
+        if (grow < 0.0f) grow = 0.0f;
+        if (grow > 1.0f) grow = 1.0f;
+        if (grow > 0.0f) {
+            DrawSoftShadow((Rectangle){ draw_x, draw_y_scaled, scaled_w, scaled_h },
+                           0.04f, 8, grow);
         }
     }
+
+    if (!showNew) {
+        DrawTexturePro(images[GameIdx],
+                       (Rectangle){0, 0, (float)images[GameIdx].width,
+                                   (float)images[GameIdx].height},
+                       (Rectangle){draw_x, draw_y_scaled, scaled_w, scaled_h},
+                       (Vector2){0, 0},
+                       0.0f,
+                       GameTint(GameIdx));
+    }
+    DrawMissingCover(lay, (Rectangle){draw_x, draw_y_scaled, scaled_w, scaled_h},
+                     GameTint(GameIdx),
+                     (GameIdx < ActiveGameCount()) ? &ActiveGames()[GameIdx] : NULL);
+    if (Repo_Offer(Game_Repo(&ActiveGames()[GameIdx])))
+        Repo_BadgeDraw(slotFont, (Rectangle){draw_x, draw_y_scaled, scaled_w, scaled_h});
+
+    float pulse = sinf((float)GetTime() * 5.6f) * 0.5f + 0.5f;
+    unsigned char r = (unsigned char)(255 * (1.0f - pulse));
+    unsigned char g = (unsigned char)(255 * (1.0f - pulse));
+    unsigned char b = (unsigned char)(255 * (1.0f - pulse));
+    unsigned char a = (unsigned char)(255 * (1.0f - pulse * 0.95f));
+    Color line_color = {r, g, b, a};
+
+    if (!hideFlip && !coverRevealFlip[GameIdx]) {
+        if (gridLifted) {
+            /* Video: thin light edge on the lifted cover, no cursor pulse. */
+            DrawRectangleLinesEx(
+                (Rectangle){draw_x - 1.0f, draw_y_scaled - 1.0f, scaled_w + 2.0f, scaled_h + 2.0f},
+                2.0f,
+                (Color){ 225, 228, 228, 255 });
+        } else {
+            DrawRectangleLinesEx(
+                (Rectangle){draw_x - 1.0f, draw_y_scaled - 1.0f, scaled_w + 2.0f, scaled_h + 2.0f},
+                2.0f,
+                line_color);
+        }
+    }
+}
+
+static void DrawSlotImages(const GridLayout *layout, Texture2D *images, int numImgs) {
+    if (numImgs <= 0 || !layout) return;
+    if (layout->rowCount < 1) return;
+
+    float mv = liftT;
+    if (mv > 0.0f) DrawRectangle(0, 0, GetScreenWidth(), layout->screenH, Fade(MOVE_BG, mv));
+    DrawSlotImages_Others(layout, images, numImgs, mv);
+    if (GameIdx >= 0 && GameIdx < numImgs) DrawSlotImages_Selected(layout, images, mv);
 }
 
 static float SidebarCurve(const float *k, float t) {
