@@ -18,6 +18,11 @@ typedef enum {
     SFX_MENU_OPEN,     /* Switch Online Suspend Menu: opening (sliced from the reference clip; not wired over audio.ogg) */
     SFX_MENU_TICK,     /* Suspend Menu: moving the focus (list, slots, sub-screens) */
     SFX_MENU_ENTER,    /* Suspend Menu: stepping into the slot list */
+    SFX_SIDE_ENTER,    /* side menu: sliding open (sliced from the Switch Online side-menu reference clip) */
+    SFX_SIDE_LEAVE,    /* side menu: closing back to the rail */
+    SFX_SIDE_MOVE,     /* side menu / its panel: moving the focus (registered; main.c still plays the pluck) */
+    SFX_SIDE_ACCEPT,   /* side menu: opening the Settings panel (registered; main.c still plays the click) */
+    SFX_SIDE_BACK,     /* side menu: leaving the Settings panel back to the menu */
     SFX_COUNT
 } SfxId;
 
@@ -62,6 +67,11 @@ void Sfx_Init(void)
         [SFX_MENU_OPEN]   = "assets/sounds/menu_open.wav",
         [SFX_MENU_TICK]   = "assets/sounds/menu_tick.wav",
         [SFX_MENU_ENTER]  = "assets/sounds/menu_enter.wav",
+        [SFX_SIDE_ENTER]  = "assets/sounds/side_enter.wav",
+        [SFX_SIDE_LEAVE]  = "assets/sounds/side_leave.wav",
+        [SFX_SIDE_MOVE]   = "assets/sounds/side_nav.wav",
+        [SFX_SIDE_ACCEPT] = "assets/sounds/side_accept.wav",
+        [SFX_SIDE_BACK]   = "assets/sounds/side_back.wav",
     };
 
     if (!IsAudioDeviceReady()) {

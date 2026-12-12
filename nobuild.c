@@ -216,6 +216,8 @@ static void build_assets_pack(void)
         "assets/sounds/coin.ogg", "assets/sounds/audio.ogg", "assets/sounds/snes_open.wav",
         "assets/sounds/nes_open.wav", "assets/sounds/game_open.ogg", "assets/sounds/rewind_open.ogg",
         "assets/sounds/menu_open.wav", "assets/sounds/menu_tick.wav", "assets/sounds/menu_enter.wav",
+        "assets/sounds/side_enter.wav", "assets/sounds/side_leave.wav", "assets/sounds/side_nav.wav",
+        "assets/sounds/side_accept.wav", "assets/sounds/side_back.wav",
         "shaders/crtgeom.glsl", NULL
     };
     Cstr output = "build-release/assets.pack";

@@ -182,6 +182,17 @@ static const float SIDEBAR_RAIL_FRAC = 0.06f; // side bar size
 static const float SIDEBAR_OPEN_FRAC = 0.385f;   /* video: ~38.6% */
 static const float SIDEBAR_OVERSHOOT = 0.08f; /* past target, then settle */
 static const float SIDEBAR_WIDTH_LERP = 0.44f;
+/* The side menu's open / close slides, read frame by frame off the Switch Online side-menu reference clip
+ * (30 fps, one knot per video frame, as the fraction of the way to full width). Open: out past full width
+ * and back, 0.2 s. Close: speeds up straight to the rail with no bounce, 0.17 s. */
+enum { SB_KNOT_N = 7 };
+static const float SB_KNOT_SEC = 1.0f / 30.0f;
+static const float SB_OPEN_KNOTS[SB_KNOT_N] = { 0.00f, 0.24f, 0.58f, 1.02f, 1.08f, 1.04f, 1.00f };
+static const float SB_CLOSE_KNOTS[SB_KNOT_N] = { 1.00f, 0.98f, 0.92f, 0.76f, 0.42f, 0.02f, 0.00f };
+/* Settings panel (and the row highlight tint) fade in / out, with a slight slide from the right. */
+static const float SB_PANEL_IN_SEC = 0.17f;
+static const float SB_PANEL_OUT_SEC = 0.12f;
+static const float SB_PANEL_SLIDE_FRAC = 0.012f;
 /* 3 full rows + ~10% of a fourth so the user sees more games below */
 static const float MOSAIC_VISIBLE_ROWS = 3.1f;
 static const float MOSAIC_GAP = 1.0f; /* px between covers, and between grid and sidebar */
@@ -1513,7 +1524,8 @@ typedef enum {
 
 static SidebarWidthPhase sbWidthPhase = SB_WIDTH_IDLE;
 static float sbWidthRest = 0.0f;  /* full open width during bounce */
-static float sbWidthPeak = 0.0f;  /* past full open */
+static float sbWidthT = 0.0f;     /* seconds into the open / close curve */
+static float sbWidthFrom = 0.0f;  /* width the open curve starts from */
 static bool sidebarClosing = false;
 
 typedef enum {
@@ -5394,11 +5406,17 @@ static void SidebarAnim_Play(int item, int dir) {
     }
 }
 
+/* Side menu sounds sliced from the Switch Online side-menu reference clip (SFX_SIDE_*). Moving the focus and
+ * opening the Settings panel still play NSO's earlier pluck / click; the clip's own sounds are SFX_SIDE_MOVE
+ * and SFX_SIDE_ACCEPT: point these two at them to switch. */
+#define SB_SFX_MOVE   SFX_PLUCK
+#define SB_SFX_ACCEPT SFX_CLICK
+
 static void Sidebar_Select(int item) {
     if (item == sidebarItem) return;
     sidebarItem = item;
     SidebarAnim_Play(item, +1);
-    Sfx_Play(SFX_PLUCK);
+    Sfx_Play(SB_SFX_MOVE);
 }
 
 /* Progress 0..1 of the item's one-shot, or -1 when it is at rest. */
@@ -5538,7 +5556,13 @@ static int sbIconRTSize = 0;
 static bool sbIconAtRest[SB_ITEM_COUNT];   /* texture holds the resting icon in sbIconCol */
 static Color sbIconCol[SB_ITEM_COUNT];
 
+/* Settings panel pass: the panel is drawn here while it fades / slides, then composited with its alpha. */
+static RenderTexture2D sbPanelRT = {0};
+static float sbPanelA = 0.0f;   /* 0 = hidden, 1 = shown; follows the panel focus */
+
 static void SidebarIcons_Unload(void) {
+    if (sbPanelRT.id) UnloadRenderTexture(sbPanelRT);
+    sbPanelRT = (RenderTexture2D){ 0 };
     for (int i = 0; i < SB_ITEM_COUNT; i++) {
         if (sbIconRT[i].id) UnloadRenderTexture(sbIconRT[i]);
         sbIconRT[i] = (RenderTexture2D){ 0 };
@@ -5880,17 +5904,42 @@ static void Embed_UseMenuPadMap(void)
 }
 
 /* Settings panel; scrolls down only to the controller mapping page. */
-static void SidebarPanels_Draw(Font font, Color red) {
+static void SidebarPanels_DrawContent(Font font, Color red) {
     float sh = (float)GetScreenHeight();
-    float target = padOpen ? sh * PADUI_PAGE_Y : 0.0f;
-    sbPanelShift += (target - sbPanelShift) * fminf(1.0f, GetFrameTime() * 16.0f);
-    if (fabsf(sbPanelShift - target) < 0.5f) sbPanelShift = target;
-    if (SysHasPad(currentSystem) && sbPanelShift > sh * 1.0f) PadUi_Prepare();   /* its texture, outside the translation */
     rlPushMatrix();
     rlTranslatef(0.0f, -sbPanelShift, 0.0f);
     SidebarPanel_Draw(font, red);
     if (SysHasPad(currentSystem) && sbPanelShift > sh * 1.0f) PadUi_Draw(font, red);
     rlPopMatrix();
+}
+
+/* a < 1: the panel is fading in / out (and sliding in from the right). */
+static void SidebarPanels_Draw(Font font, Color red, float a) {
+    float sw = (float)GetScreenWidth(), sh = (float)GetScreenHeight();
+    float target = padOpen ? sh * PADUI_PAGE_Y : 0.0f;
+    sbPanelShift += (target - sbPanelShift) * fminf(1.0f, GetFrameTime() * 16.0f);
+    if (fabsf(sbPanelShift - target) < 0.5f) sbPanelShift = target;
+    if (SysHasPad(currentSystem) && sbPanelShift > sh * 1.0f) PadUi_Prepare();   /* its texture, outside the translation */
+    if (a >= 1.0f) { SidebarPanels_DrawContent(font, red); return; }
+
+    int w = GetScreenWidth(), h = GetScreenHeight();
+    if (sbPanelRT.id == 0 || sbPanelRT.texture.width != w || sbPanelRT.texture.height != h) {
+        if (sbPanelRT.id) UnloadRenderTexture(sbPanelRT);
+        sbPanelRT = LoadRenderTexture(w, h);
+    }
+    BeginTextureMode(sbPanelRT);
+    ClearBackground(BLANK);
+    rlSetBlendFactorsSeparate(RL_SRC_ALPHA, RL_ONE_MINUS_SRC_ALPHA, RL_ONE, RL_ONE_MINUS_SRC_ALPHA, RL_FUNC_ADD, RL_FUNC_ADD);
+    BeginBlendMode(BLEND_CUSTOM_SEPARATE);   /* premultiplied result: composited below */
+    SidebarPanels_DrawContent(font, red);
+    EndBlendMode();
+    EndTextureMode();
+    float e = 1.0f - (1.0f - a) * (1.0f - a);   /* quick start, soft landing */
+    unsigned char v = (unsigned char)(255.0f * e + 0.5f);
+    BeginBlendMode(BLEND_ALPHA_PREMULTIPLY);
+    DrawTextureRec(sbPanelRT.texture, (Rectangle){ 0.0f, 0.0f, (float)w, -(float)h },
+                   (Vector2){ (1.0f - e) * sw * SB_PANEL_SLIDE_FRAC, 0.0f }, (Color){ v, v, v, v });
+    EndBlendMode();
 }
 
 static void DrawSidebar(Color systemBg, Font font) {
@@ -5909,6 +5958,14 @@ static void DrawSidebar(Color systemBg, Font font) {
     float labelX = sw * 0.092f;
     bool settled = SidebarMenuSettled();
     float iconBox = iconS * 1.5f;
+
+    {   /* Settings panel and the pink row highlight follow the panel focus */
+        bool panelOn = settled && sidebarItem == SB_ITEM_SETTINGS;
+        float dt = GetFrameTime() > 0.05f ? 0.05f : GetFrameTime();
+        if (!panelOn) sbPanelA = 0.0f;
+        else if (sidebarPanelFocus) sbPanelA = fminf(1.0f, sbPanelA + dt / SB_PANEL_IN_SEC);
+        else sbPanelA = fmaxf(0.0f, sbPanelA - dt / SB_PANEL_OUT_SEC);
+    }
 
     /* Icon textures first: render-texture passes cannot run inside the scissor. */
     Texture2D iconTex[SB_ITEM_COUNT];
@@ -5941,7 +5998,7 @@ static void DrawSidebar(Color systemBg, Font font) {
             float roundness = SIDEBAR_HIGHLIGHT_ROUNDNESS * (1.0f - t);
             Rectangle bar = { pad, y - boxS * 0.5f, boxS + (sidebarWidth - boxS) * t, boxS };
             if (t <= 0.0f) bar.width = boxS;
-            Color bc = (sidebarPanelFocus && settled) ? pink : WHITE;
+            Color bc = ColorLerp(WHITE, pink, sbPanelA);
             if (roundness < 0.001f) DrawRectangleRec(bar, bc);
             else DrawRectangleRounded(bar, roundness, 8, bc);
             fg = systemBg;
@@ -5961,9 +6018,7 @@ static void DrawSidebar(Color systemBg, Font font) {
     EndScissorMode();
     if (slid) rlPopMatrix();
 
-    if (settled && sidebarPanelFocus && sidebarItem == SB_ITEM_SETTINGS) {
-        SidebarPanels_Draw(font, systemBg);
-    }
+    if (sbPanelA > 0.0f) SidebarPanels_Draw(font, systemBg, sbPanelA);
 }
 
 static void ClampTileToContent(float *x, float *y, float w, float h,
@@ -6201,6 +6256,18 @@ static void DrawSlotImages(const GridLayout *layout, Texture2D *images, int numI
     }
 }
 
+static float SidebarCurve(const float *k, float t) {
+    float f = t / SB_KNOT_SEC;
+    if (f <= 0.0f) return k[0];
+    if (f >= (float)(SB_KNOT_N - 1)) return k[SB_KNOT_N - 1];
+    int i = (int)f;
+    float u = f - (float)i;
+    float p0 = k[i > 0 ? i - 1 : 0], p1 = k[i], p2 = k[i + 1], p3 = k[i + 2 < SB_KNOT_N ? i + 2 : SB_KNOT_N - 1];
+    float v = 0.5f * (2.0f * p1 + (p2 - p0) * u + (2.0f * p0 - 5.0f * p1 + 4.0f * p2 - p3) * u * u
+                      + (3.0f * p1 - p0 - 3.0f * p2 + p3) * u * u * u);
+    return v < 0.0f ? 0.0f : v;
+}
+
 static void CollapseSidebarToRail(void) {
     if (sidebarClosing || sbWidthPhase != SB_WIDTH_IDLE) return;
     if (!sidebarOpen) return;
@@ -6209,17 +6276,16 @@ static void CollapseSidebarToRail(void) {
     sidebarClosing = true;
     sidebarOpen = true; /* stay open until rail settle */
     sidebarPanelFocus = false;
-    Sidebar_Select(SB_ITEM_SINGLE);   /* rail highlight rests on Single player (video) */
+    if (sidebarItem != SB_ITEM_SINGLE) {   /* rail highlight rests on Single player (video); a reset, not a move */
+        sidebarItem = SB_ITEM_SINGLE;
+        SidebarAnim_Play(SB_ITEM_SINGLE, +1);
+    }
 
-    float rail = SidebarRailWidth();
-    float open = SidebarOpenWidth();
-    float travel = open - rail;
-    if (travel < 0.0f) travel = 0.0f;
-    /* Same full-width bounce as open (never past rail). */
-    sbWidthRest = open;
-    sbWidthPeak = open + travel * SIDEBAR_OVERSHOOT;
-    sbWidthPhase = SB_WIDTH_TO_PEAK;
-    targetSidebarWidth = sbWidthPeak;
+    sbWidthRest = SidebarOpenWidth();
+    sbWidthFrom = SidebarRailWidth();
+    sbWidthT = 0.0f;
+    sbWidthPhase = SB_WIDTH_TO_RAIL;
+    targetSidebarWidth = sbWidthFrom;
 
     /* Close sidebar bar fully, then open mosaic (no overlap). */
     if (currentState == MOSAIC || currentState == LAUNCHING) {
@@ -6237,14 +6303,11 @@ static void ExpandSidebarMenu(void) {
     sidebarClosing = false;
     sidebarOpen = true;
 
-    float rail = SidebarRailWidth();
-    float open = SidebarOpenWidth();
-    float travel = open - rail;
-    if (travel < 0.0f) travel = 0.0f;
-    sbWidthRest = open;
-    sbWidthPeak = open + travel * SIDEBAR_OVERSHOOT;
+    sbWidthRest = SidebarOpenWidth();
+    sbWidthFrom = sidebarWidth < SidebarRailWidth() ? sidebarWidth : SidebarRailWidth();
+    sbWidthT = 0.0f;
     sbWidthPhase = SB_WIDTH_TO_PEAK;
-    targetSidebarWidth = sbWidthPeak;
+    targetSidebarWidth = sbWidthRest;
 
     /* Close mosaic bar fully, then open sidebar bar (no overlap). */
     InfoBar_Request(INFO_BAR_SIDEBAR);
@@ -6262,38 +6325,36 @@ static void UpdateSidebarWidth(void) {
     float rail = SidebarRailWidth();
     float open = SidebarOpenWidth();
 
-    if (sbWidthPhase == SB_WIDTH_TO_PEAK) {
-        targetSidebarWidth = sbWidthPeak;
-        if (fabsf(sidebarWidth - sbWidthPeak) < 1.0f) {
-            sidebarWidth = sbWidthPeak;
-            if (sidebarClosing) {
-                /* Close: overshoot full width, then straight to rail. */
-                sbWidthPhase = SB_WIDTH_TO_RAIL;
-                targetSidebarWidth = rail;
-            } else {
-                /* Open: settle back to full open width. */
-                sbWidthPhase = SB_WIDTH_TO_REST;
-                targetSidebarWidth = sbWidthRest;
+    if (sbWidthPhase != SB_WIDTH_IDLE) {
+        float dt = GetFrameTime();
+        sbWidthT += dt > 0.05f ? 0.05f : dt;
+        float end = (float)(SB_KNOT_N - 1) * SB_KNOT_SEC;
+        if (sidebarClosing) {
+            /* Close: straight to the rail, speeding up (no bounce). */
+            sbWidthPhase = SB_WIDTH_TO_RAIL;
+            targetSidebarWidth = rail;
+            sidebarWidth = rail + (sbWidthRest - rail) * SidebarCurve(SB_CLOSE_KNOTS, sbWidthT);
+            if (sbWidthT >= end) {
+                sidebarWidth = rail;
+                sbWidthPhase = SB_WIDTH_IDLE;
+                sidebarClosing = false;
+                sidebarOpen = false;
+            }
+        } else {
+            /* Open: out past full width, then settle back. */
+            sbWidthPhase = sbWidthT < 4.0f * SB_KNOT_SEC ? SB_WIDTH_TO_PEAK : SB_WIDTH_TO_REST;
+            targetSidebarWidth = sbWidthRest;
+            sidebarWidth = sbWidthFrom + (sbWidthRest - sbWidthFrom) * SidebarCurve(SB_OPEN_KNOTS, sbWidthT);
+            if (sbWidthT >= end) {
+                sidebarWidth = sbWidthRest;
+                sbWidthPhase = SB_WIDTH_IDLE;
             }
         }
-    } else if (sbWidthPhase == SB_WIDTH_TO_REST) {
-        /* Open only: settle to full width after overshoot. */
-        targetSidebarWidth = sbWidthRest;
-        if (fabsf(sidebarWidth - sbWidthRest) < 1.0f) {
-            sidebarWidth = sbWidthRest;
-            targetSidebarWidth = sbWidthRest;
-            sbWidthPhase = SB_WIDTH_IDLE;
-        }
-    } else if (sbWidthPhase == SB_WIDTH_TO_RAIL) {
-        targetSidebarWidth = rail;
-        if (fabsf(sidebarWidth - rail) < 1.0f) {
-            sidebarWidth = rail;
-            targetSidebarWidth = rail;
-            sbWidthPhase = SB_WIDTH_IDLE;
-            sidebarClosing = false;
-            sidebarOpen = false;
-        }
-    } else if ((currentState == MOSAIC || currentState == LAUNCHING ||
+        UpdateGearSpin();
+        return;
+    }
+
+    if ((currentState == MOSAIC || currentState == LAUNCHING ||
                 (screenSliding && slideDirection < 0)) && !sidebarOpen
                && !sidebarClosing) {
         if (screenSliding && slideDirection > 0) {
@@ -6303,7 +6364,7 @@ static void UpdateSidebarWidth(void) {
             /* Idle rail while browsing mosaic. */
             targetSidebarWidth = rail;
         }
-    } else if (sidebarOpen && sbWidthPhase == SB_WIDTH_IDLE && !sidebarClosing) {
+    } else if (sidebarOpen && !sidebarClosing) {
         /* Keep settled open width if display resizes. */
         targetSidebarWidth = open;
         sbWidthRest = open;
@@ -6340,18 +6401,18 @@ static void Sidebar_HandleInput(bool gpUp, bool gpDown, bool gpLeft, bool gpRigh
         return;
     }
     if (sidebarPanelFocus) {
-        if (back || IsKeyPressed(KEY_LEFT) || gpLeft) { sidebarPanelFocus = false; Hide_Resync(true); return; }
+        if (back || IsKeyPressed(KEY_LEFT) || gpLeft) { sidebarPanelFocus = false; Sfx_Play(SFX_SIDE_BACK); Hide_Resync(true); return; }
         /* the CRT Geometry row of N64/GameCube does not exist for NES/SNES (theirs sits under Scanlines) */
         int skipRow = SysIsRetro(currentSystem) ? SB_SET_CRTGEOM : -1;
         if (up && sidebarSetRow > 0) {
             sidebarSetRow--;
             if (sidebarSetRow == skipRow) sidebarSetRow--;
-            Sfx_Play(SFX_PLUCK);
+            Sfx_Play(SB_SFX_MOVE);
         }
         if (down && sidebarSetRow < SetRowLast()) {
             sidebarSetRow++;
             if (sidebarSetRow == skipRow) sidebarSetRow++;
-            Sfx_Play(SFX_PLUCK);
+            Sfx_Play(SB_SFX_MOVE);
         }
         if (ok) {
             Sfx_Play(SFX_CLICK);
@@ -6377,7 +6438,7 @@ static void Sidebar_HandleInput(bool gpUp, bool gpDown, bool gpLeft, bool gpRigh
         }
         return;
     }
-    if (back) { CollapseSidebarToRail(); return; }
+    if (back) { Sfx_Play(SFX_SIDE_LEAVE); CollapseSidebarToRail(); return; }
     if (up && sidebarItem > 0) Sidebar_Select(sidebarItem - 1);
     if (down && sidebarItem < SB_ITEM_COUNT - 1) Sidebar_Select(sidebarItem + 1);
     if (sidebarItem == SB_ITEM_SETTINGS && (ok || IsKeyPressed(KEY_RIGHT) || gpRight)) {
@@ -6387,7 +6448,7 @@ static void Sidebar_HandleInput(bool gpUp, bool gpDown, bool gpLeft, bool gpRigh
         if (padOpen) PadUi_Close();
         if (!GameSel_Busy()) gsOpen = false;
         Msg_Clear(&scrapeMsg);
-        Sfx_Play(SFX_CLICK);
+        Sfx_Play(SB_SFX_ACCEPT);
     } else if (ok) {
         SidebarAnim_Play(sidebarItem, +1);   /* no function: replay the one-shot */
         Sfx_Play(SFX_CLICK);
@@ -9005,7 +9066,6 @@ static void BeginLeaveMosaicSlide(void) {
     sidebarClosing = false;
     sbWidthPhase = SB_WIDTH_IDLE;
     sbWidthRest = 0.0f;
-    sbWidthPeak = 0.0f;
     targetSidebarWidth = 0.0f;
     gearSpinAngle = 0.0f;
     mosaicIntroPhase = MOSAIC_INTRO_NONE;
@@ -10100,6 +10160,7 @@ int main(int argc, char **argv) {
             } else if (sidebarExpandPending) {
                 /* Shrink selected first; only then open the full sidebar. */
                 if (UpdateMosaicItemScales(gameCount, dt, false)) {
+                    Sfx_Play(SFX_SIDE_ENTER);
                     ExpandSidebarMenu();
                 }
             } else {
