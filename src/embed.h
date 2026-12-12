@@ -274,13 +274,13 @@ static inline float Embed_BackEase(float t)
     return 1.0f - powf(1.0f - t, 4.0f);
 }
 
-/* Loading a suspend point (frames 144-159): after the menu exit the screen
- * cuts to black, holds, then fades back in. Black's opacity, t = seconds left. */
-#define EMBED_LOAD_SEC 0.40f
-#define EMBED_LOAD_FADE_SEC 0.07f
+/* Loading a suspend point (Switch Online): after the menu exit the screen hard-cuts to black (no fade
+ * out), holds for EMBED_LOAD_SEC, then hard-cuts straight into the loaded game (no fade in). Black's
+ * opacity, t = seconds left. */
+#define EMBED_LOAD_SEC 0.50f
 static inline float Embed_LoadBlack(float t)
 {
-    return fminf(1.0f, fmaxf(0.0f, t / EMBED_LOAD_FADE_SEC));
+    return t > 0.0f ? 1.0f : 0.0f;
 }
 
 /* p = 0: card, 1: game rect. */
@@ -491,6 +491,9 @@ static struct {
     bool externalResumeRequested;
     bool externalRestartRequested;
     bool externalLoadRequested;
+    bool externalLoadPending;   /* the black hold runs; the child gets "load" when it ends */
+    bool externalLoaded;        /* "load" sent: the resume frame stays black, the child shows the loaded state */
+    int externalLoadSlot;
     bool externalSlots;
     int externalResult;
     float externalScanTimer;
@@ -564,6 +567,7 @@ static struct {
     bool slotsFocus;
     int slotSel, loadSlot;                 /* loadSlot: 1..EMBED_SLOTS once the menu exit ends */
     float blackT;                          /* Embed_LoadBlack countdown */
+    float loadWaitT;                       /* seconds the load thread has run (the "Restoring" text shows only for a slow one) */
     long slotTime[EMBED_SLOTS];            /* .sav mtime, 0 = empty */
     char statusText[96];
     float statusTimer;
@@ -1064,6 +1068,7 @@ void Embed_Park(void)
     embed.closing = false;
     embed.externalResumeRequested = false;
     embed.externalRestartRequested = false;
+    embed.externalLoadRequested = embed.externalLoadPending = embed.externalLoaded = false;
     embed.acc = 0.0; embed.dtPend = 0.0;
     embed.parked = true;
     SetExitKey(KEY_ESCAPE);   /* at Game Selection ESC quits NSO as usual (the game is closed first) */
@@ -1882,6 +1887,7 @@ static bool Embed_BeginLoad(const char *path)
     snprintf(embed.loadPath, sizeof(embed.loadPath), "%s", path);
     atomic_store_explicit(&embed.loadDone, false, memory_order_relaxed);
     atomic_store_explicit(&embed.loadOk, false, memory_order_relaxed);
+    embed.loadWaitT = 0.0f;
     if (embed.audio) PauseAudioStream(embed.stream);
     if (pthread_create(&embed.loadThread, NULL, Embed_LoadWorker, NULL) != 0) {
         if (embed.audio) ResumeAudioStream(embed.stream);
@@ -1893,8 +1899,8 @@ static bool Embed_BeginLoad(const char *path)
 
 static void Embed_LoadSlot(int i)
 {
-    if (embed.external) {
-        Embed_ExternalCommand("load", i);
+    if (embed.external) {   /* the child loads once the black hold ends (Embed_Update) */
+        embed.externalLoadSlot = i;
         embed.externalResumeRequested = true;
         embed.externalLoadRequested = true;
         return;
@@ -2007,7 +2013,7 @@ static void Embed_SlotsInput(bool gp)
         Sfx_Play(SFX_NAVIGATE);
     }
     if (!(IsKeyPressed(KEY_A) || Embed_MenuConfirmPressed())) return;
-    Sfx_Play(SFX_CLICK);
+    Sfx_Play(load && embed.slotTime[embed.slotSel] ? SFX_GAME_OPEN : SFX_CLICK);   /* loading: the game-launch chime */
     if (!load) Embed_SaveSlot(embed.slotSel);
     else if (embed.slotTime[embed.slotSel]) { embed.loadSlot = embed.slotSel + 1; Embed_SetMenu(false); }
 }
@@ -2299,6 +2305,7 @@ bool Embed_Update(float dt)
         }
     }
     if (embed.loadThreadStarted) {
+        embed.loadWaitT += dt;
         Embed_FinishLoad();
         if (embed.loadThreadStarted) { embed.acc = 0.0; embed.dtPend = 0.0; return true; }
     }
@@ -2329,7 +2336,13 @@ bool Embed_Update(float dt)
                 return false;
             }
             if (embed.externalResumeRequested) {
-                if (!embed.externalLoadRequested) Embed_ExternalCommand("resume", 0);
+                if (embed.externalLoadRequested) {   /* hard cut to black first; the child loads when it ends */
+                    embed.externalLoadRequested = false;
+                    embed.externalLoadPending = true;
+                    embed.blackT = EMBED_LOAD_SEC;
+                    return true;
+                }
+                Embed_ExternalCommand("resume", 0);
                 embed.externalResult = EMBED_EXTERNAL_RESUME;
                 return false;
             }
@@ -2343,6 +2356,13 @@ bool Embed_Update(float dt)
         embed.blackT = fmaxf(0.0f, embed.blackT - dt);
         embed.acc = 0.0; embed.dtPend = 0.0;
         if (embed.blackT <= 0.0f && embed.audio) ResumeAudioStream(embed.stream);
+        if (embed.blackT <= 0.0f && embed.externalLoadPending) {   /* straight into the loaded state */
+            embed.externalLoadPending = false;
+            embed.externalLoaded = true;
+            Embed_ExternalCommand("load", embed.externalLoadSlot);
+            embed.externalResult = EMBED_EXTERNAL_RESUME;
+            return false;
+        }
         return true;
     }
 
@@ -2826,9 +2846,10 @@ void Embed_Draw(Font font, EmbedScreen screen, const char *const text[EMBED_TXT_
     if (embed.loadThreadStarted) {
         const float fs = fmaxf(24.0f, sh * 0.045f);
         Vector2 size = MeasureTextEx(font, text[EMBED_TXT_LOADING], fs, 0.0f);
-        DrawRectangle(0, 0, (int)sw, (int)sh, Fade(BLACK, 0.55f));
-        DrawTextEx(font, text[EMBED_TXT_LOADING], (Vector2){ (sw - size.x) * 0.5f,
-                   (sh - size.y) * 0.5f }, fs, 0.0f, WHITE);
+        DrawRectangle(0, 0, (int)sw, (int)sh, BLACK);   /* the hard cut: no dimming */
+        if (embed.loadWaitT > 0.4f)   /* the text only for a slow load, never a one-frame flash */
+            DrawTextEx(font, text[EMBED_TXT_LOADING], (Vector2){ (sw - size.x) * 0.5f,
+                       (sh - size.y) * 0.5f }, fs, 0.0f, WHITE);
         if (embed.statusTimer > 0.0f) {
             Vector2 status = MeasureTextEx(font, embed.statusText, fs * 0.55f, 0.0f);
             DrawTextEx(font, embed.statusText, (Vector2){ (sw - status.x) * 0.5f, sh - 70.0f * k },
@@ -2870,14 +2891,15 @@ void Embed_Draw(Font font, EmbedScreen screen, const char *const text[EMBED_TXT_
         if (!Embed_MenuItemAvailable(i)) continue;
         float cy = roundf((300.0f + 92.0f * visibleRow++) * k);
         bool sel = (i == embed.menuSel);
+        const bool dimSel = embed.slotsFocus && !embed.loadSlot;   /* a chosen Load flashes the item white again */
         if (sel) {   /* grey with black text while the slots have the focus */
             float bx = roundf(240.0f * k) + ox;
             DrawRectangleRec((Rectangle){ bx, cy - roundf(36.0f * k), divX - bx, roundf(72.0f * k) },
-                             Fade(embed.slotsFocus ? (Color){ 192, 191, 200, 255 } : panel, aMain));
+                             Fade(dimSel ? (Color){ 192, 191, 200, 255 } : panel, aMain));
         }
         Vector2 m = MeasureTextEx(font, text[i], fs, 0.0f);
         DrawTextEx(font, text[i], (Vector2){ roundf(889.0f * k) + ox - m.x, roundf(cy - m.y * 0.5f) },
-                   fs, 0.0f, Fade(!sel ? WHITE : embed.slotsFocus ? BLACK : selInk, aMain));
+                   fs, 0.0f, Fade(!sel ? WHITE : dimSel ? BLACK : selInk, aMain));
     }
     if (embed.stateDir[0] && (!embed.external || embed.externalSlots) && aMain > 0.0f
         && (embed.menuSel == EMBED_MENU_LOAD || embed.menuSel == EMBED_MENU_SAVE))
@@ -2910,6 +2932,7 @@ void Embed_DrawExternalResumeFrame(EmbedScreen screen)
     Rectangle dst = Embed_Dest(screen, (float)GetScreenWidth(), (float)GetScreenHeight(),
                                    embed.fbw, embed.fbh);
     ClearBackground(BLACK);
+    if (embed.externalLoaded) return;   /* a loaded suspend point: black until the child shows its state */
     DrawTexturePro_OrCrt(Embed_UseCrt(screen), screen, dst);
 }
 #endif /* _WIN32 */

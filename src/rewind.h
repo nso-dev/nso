@@ -496,7 +496,8 @@ void Rewind_Frame(float dt, bool inGame, bool zl, bool zr, bool padA, bool padB,
     rw.prevOpenIn = opener;
     if (rw.menuPend) {
         rw.menuT += dt;
-        if (rw.shm && !rw.shm->paused && !rw.injPause) { rw.menuPend = false; rw.menuTap = true; }
+        /* the screen has finished leaving (the game back at full size) before the menu takes the game over */
+        if (rw.shm && !rw.shm->paused && !rw.injPause && !RewindAnim_Active(&rw.anim)) { rw.menuPend = false; rw.menuTap = true; }
         else if (rw.menuT > 1.5f) rw.menuPend = false;
     }
     if (rw.open) {

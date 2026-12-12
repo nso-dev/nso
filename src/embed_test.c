@@ -197,7 +197,8 @@ int main(void)
         CHECK(RectIs(Embed_ZoomRect(c, g, 0.5f), 170, 25, 820, 690));
     }
     CHECK(Embed_LoadBlack(EMBED_LOAD_SEC) == 1.0f && Embed_LoadBlack(0.0f) == 0.0f);
-    CHECK(Embed_LoadBlack(EMBED_LOAD_FADE_SEC * 0.5f) > 0.4f && Embed_LoadBlack(EMBED_LOAD_FADE_SEC * 0.5f) < 0.6f);
+    CHECK(Embed_LoadBlack(0.001f) == 1.0f && Embed_LoadBlack(EMBED_LOAD_SEC * 0.5f) == 1.0f);   /* hard cut: no fade either way */
+    CHECK(EMBED_LOAD_SEC > 0.45f && EMBED_LOAD_SEC < 0.6f);
     {   /* data source: the config value wins, else the card's default, else none (a ROM key) */
         CHECK(strcmp(Embed_DataSource("repos/x", "saves/y"), "repos/x") == 0);
         CHECK(strcmp(Embed_DataSource("", "saves/y"), "saves/y") == 0);

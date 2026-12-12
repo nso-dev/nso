@@ -19,7 +19,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define REWIND_REF_FPS 59.7f
+#define REWIND_REF_FPS 46.0f     /* the reference's 59.7 fps table played 30% slower: the open / close pace of the Switch Online clip (30 fps) */
 #define REWIND_F0 86          /* first table frame (idle look) */
 #define REWIND_FHOLD 103      /* the hold ends here; released: play on to the end */
 #define REWIND_FLAST 111      /* last table frame (idle look again) */
