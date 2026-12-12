@@ -1954,7 +1954,7 @@ static void Embed_SetMenu(bool open)
     if (!embed.external || embed.externalSlots)
         for (int i = 0; i < EMBED_SLOTS; i++) Embed_ScanSlot(i);
     if (embed.audio) PauseAudioStream(embed.stream);
-    Sfx_Play(SFX_AUDIO);
+    Sfx_Play(SFX_MENU_OPEN);   /* the Switch Online menu-open sound (was audio.ogg; restore to revert) */
 }
 
 static bool Embed_MenuItemAvailable(int item)
@@ -2005,12 +2005,12 @@ static void Embed_SlotsInput(bool gp)
     }
     if ((IsKeyPressed(KEY_UP) || (gp && IsGamepadButtonPressed(nsoNavPad, GAMEPAD_BUTTON_LEFT_FACE_UP)) || embed.navY < 0) && embed.slotSel > 0) {
         embed.slotSel--;
-        Sfx_Play(SFX_NAVIGATE);
+        Sfx_Play(SFX_MENU_TICK);
     }
     if ((IsKeyPressed(KEY_DOWN) || (gp && IsGamepadButtonPressed(nsoNavPad, GAMEPAD_BUTTON_LEFT_FACE_DOWN)) || embed.navY > 0)
         && embed.slotSel + 1 < EMBED_SLOTS) {
         embed.slotSel++;
-        Sfx_Play(SFX_NAVIGATE);
+        Sfx_Play(SFX_MENU_TICK);
     }
     if (!(IsKeyPressed(KEY_A) || Embed_MenuConfirmPressed())) return;
     Sfx_Play(load && embed.slotTime[embed.slotSel] ? SFX_GAME_OPEN : SFX_CLICK);   /* loading: the game-launch chime */
@@ -2036,7 +2036,7 @@ static void Embed_CrtOpenScreen(void)
     embed.crtRepT = 0.0f;
     embed.crtHold = 0.0f;
     embed.crtHoldDone = true;   /* until the key that opened it is let go */
-    Sfx_Play(SFX_CLICK);
+    Sfx_Play(SFX_MENU_ENTER);
 }
 
 static void Embed_CrtLeave(void)
@@ -2056,7 +2056,7 @@ static void Embed_CrtStep(int dir)
     int next = CrtStep_Clamp(cur + dir);
     if (next == cur) return;
     embed.crtSteps[param] = (signed char)next;
-    Sfx_Play(SFX_NAVIGATE);
+    Sfx_Play(SFX_MENU_TICK);
 }
 
 static void Embed_CrtInput(float dt, bool gp, bool end)
@@ -2064,12 +2064,12 @@ static void Embed_CrtInput(float dt, bool gp, bool end)
     if (IsKeyPressed(KEY_B) || Embed_MenuBackPressed() || end) { Embed_CrtLeave(); return; }
     if (IsKeyPressed(KEY_UP) || (gp && IsGamepadButtonPressed(nsoNavPad, GAMEPAD_BUTTON_LEFT_FACE_UP)) || embed.navY < 0) {
         embed.crtSel = (embed.crtSel + EMBED_CRT_ROWS - 1) % EMBED_CRT_ROWS;
-        Sfx_Play(SFX_NAVIGATE);
+        Sfx_Play(SFX_MENU_TICK);
         embed.crtHold = 0.0f;
     }
     if (IsKeyPressed(KEY_DOWN) || (gp && IsGamepadButtonPressed(nsoNavPad, GAMEPAD_BUTTON_LEFT_FACE_DOWN)) || embed.navY > 0) {
         embed.crtSel = (embed.crtSel + 1) % EMBED_CRT_ROWS;
-        Sfx_Play(SFX_NAVIGATE);
+        Sfx_Play(SFX_MENU_TICK);
         embed.crtHold = 0.0f;
     }
     /* Left / Right: one step per press, then auto-repeat while held */
@@ -2214,7 +2214,7 @@ static void Embed_PortsetOpenScreen(void)
     embed.portsetHold = 0.0f;
     embed.portsetHoldDone = true;
     Embed_PortsetFollow();
-    Sfx_Play(SFX_CLICK);
+    Sfx_Play(SFX_MENU_ENTER);
 }
 
 static void Embed_PortsetLeave(void)
@@ -2232,7 +2232,7 @@ static void Embed_PortsetStep(int dir)
     Portset_SyncWide(t, Embed_PsGetI, Embed_PsGetF, Embed_PsSetI);   /* the port's widescreen switch */
     Embed_PsSave();
     Embed_PortsetClampSel();
-    Sfx_Play(SFX_NAVIGATE);
+    Sfx_Play(SFX_MENU_TICK);
 }
 
 static void Embed_PortsetInput(float dt, bool gp, bool end)
@@ -2243,13 +2243,13 @@ static void Embed_PortsetInput(float dt, bool gp, bool end)
     if (IsKeyPressed(KEY_B) || Embed_MenuBackPressed() || end) { Embed_PortsetLeave(); return; }
     if (IsKeyPressed(KEY_UP) || (gp && IsGamepadButtonPressed(nsoNavPad, GAMEPAD_BUTTON_LEFT_FACE_UP)) || embed.navY < 0) {
         embed.portsetSel = Embed_PortsetNext(embed.portsetSel, -1);
-        Sfx_Play(SFX_NAVIGATE);
+        Sfx_Play(SFX_MENU_TICK);
         embed.portsetHold = 0.0f;
         Embed_PortsetFollow();
     }
     if (IsKeyPressed(KEY_DOWN) || (gp && IsGamepadButtonPressed(nsoNavPad, GAMEPAD_BUTTON_LEFT_FACE_DOWN)) || embed.navY > 0) {
         embed.portsetSel = Embed_PortsetNext(embed.portsetSel, 1);
-        Sfx_Play(SFX_NAVIGATE);
+        Sfx_Play(SFX_MENU_TICK);
         embed.portsetHold = 0.0f;
         Embed_PortsetFollow();
     }
@@ -2383,11 +2383,11 @@ bool Embed_Update(float dt)
         }
         if (IsKeyPressed(KEY_UP) || (gp && IsGamepadButtonPressed(nsoNavPad, GAMEPAD_BUTTON_LEFT_FACE_UP)) || embed.navY < 0) {
             embed.menuSel = Embed_NextMenuItem(embed.menuSel, -1);
-            Sfx_Play(SFX_NAVIGATE);
+            Sfx_Play(SFX_MENU_TICK);
         }
         if (IsKeyPressed(KEY_DOWN) || (gp && IsGamepadButtonPressed(nsoNavPad, GAMEPAD_BUTTON_LEFT_FACE_DOWN)) || embed.navY > 0) {
             embed.menuSel = Embed_NextMenuItem(embed.menuSel, 1);
-            Sfx_Play(SFX_NAVIGATE);
+            Sfx_Play(SFX_MENU_TICK);
         }
         bool slots = embed.menuSel == EMBED_MENU_LOAD || embed.menuSel == EMBED_MENU_SAVE;
         bool right = IsKeyPressed(KEY_RIGHT) || (gp && IsGamepadButtonPressed(nsoNavPad, GAMEPAD_BUTTON_LEFT_FACE_RIGHT)) || embed.navX > 0;
@@ -2397,7 +2397,7 @@ bool Embed_Update(float dt)
         } else if (embed.menuSel == EMBED_MENU_PORTSET && (ok || right)) {
             Embed_PortsetOpenScreen();
         } else if (slots && Embed_MenuItemAvailable(embed.menuSel) && (ok || right)) {
-            if (embed.stateDir[0]) { embed.slotsFocus = true; embed.slotSel = 0; Sfx_Play(SFX_CLICK); }
+            if (embed.stateDir[0]) { embed.slotsFocus = true; embed.slotSel = 0; Sfx_Play(SFX_MENU_ENTER); }
         } else if (ok) {
             Sfx_Play(SFX_CLICK);
             if (embed.menuSel == EMBED_MENU_QUIT) embed.quitting = true;
