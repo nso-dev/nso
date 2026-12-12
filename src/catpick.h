@@ -16,16 +16,21 @@ static inline int CatPick_IsPort(const GameEntry *g)
     return 0;
 }
 
-static inline const GameEntry *CatPick_Best(const GameEntry *rows, int n, const char *name)
+/* norm[i] = Gs_Norm of rows[i].title (256 bytes each), or NULL: a caller that looks many names up in
+ * the same rows makes it once instead of Gs_MatchScore normalizing every title on every call. */
+static inline const GameEntry *CatPick_BestNorm(const GameEntry *rows, int n, const char *name,
+                                                const char (*norm)[256])
 {
     const GameEntry *best = NULL;
+    char nameNorm[256];
     int bestScore = 0, bestPri = -1;
     if (!rows || !name || !name[0]) return NULL;
+    Gs_Norm(name, nameNorm, sizeof(nameNorm));
     for (int i = 0; i < n; i++) {
         const GameEntry *e = &rows[i];
         int score, pri = 0, exact, bestExact;
         if (!e->title || !e->title[0]) continue;
-        score = Gs_MatchScore(name, e->title);
+        score = norm ? Gs_MatchScoreNorm(nameNorm, norm[i]) : Gs_MatchScore(name, e->title);
         if (score < 500) continue;
         if (e->rom && e->rom[0]) pri += 2;
         if (CatPick_IsPort(e)) pri += 2;
@@ -40,6 +45,11 @@ static inline const GameEntry *CatPick_Best(const GameEntry *rows, int n, const 
         }
     }
     return best;
+}
+
+static inline const GameEntry *CatPick_Best(const GameEntry *rows, int n, const char *name)
+{
+    return CatPick_BestNorm(rows, n, name, NULL);
 }
 
 #endif /* NSO_CATPICK_H */

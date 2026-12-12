@@ -66,6 +66,8 @@ void Gs_Norm(const char *s, char *dst, size_t n);
  * better (same name > one name starts the other > same letters inside > same
  * first three words). */
 int Gs_MatchScore(const char *romBase, const char *title);
+/* The same for two names already made by Gs_Norm. */
+int Gs_MatchScoreNorm(const char *a, const char *b);
 /* Catalog index for each ROM (out[r], -1 = none). Best score wins; on a tie a
  * title no earlier ROM took is preferred, then the one sharing more tag words
  * ("Namco", "Tengen"). */
@@ -238,11 +240,17 @@ static int Gs_CommonWords(const char *a, const char *b, bool *aAll, bool *bAll)
 
 int Gs_MatchScore(const char *romBase, const char *title)
 {
-    char a[256], b[256], sa[256], sb[256];
-    bool aAll, bAll;
-    int common;
+    char a[256], b[256];
     Gs_Norm(romBase, a, sizeof(a));
     Gs_Norm(title, b, sizeof(b));
+    return Gs_MatchScoreNorm(a, b);
+}
+
+int Gs_MatchScoreNorm(const char *a, const char *b)
+{
+    char sa[256], sb[256];
+    bool aAll, bAll;
+    int common;
     if (!a[0] || !b[0]) return 0;
     Gs_Squash(a, sa, sizeof(sa));
     Gs_Squash(b, sb, sizeof(sb));
