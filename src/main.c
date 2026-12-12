@@ -206,7 +206,7 @@ static int currentSystem = 0;
 
 /* Systems menu: plain gray backdrop, cards in a centred W/2 x H/2 box. */
 static const Color MENU_BG = { 28, 28, 28, 255 };
-static const float MENU_CARD_ROUNDNESS = 0.10f;
+static const float MENU_CARD_ROUNDNESS = 0.13f;   /* Switch 2 tiles: ~6.5% corner radius */
 
 typedef struct {
     int screenW;
@@ -2317,7 +2317,7 @@ static Color MenuBarRingGrad(float ang)
     return MenuBarRingSaturate(col, 1.15f);
 }
 
-static void DrawMenuBarCursor(Vector2 c, float diam, float ringW)
+static void DrawMenuBarCursor(Vector2 c, float diam, float ringW, float scale, float alpha)
 {
     float pad = 2.0f;
     float side = diam + 2.0f * pad;
@@ -2362,9 +2362,9 @@ static void DrawMenuBarCursor(Vector2 c, float diam, float ringW)
      * textured draws in the same frame (icons, label, HUD) invisible. */
     DrawTexturePro(menuBarCursorTex,
                    (Rectangle){ 0, 0, (float)size, (float)size },
-                   (Rectangle){ c.x - (float)size * 0.5f, c.y - (float)size * 0.5f,
-                                (float)size, (float)size },
-                   (Vector2){ 0, 0 }, 0.0f, WHITE);
+                   (Rectangle){ c.x - (float)size * scale * 0.5f, c.y - (float)size * scale * 0.5f,
+                                (float)size * scale, (float)size * scale },
+                   (Vector2){ 0, 0 }, 0.0f, Fade(WHITE, alpha));
 }
 
 /* Rounded-rect outline around the selected system tile. Same pastel
@@ -2477,9 +2477,9 @@ static bool SysCursorTex_Ensure(float card, float radius, float inner, float out
     return true;
 }
 
-static void DrawMenuSelectRing(Rectangle tile, float radius, float gapT, float ringT)
+static void DrawMenuSelectRing(Rectangle tile, float radius, float gapT, float ringT, float scale, float alpha)
 {
-    float inner, outer, ang0, sz;
+    float inner, outer, ang0, sz, dz;
     int i;
 
     if (radius <= 0.0f || gapT <= 0.0f || ringT <= 0.0f) return;
@@ -2500,11 +2500,12 @@ static void DrawMenuSelectRing(Rectangle tile, float radius, float gapT, float r
     }
     UpdateTexture(sysCursorTex, sysCursorPix);
     sz = (float)sysCursorSize;
+    dz = sz * scale;   /* the lift / dip scales the baked ring, no re-bake per frame */
     DrawTexturePro(sysCursorTex,
                    (Rectangle){ 0, 0, sz, sz },
-                   (Rectangle){ tile.x + (tile.width - sz) * 0.5f,
-                                tile.y + (tile.height - sz) * 0.5f, sz, sz },
-                   (Vector2){ 0, 0 }, 0.0f, WHITE);
+                   (Rectangle){ tile.x + (tile.width - dz) * 0.5f,
+                                tile.y + (tile.height - dz) * 0.5f, dz, dz },
+                   (Vector2){ 0, 0 }, 0.0f, Fade(WHITE, alpha));
 }
 
 /* Draw the systems menu shifted by offsetX (used by the mosaic slide). The cards and the
@@ -2535,18 +2536,19 @@ static bool favNerdLoaded;
 static bool hideNerdLoaded;
 
 
-/* Fixed Switch-home carousel (1920x1080), measured from a 4K capture and halved.
- * Tile size, gap and row y do not depend on SYSTEM_COUNT. The group is centred
- * horizontally (odd count: middle tile at screen centre; even count: screen
- * centre in the gap between the two middle tiles). If the row is wider than
- * the screen, its offset moves linearly with the selection so the first and
- * last tiles end with a margin to the screen edge. */
+/* Switch 2 home carousel (1920x1080), tile size, gap and row y measured from a 4K capture and halved.
+ * Like the Switch 2 row, the tiles start at the left (SYS_ROW_LEFT), not centred, and empty slots fill
+ * the rest of the row. The cursor moves freely over the visible tiles; the row only pans (ease-out)
+ * when the focused tile would come closer than the edge margin to either side of the screen. */
 typedef struct { float x0, y, card, gap; } SystemRowLayout;
 
 static const float SYS_TILE           = 386.0f;
 static const float SYS_TILE_GAP       =  20.0f;
 static const float SYS_TILE_Y         = 300.0f;
-static const float SYS_ROW_SCROLL_SEC  = 15.0f / 60.0f;  /* same settle as the grid page slide */
+static const float SYS_ROW_LEFT       = 164.0f;   /* tile 0's left edge at rest */
+static const float SYS_ROW_EDGE_L     = 112.0f;   /* the focused tile stays this far from the left edge... */
+static const float SYS_ROW_EDGE_R     = 112.0f;   /* ...and from the right edge (the row pans to keep it) */
+static const float SYS_ROW_SCROLL_SEC = 0.30f;    /* edge pan, ease-out */
 
 static float sysScrollX    = 0.0f;   /* 1920-space x of tile 0 */
 static float sysScrollFrom = 0.0f;
@@ -2558,48 +2560,35 @@ static float StatusHudK(float sw, float sh);
 
 static float SystemRowScrollTarget(void)
 {
-    int n = SYSTEM_COUNT;
     float pitch = SYS_TILE + SYS_TILE_GAP;
-    float rowW = (float)n * SYS_TILE + (float)(n > 0 ? n - 1 : 0) * SYS_TILE_GAP;
-    float s = (1920.0f - rowW) * 0.5f;
-    if (rowW > 1920.0f && n > 1) {
-        /* Wider than the screen: every move slides the row a bit, from the
-         * first tile at the left margin to the last at the right margin. The
-         * margin is one gap plus the selection ring's reach. */
-        float gapT, ringT, m, first, last, u;
-        MenuSelectRingParams(SYS_TILE, &gapT, &ringT);
-        m = SYS_TILE_GAP + gapT + ringT;
-        first = m;
-        last = 1920.0f - m - (float)(n - 1) * pitch - SYS_TILE;
-        u = (float)currentSystem / (float)(n - 1);
-        if (u < 0.0f) u = 0.0f;
-        if (u > 1.0f) u = 1.0f;
-        s = first + (last - first) * u;
-    }
+    float s = sysScrollInited ? sysScrollTo : SYS_ROW_LEFT;
+    float x = s + (float)currentSystem * pitch;
+    if (x < SYS_ROW_EDGE_L) s = SYS_ROW_EDGE_L - (float)currentSystem * pitch;
+    if (x + SYS_TILE > 1920.0f - SYS_ROW_EDGE_R) s = 1920.0f - SYS_ROW_EDGE_R - SYS_TILE - (float)currentSystem * pitch;
+    if (s > SYS_ROW_LEFT) s = SYS_ROW_LEFT;   /* never past the resting start */
     return s;
 }
 
-static float SystemRowEase(float u)
+static float HomeEaseOut(float u)
 {
+    float t;
     if (u <= 0.0f) return 0.0f;
     if (u >= 1.0f) return 1.0f;
-    if (u < 0.5f) return 4.0f * u * u * u;
-    {
-        float t = -2.0f * u + 2.0f;
-        return 1.0f - t * t * t * 0.5f;
-    }
+    t = 1.0f - u;
+    return 1.0f - t * t * t;
 }
 
 static void SystemRow_Update(float dt)
 {
-    float target = SystemRowScrollTarget();
+    float target;
     if (!sysScrollInited) {
-        sysScrollX = sysScrollFrom = sysScrollTo = target;
+        sysScrollX = sysScrollFrom = sysScrollTo = SystemRowScrollTarget();
         sysScrollT = 1.0f;
         sysScrollInited = true;
         return;
     }
-    if (fabsf(target - sysScrollTo) > 0.5f) {
+    target = SystemRowScrollTarget();
+    if (fabsf(target - sysScrollTo) > 0.5f) {   /* retarget from where the row is now */
         sysScrollFrom = sysScrollX;
         sysScrollTo = target;
         sysScrollT = 0.0f;
@@ -2610,8 +2599,7 @@ static void SystemRow_Update(float dt)
             sysScrollT = 1.0f;
             sysScrollX = sysScrollTo;
         } else {
-            sysScrollX = sysScrollFrom
-                       + (sysScrollTo - sysScrollFrom) * SystemRowEase(sysScrollT);
+            sysScrollX = sysScrollFrom + (sysScrollTo - sysScrollFrom) * HomeEaseOut(sysScrollT);
         }
     }
 }
@@ -2633,11 +2621,14 @@ static SystemRowLayout SystemRow(float sw, float sh) {
     };
 }
 
-/* Geometry of system tile i in DrawSystemMenu (offsetX 0). */
+/* Geometry of system tile i in DrawSystemMenu (offsetX 0), with its focus lift / press dip. */
+static float SystemTileScale(int i);
 static Rectangle SystemTileRect(int i, float *radius) {
     SystemRowLayout L = SystemRow((float)GetScreenWidth(), (float)GetScreenHeight());
-    if (radius) *radius = L.card * MENU_CARD_ROUNDNESS * 0.5f;
-    return (Rectangle){ L.x0 + (float)i * (L.card + L.gap), L.y, L.card, L.card };
+    float s = SystemTileScale(i), c = L.card * s;
+    float x = L.x0 + (float)i * (L.card + L.gap) - (c - L.card) * 0.5f;
+    if (radius) *radius = c * MENU_CARD_ROUNDNESS * 0.5f;
+    return (Rectangle){ x, L.y - (c - L.card) * 0.5f, c, c };
 }
 
 /* Switch-home HUD on the system carousel only. Layout is 1:1 at 1920x1080
@@ -3037,6 +3028,94 @@ static const float MENU_BAR_END_PAD = 5.0f;      /* circle edge to bar end, px a
 static const float MENU_BAR_CIRCLE_GAP = 20.0f;  /* gap between cursor circles, px at 1920 */
 static const float MENU_BAR_SCALE = 0.85f;
 
+/* Home motion (Switch 2): the tile ring glides between tiles, the focused tile lifts a little and
+ * dips on A, its name fades/slides in above it, the dock cursor glides between icons and scales in
+ * when focus moves down from the row, and the Power dialog zooms in/out. Input never waits on these. */
+static const float SYS_RING_GLIDE_SEC = 0.13f;
+static const float SYS_FOCUS_LIFT     = 0.025f;   /* focused tile scale: 1 + this */
+static const float SYS_PRESS_SEC      = 0.16f;
+static const float SYS_PRESS_DIP      = 0.04f;
+static const float HOME_TITLE_SEC     = 0.18f;
+static const float HOME_FOCUS_SWAP_SEC = 0.12f;   /* ring <-> dock cursor fade */
+static const float POWER_DLG_SEC      = 0.16f;
+static const Color SYS_SLOT_EMPTY     = { 38, 38, 38, 255 };   /* the row's empty slots */
+
+static float sysRingI, sysRingFrom, sysRingTo, sysRingT = 1.0f;
+static bool sysRingInited;
+static float sysFocus[sizeof(systems) / sizeof(systems[0])];
+static float sysPressT = 1.0f;
+static int sysTitleIdx = -1;
+static float sysTitleT = 1.0f;
+static float sysRowFocusA = 1.0f;     /* 1 = the row has focus (ring + title shown) */
+static float barFocusA = 0.0f;        /* 1 = the dock has focus */
+static float barCurI, barCurFrom, barCurTo, barCurT = 1.0f;
+static int barPrevFocus = -1;
+static float barIconF[MENU_BAR_ICON_COUNT];
+static float barLabelT = 1.0f;
+static float powerDlgA = 0.0f;
+
+static void HomeApproach(float *v, float target, float sec, float dt)
+{
+    float step = (sec > 0.0f) ? dt / sec : 1.0f;
+    if (*v < target) { *v += step; if (*v > target) *v = target; }
+    else if (*v > target) { *v -= step; if (*v < target) *v = target; }
+}
+
+static void HomeGlide(float *cur, float *from, float *to, float *t, float want, float sec, float dt)
+{
+    if (want != *to) { *from = *cur; *to = want; *t = 0.0f; }
+    if (*t < 1.0f) {
+        *t += dt / sec;
+        if (*t > 1.0f) *t = 1.0f;
+        *cur = *from + (*to - *from) * HomeEaseOut(*t);
+    }
+}
+
+static void HomeAnim_Press(void) { sysPressT = 0.0f; }
+
+static void HomeAnim_Update(float dt)
+{
+    bool row = menuBarFocus < 0;
+    if (!sysRingInited) {
+        sysRingI = sysRingFrom = sysRingTo = (float)currentSystem;
+        sysRingT = 1.0f;
+        sysTitleIdx = currentSystem;
+        sysRingInited = true;
+    }
+    HomeGlide(&sysRingI, &sysRingFrom, &sysRingTo, &sysRingT, (float)currentSystem, SYS_RING_GLIDE_SEC, dt);
+    for (int i = 0; i < SYSTEM_COUNT; i++)
+        HomeApproach(&sysFocus[i], (row && i == currentSystem) ? 1.0f : 0.0f, 0.14f, dt);
+    if (sysPressT < 1.0f) { sysPressT += dt / SYS_PRESS_SEC; if (sysPressT > 1.0f) sysPressT = 1.0f; }
+    if (sysTitleIdx != currentSystem) { sysTitleIdx = currentSystem; sysTitleT = 0.0f; }
+    if (sysTitleT < 1.0f) { sysTitleT += dt / HOME_TITLE_SEC; if (sysTitleT > 1.0f) sysTitleT = 1.0f; }
+    HomeApproach(&sysRowFocusA, row ? 1.0f : 0.0f, HOME_FOCUS_SWAP_SEC, dt);
+    HomeApproach(&barFocusA, row ? 0.0f : 1.0f, HOME_FOCUS_SWAP_SEC, dt);
+    if (!row) {
+        if (barPrevFocus < 0) {   /* coming down from the row: the cursor appears on the icon, no glide */
+            barCurI = barCurFrom = barCurTo = (float)menuBarFocus;
+            barCurT = 1.0f;
+            barLabelT = 0.0f;
+        } else if (barPrevFocus != menuBarFocus) {
+            barLabelT = 0.0f;
+        }
+        HomeGlide(&barCurI, &barCurFrom, &barCurTo, &barCurT, (float)menuBarFocus, SYS_RING_GLIDE_SEC, dt);
+    }
+    if (barLabelT < 1.0f) { barLabelT += dt / HOME_TITLE_SEC; if (barLabelT > 1.0f) barLabelT = 1.0f; }
+    barPrevFocus = menuBarFocus;
+    for (int i = 0; i < MENU_BAR_ICON_COUNT; i++)
+        HomeApproach(&barIconF[i], (menuBarFocus == i) ? 1.0f : 0.0f, 0.14f, dt);
+    HomeApproach(&powerDlgA, powerDialogOpen ? 1.0f : 0.0f, POWER_DLG_SEC, dt);
+}
+
+static float SystemTileScale(int i)
+{
+    float s;
+    if (i < 0 || i >= SYSTEM_COUNT) return 1.0f;
+    s = 1.0f + SYS_FOCUS_LIFT * HomeEaseOut(sysFocus[i]);
+    if (i == currentSystem && sysPressT < 1.0f) s *= 1.0f - SYS_PRESS_DIP * sinf(sysPressT * 3.14159265f);
+    return s;
+}
+
 static void DrawSystemMenuBar(float offsetX, float sw, float sh, SystemRowLayout L)
 {
     const float kHud = StatusHudK(sw, sh);
@@ -3073,23 +3152,29 @@ static void DrawSystemMenuBar(float offsetX, float sw, float sh, SystemRowLayout
     if (!menuBarFontLoaded) return;
     {
         float ringW = diam * MENU_BAR_CURSOR_RING + MENU_BAR_CURSOR_RING_ADD * kHud;
-        for (int i = 0; i < MENU_BAR_ICON_COUNT; i++) {
+        float fa = HomeEaseOut(barFocusA);
+        for (int i = 0; i < MENU_BAR_ICON_COUNT; i++) {   /* the halo of a waiting update, under everything */
             float cx = firstCx + (float)i * span;
-            bool sel = (menuBarFocus == i);
-            bool glow = (i == MENU_BAR_DL && Update_Glow());
-            Vector2 m;
-            if (glow) {   /* an update is waiting: a soft, slowly breathing halo behind the download icon */
+            if (i == MENU_BAR_DL && Update_Glow()) {   /* a soft, slowly breathing halo behind the download icon */
                 float pulse = 0.5f + 0.5f * sinf((float)GetTime() * 2.2f);
                 for (int g = 6; g >= 1; g--)
                     DrawCircleV((Vector2){ cx, midY }, diam * (0.47f + 0.075f * (float)g * (0.85f + 0.15f * pulse)),
                                 Fade(MENU_BAR_LABEL_COL, (0.035f + 0.05f * pulse) * (float)(7 - g) / 6.0f));
             }
-            if (sel) {
-                DrawMenuBarCursor((Vector2){ cx, midY }, diam, ringW);
-            }
-            m = StatusMeasureCp(menuBarFont, cps[i], icon);
-            StatusDrawCp(menuBarFont, cps[i], cx - m.x * 0.5f, midY, icon,
-                         (sel || glow) ? WHITE : MENU_BAR_ICON_COL);
+        }
+        if (fa > 0.001f)   /* the cursor glides between icons and scales in when focus comes down */
+            DrawMenuBarCursor((Vector2){ firstCx + barCurI * span, midY }, diam, ringW, 0.86f + 0.14f * fa, fa);
+        for (int i = 0; i < MENU_BAR_ICON_COUNT; i++) {
+            float cx = firstCx + (float)i * span;
+            bool sel = (menuBarFocus == i);
+            bool glow = (i == MENU_BAR_DL && Update_Glow());
+            float f = HomeEaseOut(barIconF[i]);
+            float isz = icon * (1.0f + 0.06f * f);
+            Color ic = (glow || sel) ? WHITE : MENU_BAR_ICON_COL;
+            Vector2 m;
+            if (!glow) ic = ColorLerp(MENU_BAR_ICON_COL, WHITE, f);
+            m = StatusMeasureCp(menuBarFont, cps[i], isz);
+            StatusDrawCp(menuBarFont, cps[i], cx - m.x * 0.5f, midY, isz, ic);
             if (i == MENU_BAR_DL && (Update_Glow() || GetTime() < updFailUntil)) {
                 /* the legend above the icon, always on while an update waits (no need to select it) */
                 char note[96];
@@ -3106,13 +3191,14 @@ static void DrawSystemMenuBar(float offsetX, float sw, float sh, SystemRowLayout
                     DrawTextEx(textFont, note, (Vector2){ nx, ny }, nfs, 0.0f, Fade(MENU_BAR_LABEL_COL, a));
                 }
             }
-            if (sel) {
+            if (sel) {   /* the focused icon's name floats under it, fading/rising in on each move */
                 const char *lab = T(i == MENU_BAR_PWR ? S_BAR_SHUTDOWN : i == MENU_BAR_CTL ? S_BAR_CONTROLLERS : S_BAR_DOWNLOADS);
-                float lfs = 36.0f * kHud;
+                float lfs = 36.0f * kHud, u = HomeEaseOut(barLabelT);
                 Vector2 lm = MeasureTextEx(textFont, lab, lfs, 0.0f);
-                float ly = midY + diam * 0.5f + 10.0f * kHud;
-                DrawTextEx(textFont, lab, (Vector2){ cx - lm.x * 0.5f, ly }, lfs, 0.0f,
-                           MENU_BAR_LABEL_COL);
+                float ly = midY + diam * 0.5f + 10.0f * kHud + (1.0f - u) * 6.0f * kHud;
+                float lx = fminf(fmaxf(cx - lm.x * 0.5f, offsetX + 24.0f * kHud), offsetX + sw - 24.0f * kHud - lm.x);
+                DrawTextEx(textFont, lab, (Vector2){ lx, ly }, lfs, 0.0f,
+                           Fade(MENU_BAR_LABEL_COL, u * fa));
             }
         }
     }
@@ -3122,13 +3208,14 @@ static void DrawPowerDialog(float sw, float sh)
 {
     const float k = StatusHudK(sw, sh);
     Font font = (slotFont.texture.id != 0) ? slotFont : GetFontDefault();
-    const float fs = 44.0f * k, rowH = 72.0f * k, pad = 28.0f * k;
-    const float pw = 560.0f * k, ph = pad * 2.0f + rowH * 3.0f;
+    const float a = HomeEaseOut(powerDlgA), z = 0.94f + 0.06f * a;   /* zoom + fade in/out */
+    const float fs = 44.0f * k * z, rowH = 72.0f * k * z, pad = 28.0f * k * z;
+    const float pw = 560.0f * k * z, ph = pad * 2.0f + rowH * 3.0f;
     float px = (sw - pw) * 0.5f, py = (sh - ph) * 0.5f;
     static const StrId labels[3] = { S_PWR_SHUTDOWN, S_PWR_CLOSE, S_PWR_CANCEL };
 
-    DrawRectangle(0, 0, (int)sw, (int)sh, Fade(BLACK, 0.45f));
-    DrawRectangleRounded((Rectangle){ px, py, pw, ph }, 0.12f, 16, MENU_BG);
+    DrawRectangle(0, 0, (int)sw, (int)sh, Fade(BLACK, 0.45f * a));
+    DrawRectangleRounded((Rectangle){ px, py, pw, ph }, 0.12f, 16, Fade(MENU_BG, a));
     for (int i = 0; i < 3; i++) {
         float y = py + pad + rowH * (float)i;
         bool sel = (powerDialogRow == i);
@@ -3136,11 +3223,11 @@ static void DrawPowerDialog(float sw, float sh)
         Vector2 m;
         if (sel) {
             DrawRectangleRounded((Rectangle){ px + pad * 0.4f, y, pw - pad * 0.8f, rowH },
-                                 0.35f, 12, MENU_BAR_FILL);
+                                 0.35f, 12, Fade(MENU_BAR_FILL, a));
         }
         m = MeasureTextEx(font, s, fs, 0.0f);
         DrawTextEx(font, s, (Vector2){ px + (pw - m.x) * 0.5f, y + (rowH - m.y) * 0.5f },
-                   fs, 0.0f, sel ? WHITE : MENU_BAR_ICON_COL);
+                   fs, 0.0f, Fade(sel ? WHITE : MENU_BAR_ICON_COL, a));
     }
 }
 
@@ -3187,46 +3274,54 @@ static void DrawSystemCardArt(const PlatformEntry *p, Rectangle dst, float r, Co
                    (Vector2){ 0 }, 0.0f, tint);
 }
 
+static void DrawSystemTileBody(const PlatformEntry *p, Rectangle dst, float r);
+
 static void DrawSystemMenu(float offsetX) {
     float sw = (float)GetScreenWidth();
     float sh = (float)GetScreenHeight();
     DrawRectangleRec((Rectangle){ offsetX, 0.0f, sw, sh }, MENU_BG);
 
     SystemRowLayout L = SystemRow(sw, sh);
-    float gap = L.gap, card = L.card;
+    float gap = L.gap, card = L.card, pitch = card + gap;
     float x0 = offsetX + L.x0, y = L.y;
     float r = card * MENU_CARD_ROUNDNESS * 0.5f; /* corner radius in px */
+    float k = StatusHudK(sw, sh);
 
+    /* Empty slots fill the rest of the row, as on the Switch 2 home. */
+    for (int i = SYSTEM_COUNT; i < SYSTEM_COUNT + 16; i++) {
+        float x = x0 + (float)i * pitch;
+        if (x >= offsetX + sw) break;
+        DrawRectangleRounded((Rectangle){ x, y, card, card }, MENU_CARD_ROUNDNESS, 32, SYS_SLOT_EMPTY);
+    }
     for (int i = 0; i < SYSTEM_COUNT; i++) {
-        const PlatformEntry *p = systems[i].platform;
-        Rectangle dst = { x0 + (float)i * (card + gap), y, card, card };
+        float s = SystemTileScale(i), c = card * s;
+        Rectangle dst = { x0 + (float)i * pitch - (c - card) * 0.5f, y - (c - card) * 0.5f, c, c };
+        if (dst.x > offsetX + sw || dst.x + c < offsetX) continue;
+        DrawSystemTileBody(systems[i].platform, dst, r * s);
+    }
 
-        /* No system art (not shipped in the repo): grey card + system name. */
-        DrawRectangleRounded(dst, MENU_CARD_ROUNDNESS, 16,
-                             p->texture.id != 0 ? p->bg : GetColor(0x3A3A3AFF));
-        if (p->texture.id == 0 && slotFont.texture.id != 0 && p->name) {
-            float fs = card * 0.16f;
-            Vector2 m = MeasureTextEx(slotFont, p->name, fs, 1.0f);
-            if (m.x > card * 0.9f) { fs *= card * 0.9f / m.x; m = MeasureTextEx(slotFont, p->name, fs, 1.0f); }
-            DrawTextEx(slotFont, p->name, (Vector2){ dst.x + (card - m.x) * 0.5f, dst.y + (card - m.y) * 0.5f },
-                       fs, 1.0f, LIGHTGRAY);
-        }
+    /* The ring glides between tiles (sysRingI) and fades over to the dock cursor when the dock has focus. */
+    if (sysRowFocusA > 0.001f && SYSTEM_COUNT > 0) {
+        float gapT, ringT, a = HomeEaseOut(sysRowFocusA), s = SystemTileScale(currentSystem);
+        float ringX = x0 + sysRingI * pitch;
+        MenuSelectRingParams(card, &gapT, &ringT);
+        DrawMenuSelectRing((Rectangle){ ringX, y, card, card }, r, gapT, ringT, s * (0.97f + 0.03f * a), a);
 
-        if (p->texture.id != 0)
-            DrawSystemCardArt(p, dst, r, WHITE);
-
-        /* Rounded-rect outline around the tile (dock colors/effects).
-         * Hidden while the dock bar is focused, so only one indicator is on screen. */
-        if (i == currentSystem && menuBarFocus < 0) {
-            float gapT, ringT;
-            MenuSelectRingParams(card, &gapT, &ringT);
-            DrawMenuSelectRing(dst, r, gapT, ringT);
+        /* The focused system's name floats above it, left-aligned with the ring, kept on screen. */
+        if (slotFont.texture.id != 0 && systems[currentSystem].platform->name) {
+            const char *name = systems[currentSystem].platform->name;
+            float u = HomeEaseOut(sysTitleT), tfs = 36.0f * k;
+            Vector2 m = MeasureTextEx(slotFont, name, tfs, 0.0f);
+            float tx = ringX - (card * s - card) * 0.5f;
+            float ty = y - (card * s - card) * 0.5f - gapT - ringT - 10.0f * k - m.y + (1.0f - u) * 8.0f * k;
+            tx = fminf(fmaxf(tx, offsetX + 24.0f * k), offsetX + sw - 24.0f * k - m.x);
+            DrawTextEx(slotFont, name, (Vector2){ tx, ty }, tfs, 0.0f, Fade(MENU_BAR_LABEL_COL, u * a));
         }
     }
 
     DrawSystemMenuBar(offsetX, sw, sh, L);
     DrawSystemMenuHud(offsetX, sw, sh);
-    if (powerDialogOpen) DrawPowerDialog(sw, sh);
+    if (powerDialogOpen || powerDlgA > 0.001f) DrawPowerDialog(sw, sh);
     Ctl_DrawSmooth(sw, sh);   /* draws while open and while its close animation runs */
     Upd_DrawSmooth(sw, sh);
 }
@@ -8525,7 +8620,7 @@ static bool EnterFalloff_Ensure(void)
 static void DrawSystemTileBody(const PlatformEntry *p, Rectangle dst, float r)
 {
     Color bg = (p && p->texture.id != 0) ? p->bg : GetColor(0x3A3A3AFF);
-    DrawRectangleRounded(dst, MENU_CARD_ROUNDNESS, 16, bg);
+    DrawRectangleRounded(dst, MENU_CARD_ROUNDNESS, 32, bg);
     if (p && p->texture.id == 0 && slotFont.texture.id != 0 && p->name) {
         float fs = dst.width * 0.16f;
         Vector2 m = MeasureTextEx(slotFont, p->name, fs, 1.0f);
@@ -9740,8 +9835,22 @@ int main(int argc, char **argv) {
         /* Debug: NSO_SCREENSHOT=<path> focuses the dock (download icon) after
          * the intro fade; the capture itself happens just before EndDrawing. */
         if (getenv("NSO_SCREENSHOT") && getenv("NSO_SCREENSHOT")[0]
-            && currentState == SYSTEMS && introFrames >= FPS && menuBarFocus < 0) {
+            && currentState == SYSTEMS && introFrames >= FPS && menuBarFocus < 0 && !getenv("NSO_HOME_FOCUS")) {
             menuBarFocus = 0;
+        }
+        {   /* Debug: NSO_HOME_FOCUS=<n> focuses system tile n, bar:<i> dock icon i, after the intro (home captures) */
+            static bool homeAuto = false;
+            const char *hf = getenv("NSO_HOME_FOCUS");
+            if (hf && hf[0] && !homeAuto && currentState == SYSTEMS && introFrames >= FPS) {
+                homeAuto = true;
+                if (strncmp(hf, "bar:", 4) == 0) {
+                    int b = atoi(hf + 4);
+                    if (b >= 0 && b < MENU_BAR_ICON_COUNT) menuBarFocus = b;
+                } else {
+                    int n = atoi(hf);
+                    if (n >= 0 && n < SYSTEM_COUNT) { menuBarFocus = -1; currentSystem = n; }
+                }
+            }
         }
         {   /* Debug: NSO_OPEN_CONTROLLERS=bar focuses the dock's controller icon after the intro;
              * 1 / grip / search / map / teach open the Controllers screen (on that view) */
@@ -9892,6 +10001,7 @@ int main(int argc, char **argv) {
         float dt = GetFrameTime();
         if (dt > 0.05f) dt = 0.05f;
         SystemRow_Update(dt);
+        HomeAnim_Update(dt);
         HideFlip_Update(dt);
         CoverReveal_Update(dt);
         gameCount = ActiveGameCount();
@@ -10187,6 +10297,7 @@ int main(int argc, char **argv) {
                             powerDialogRow = 2;   /* Cancel */
                             Sfx_Play(SFX_CLICK);
                         } else if (menuBarFocus < 0 && ok) {
+                            HomeAnim_Press();
                             Sfx_Play(SFX_CLICK);   /* the selection; the system's jingle follows the transition */
                             StartEnterMosaic();
                         }
@@ -10469,14 +10580,16 @@ int main(int argc, char **argv) {
         {
             const char *shot = getenv("NSO_SCREENSHOT");
             if (shot && shot[0] && currentState == SYSTEMS && introFrames >= FPS
-                && (menuBarFocus == 0 || (getenv("NSO_OPEN_CONTROLLERS") && menuBarFocus == MENU_BAR_CTL))) {
+                && (menuBarFocus == 0 || getenv("NSO_HOME_FOCUS")
+                    || (getenv("NSO_OPEN_CONTROLLERS") && menuBarFocus == MENU_BAR_CTL))) {
                 static int shotFrames = 0;
                 shotFrames++;
                 if (ctlOpen && ctlView == CTL_VIEW_BT) Ctl_BtPoll();
                 /* NSO_SCREENSHOT_FRAMES=<n>: after n frames instead (n=4: a screen mid-way through opening) */
                 const char *sfr = getenv("NSO_SCREENSHOT_FRAMES");
                 int shotAt = sfr && atoi(sfr) > 0 ? atoi(sfr)
-                           : ctlOpen && ctlView == CTL_VIEW_BT ? 8 * FPS : (ctlOpen || getenv("NSO_OPEN_UPDATES")) ? 2 * FPS : 2;
+                           : ctlOpen && ctlView == CTL_VIEW_BT ? 8 * FPS
+                           : (ctlOpen || getenv("NSO_OPEN_UPDATES") || getenv("NSO_HOME_FOCUS")) ? 2 * FPS : 2;
                 if (shotFrames >= shotAt) {   /* a full frame is in the back buffer */
                     rlDrawRenderBatchActive();   /* what is still batched (after an offscreen pass) */
                     TakeScreenshot(shot);
