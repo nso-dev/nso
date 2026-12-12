@@ -1,4 +1,4 @@
-/* portset.h - per-port settings for the pause-menu page under CRT Geometry
+/* portset.h - per-port settings for the pause-menu page under CRT Effect
  * (embed.h). The page copies that menu's layout; this file is only the list,
  * values and visibility: one table per port (Starship, SpaghettiKart, sm64ex), picked by
  * the port's save folder. Values live in the port's own CVars (starship.cfg.json,

@@ -227,7 +227,7 @@ All UI is NSO's. The port supplies mechanisms only.
 ## 8. Display and sound handoff
 
 - NSO places the picture. smbr reports `fb 256x240` and `aspect 4:3`. `Embed_DestRectWindow` treats the aspect as
-  4:3 and fills the window height (1440x1080 in 1920x1080), centred; the port never letterboxes. The CRT Geometry,
+  4:3 and fills the window height (1440x1080 in 1920x1080), centred; the port never letterboxes. The CRT Effect,
   Pixel Perfect and Scanlines options of the system apply to the texture NSO shows: the port must not run its own
   shader or scanline pass.
 - The texture is `TEXTURE_FILTER_POINT`; NSO re-filters it for its own passes.

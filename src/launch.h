@@ -426,7 +426,7 @@ static inline int NsoSplitWords(char *buf, char **words, int max)
  * -<module>.scanlines 90 (90% opacity; nes/snes/md.scanlines is an integer
  * -100 through 100). Off: scanlines 0, so the setting cannot leak. The two
  * are independent (both on is integer scale plus scanlines). Shader is
- * none, or nsocrt (shaders/crtgeom.glsl, the "CRT Geometry" toggle; Mednafen's
+ * none, or nsocrt (shaders/crtgeom.glsl, the "CRT Effect" toggle; Mednafen's
  * own scanlines are then 0: the shader draws its beam lines, see NSO_CRTGEOM_SCAN). Rewinding (Backspace; rewind.h) is on with 600 frames of history. One save-state file name lets NSO address slots, then the
  * ROM (NsoMednafenArgvEx puts extra words, e.g. the controller bindings of padmap.h, just before it). argv[0..] point into buf; returns the word count, 0 if it did not fit. */
 static inline int NsoMednafenArgvEx(const char *module, bool pixel, bool scanlines, bool crtgeom,

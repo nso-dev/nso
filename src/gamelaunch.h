@@ -58,9 +58,10 @@ static void EnsureDirectoryTree(const char *path)
     if (!DirectoryExists(current)) MakeDirectory(current);
 }
 
-/* CRT Geometry fine settings (crtparams.h): a game that runs with the CRT Geometry toggle on gets a session
- * with its own steps (config/crtgeom/<system>/<title slug>.cfg) over the system defaults
- * (config/crtgeom/<system>/_default.cfg). runPath: Mednafen's params file, NULL for in-process games. */
+/* CRT Effect fine settings (crtparams.h): a game that can run it gets a session (even with the effect off, so the
+ * Suspend Menu can switch it) with its own steps (config/crtgeom/<system>/<title slug>.cfg) over the system defaults
+ * (config/crtgeom/<system>/_default.cfg), and its own on / off switch in nso.cfg (crteffect.<system>.<slug>) over
+ * the system's toggle. runPath: Mednafen's params file, NULL for in-process games. */
 static void CrtSessionEnd(void) {
     float stock[CRTP_COUNT];
     for (int i = 0; i < CRTP_COUNT; i++) stock[i] = crtParamInfo[i].def;
@@ -69,9 +70,11 @@ static void CrtSessionEnd(void) {
     CrtGeom_SetVirtualHeight(0.0f);
 }
 
-/* rawFrames: the hosted port draws the frame NSO captures unfiltered, so NSO applies the look to its frozen frame */
-static void CrtSessionBegin(const GameEntry *game, const char *runPath, bool rawFrames) {
-    char slug[128], gamePath[2048], defPath[2048];
+/* rawFrames: the hosted port draws the frame NSO captures unfiltered, so NSO applies the look to its frozen frame.
+ * live: a change of the switch shows at once (in-process games), else on the next launch. Returns whether the
+ * effect is on for the game. */
+static bool CrtSessionBegin(const GameEntry *game, const char *runPath, bool rawFrames, bool live) {
+    char slug[128], gamePath[2048], defPath[2048], cfg[2112], effectKey[160];
     const char *sys = systems[currentSystem].platform->id;
     size_t n = 0;
     for (const char *t = game->title; *t && n + 1 < sizeof(slug); t++) {
@@ -84,9 +87,13 @@ static void CrtSessionBegin(const GameEntry *game, const char *runPath, bool raw
     snprintf(gamePath, sizeof(gamePath), "%s", GetDataPath(TextFormat("config/crtgeom/%s/%s.cfg", sys, n ? slug : "game")));
     snprintf(defPath, sizeof(defPath), "%s", GetDataPath(TextFormat("config/crtgeom/%s/_default.cfg", sys)));
     CrtSession_Begin(gamePath, defPath, runPath);
+    Lang_ConfigPath(cfg, sizeof(cfg));
+    snprintf(effectKey, sizeof(effectKey), "crteffect.%s.%s", sys, n ? slug : "game");
+    CrtSession_SetEffect(cfg, effectKey, sysSettings[currentSystem].crtgeom, live);
     crtSession.rawFrames = rawFrames;
     CrtGeom_SetParams(crtSession.val, crtSession.angleSet);
     CrtGeom_SetVirtualHeight(rawFrames ? 480.0f : 0.0f);
+    return crtSession.on;
 }
 
 /* Is the port's binary built with tools/soh-nsocrt.patch? It carries a marker string. */
@@ -273,7 +280,7 @@ static void LaunchEnv_Session(const GameEntry *game, bool withMenu, bool withSta
     stateLoadPath[0] = '\0';
 }
 
-/* Mednafen: its home and states folder, the pad map words, CRT Geometry, the rewind buffer and the
+/* Mednafen: its home and states folder, the pad map words, CRT Effect, the rewind buffer and the
  * argument list (mednafenArgv points into a static buffer). False when the command line does not fit. */
 static bool LaunchEnv_Mednafen(const GameEntry *game, const char *menuDir, const char *mednafenRom, char *mednafenHome,
                                size_t homeCap, char **mednafenArgv, int argvCap, int *mednafenArgc)
@@ -297,19 +304,19 @@ static bool LaunchEnv_Mednafen(const GameEntry *game, const char *menuDir, const
         padCount = Ctl_MednafenWords(nes ? &PADSYS_NES : &PADSYS_SNES, nes ? &nesPad : &snesPad,
                                      padArgs, sizeof(padArgs), padWords, (int)(sizeof(padWords) / sizeof(padWords[0])));
     }
-    /* CRT Geometry: Mednafen's own OpenGL path runs shaders/crtgeom.glsl ("nsocrt" shader of the patched
+    /* CRT Effect: Mednafen's own OpenGL path runs shaders/crtgeom.glsl ("nsocrt" shader of the patched
      * Mednafen). Its beam scanlines follow the Scanlines toggle (NSO_CRTGEOM_SCAN). */
     char crtShader[1200];
-    bool crt = sysSettings[currentSystem].crtgeom;
     snprintf(crtShader, sizeof(crtShader), "%s", GetDataPath("shaders/crtgeom.glsl"));
-    if (crt && !FileExists(crtShader)) crt = false;
-    NsoSetEnv("NSO_CRTGEOM_SHADER", crt ? crtShader : NULL);
     /* the fine settings: a file the patched Mednafen re-reads whenever it changes (the End menu's
-     * CRT Geometry screen rewrites it while the game is paused) */
+     * CRT Effect screen rewrites it while the game is paused). Its shader is picked at launch: the End menu's
+     * on / off switch is saved for the next one. */
     char crtRun[1260];
     snprintf(crtRun, sizeof(crtRun), "%s/nso-crtgeom.params", mednafenHome);
-    if (crt) CrtSessionBegin(game, crtRun, false);
+    bool crt = false;
+    if (FileExists(crtShader)) crt = CrtSessionBegin(game, crtRun, false, false);
     else CrtSessionEnd();
+    NsoSetEnv("NSO_CRTGEOM_SHADER", crt ? crtShader : NULL);
     NsoSetEnv("NSO_CRTGEOM_PARAMS", crt ? crtRun : NULL);
     NsoSetEnv("NSO_CRTGEOM_SCAN", sysSettings[currentSystem].scanlines ? "1" : "0");
     *mednafenArgc = NsoMednafenArgvEx(game->mednafen, sysSettings[currentSystem].pixel,
@@ -333,7 +340,8 @@ static bool LaunchEnv_Mednafen(const GameEntry *game, const char *menuDir, const
     return true;
 }
 
-/* CRT Geometry inside a port built with tools/soh-nsocrt.patch (it runs the shader in its own renderer). */
+/* CRT Effect inside a port built with tools/soh-nsocrt.patch (it runs the shader in its own renderer, chosen at
+ * launch: the End menu's on / off switch is saved for the next one). */
 static void LaunchEnv_CrtHook(const GameEntry *game, const char *gameDir, const char *menuDir)
 {
     /* A port built with tools/soh-nsocrt.patch runs the shader in its own renderer; its frame for the
@@ -343,6 +351,7 @@ static void LaunchEnv_CrtHook(const GameEntry *game, const char *gameDir, const 
     snprintf(hookBin, sizeof(hookBin), "%s/%s", gameDir, game->binary);
     snprintf(hookRun, sizeof(hookRun), "%s/nso-crtgeom.params", menuDir);
     if (menuDir[0] && FileExists(hookShader) && CrtHookBuilt(hookBin)) {
+        if (!CrtSessionBegin(game, hookRun, true, false)) return;
         if (GameUsesMenuLauncher(game)) {
             /* no bridge of its own: NSO's menu launcher asks the game for plain frames before stopping it */
             char plainFlag[1260], plainAck[1270];
@@ -355,7 +364,6 @@ static void LaunchEnv_CrtHook(const GameEntry *game, const char *gameDir, const 
         NsoSetEnv("NSO_CRTGEOM_SHADER", hookShader);
         NsoSetEnv("NSO_CRTGEOM_SCAN", "1");   /* N64: always with its beam lines (no Scanlines toggle) */
         NsoSetEnv("NSO_CRTGEOM_PARAMS", hookRun);
-        CrtSessionBegin(game, hookRun, true);
     }
 }
 
@@ -444,7 +452,7 @@ NsoProc LaunchGame(const GameEntry *game) {
         && !LaunchEnv_Mednafen(game, menuDir, mednafenRom, mednafenHome, sizeof(mednafenHome), mednafenArgv,
                                (int)(sizeof(mednafenArgv) / sizeof(mednafenArgv[0])), &mednafenArgc))
         return NsoProcNone();
-    if (game->crtHook && !game->mednafen && sysSettings[currentSystem].crtgeom) LaunchEnv_CrtHook(game, gameDir, menuDir);
+    if (game->crtHook && !game->mednafen) LaunchEnv_CrtHook(game, gameDir, menuDir);
     GameEnvSet(game);
 #if !defined(_WIN32)
     /* Rumble off: the game's SDL rumble calls do nothing (src/norumble.c). */
@@ -555,7 +563,7 @@ static bool StartEmbeddedGame(const GameEntry *game) {
         Embed_SetPlayerPads(pads);
     }
     if (GameExitActive()) GameExit_Reset();
-    if (sysSettings[currentSystem].crtgeom && CrtGeom_Ready()) CrtSessionBegin(game, NULL, false);
+    if (CrtGeom_Ready()) CrtSessionBegin(game, NULL, false, true);
     else CrtSessionEnd();
     Embed_UseMenuPadMap();
     /* Rumble: NSO plays the module's motor (n64pad.h); AeroGauge drives its own pad. */
@@ -571,7 +579,7 @@ static bool StartEmbeddedGame(const GameEntry *game) {
         int fw, fh;
         Embed_FrameSize(&fw, &fh);
         Rewind_BeginLocal(sysSettings[currentSystem].pixel, sysSettings[currentSystem].scanlines,
-                          sysSettings[currentSystem].crtgeom && CrtGeom_Ready(), sysSettings[currentSystem].showControls,
+                          crtSession.shown && CrtGeom_Ready(), sysSettings[currentSystem].showControls,
                           Embed_Dest(ActiveEmbedScreen(), sw, sh, fw, fh), fw, fh);
         Rewind_SetLocalFps(Embed_Fps());   /* one thumbnail per second of the game (SM64: 30 frames) */
         rewindN64 = SysIsN64(currentSystem);

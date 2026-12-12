@@ -33,9 +33,11 @@ typedef struct { bool pixel; bool scanlines; bool fill43; bool crtgeom; } EmbedS
 enum { EMBED_MENU_CONTINUE = 0, EMBED_MENU_LOAD, EMBED_MENU_SAVE, EMBED_MENU_RESTART, EMBED_MENU_CRT,
        EMBED_MENU_PORTSET, EMBED_MENU_QUIT, EMBED_MENU_CLOSE, EMBED_MENU_COUNT };
 /* Embed_Draw texts: the items, then the slot label ("%d"), empty slot, date (strftime), loading, and the
- * CRT Geometry sub-screen's twelve slider labels (crtparams.h order) and its reset row. */
+ * CRT Effect sub-screen's twelve slider labels (crtparams.h order), its reset row, and the switch's On / Off
+ * values and "next launch" note. */
 enum { EMBED_TXT_SLOT = EMBED_MENU_COUNT, EMBED_TXT_NODATA, EMBED_TXT_DATE,
-       EMBED_TXT_LOADING, EMBED_TXT_CRT0, EMBED_TXT_CRT_RESET = EMBED_TXT_CRT0 + CRTP_COUNT, EMBED_TXT_COUNT };
+       EMBED_TXT_LOADING, EMBED_TXT_CRT0, EMBED_TXT_CRT_RESET = EMBED_TXT_CRT0 + CRTP_COUNT,
+       EMBED_TXT_CRT_ON, EMBED_TXT_CRT_OFF, EMBED_TXT_CRT_NEXT, EMBED_TXT_COUNT };
 #define EMBED_SLOTS 4
 enum { EMBED_EXTERNAL_NONE, EMBED_EXTERNAL_RESUME, EMBED_EXTERNAL_QUIT, EMBED_EXTERNAL_RESTART };
 
@@ -286,7 +288,7 @@ static inline float Embed_LoadBlack(float t)
 }
 
 /* Suspend Menu -> Rewind (ZL / Backspace / Star): only from the top level of the menu, never from a
- * sub-screen (slots, CRT Geometry, port settings), while it is closing for something else, or while a
+ * sub-screen (slots, CRT Effect, port settings), while it is closing for something else, or while a
  * suspend point is loading, so no half-open state is left behind. */
 static inline bool Embed_RewindHandoffOk(bool menuOpen, bool slotsFocus, bool subScreen, bool leaving,
                                          bool loadChosen, bool loading)
@@ -316,12 +318,12 @@ void Embed_Draw(Font font, EmbedScreen screen, const char *const text[EMBED_TXT_
 void Embed_DrawBack(EmbedScreen screen, Rectangle card, float t);
 void Embed_DrawExternalResumeFrame(EmbedScreen screen);
 void Embed_DrawZoom(Texture2D tex, Rectangle game, Rectangle card, float p, float alpha, float dim);
-/* The same, the game frame drawn with CRT Geometry (crt) and its beam scanlines (scan). */
+/* The same, the game frame drawn with CRT Effect (crt) and its beam scanlines (scan). */
 void Embed_DrawZoomCrt(Texture2D tex, Rectangle game, Rectangle card, float p, float alpha, float dim, bool crt, bool scan, bool flip_y);
 float Embed_MenuOpacity(void);
-/* The CRT Geometry sub-screen of the pause menu is open (main.c switches the info bar). */
+/* The CRT Effect sub-screen of the pause menu is open (main.c switches the info bar). */
 bool Embed_CrtOpen(void);
-/* The per-port settings sub-screen (below CRT Geometry; same legend). */
+/* The per-port settings sub-screen (below CRT Effect; same legend). */
 bool Embed_PortSetOpen(void);
 /* The port-settings menu row's StrId ("Starship settings", "SpaghettiKart settings"). */
 int Embed_PortsetTitle(void);
@@ -405,6 +407,7 @@ static unsigned long Embed_MenuWindowId(const char *menuDir)
 }
 
 bool Rewind_LiveFrame(Texture2D *tex, Rectangle *src);   /* rewind.h */
+void Rewind_SetCrt(bool on);   /* rewind.h */
 void Rewind_LocalCtl(bool *paused, bool *rewind, bool *ff);
 unsigned Rewind_LocalHistory(void);
 void Rewind_LocalPublish(const unsigned char *rgb24, int w, int h, bool rewound);
@@ -554,7 +557,7 @@ static struct {
     bool menuOpen;
     int menuSel;
     float menuT;
-    bool crtOpen, crtWait;                 /* CRT Geometry sub-screen; crtWait: a held key must be let go first */
+    bool crtOpen, crtWait;                 /* CRT Effect sub-screen; crtWait: a held key must be let go first */
     float crtT, crtRepT, crtHold;          /* its slide (0..1), the Left/Right repeat clock, the A hold (s) */
     int crtSel, crtRepDir;
     bool crtHoldDone;
@@ -587,6 +590,7 @@ static struct {
     int portsetSel, portsetScroll, portsetRepDir;
     bool portsetHoldDone;
     signed char crtSteps[CRTP_COUNT];      /* the game's steps being edited (-1 = unset: inherits) */
+    signed char crtEffect;                 /* the game's CRT Effect switch being edited (-1 = inherits the system's) */
     RenderTexture2D blurA, blurB;
     bool blurReady;
     bool quitting;   /* To Game Selection: false once the menu exit ends */
@@ -675,7 +679,7 @@ static inline Rectangle Embed_TexSrc(void)
 }
 
 /* Zero-copy picture (nsomod_frame_texture): embed.tex is the module's texture itself (no copy, no
- * readback), so the game view, the zoom, the blur and CRT Geometry draw it directly; Embed_TexSrc
+ * readback), so the game view, the zoom, the blur and CRT Effect draw it directly; Embed_TexSrc
  * flips it when it is bottom-up. Placement comes from frame()'s aspect and the native size
  * (Embed_Dest); the texture's size is detail only. */
 static bool Embed_GpuFrame(const NsomodFrame *f)
@@ -2008,7 +2012,7 @@ static void Embed_SetMenu(bool open)
 
 static bool Embed_MenuItemAvailable(int item)
 {
-    if (item == EMBED_MENU_CRT) return crtSession.active;   /* CRT Geometry on for this game and adjustable */
+    if (item == EMBED_MENU_CRT) return crtSession.active;   /* the game can run CRT Effect (on or off: the switch is inside) */
     if (item == EMBED_MENU_PORTSET) return embed.cvar && Portset_TableForPath(embed.data);
     if (item != EMBED_MENU_LOAD && item != EMBED_MENU_SAVE) return true;
     if (!embed.external) return embed.stateDir[0] != 0;   /* no suspend points (no state_save): no Load / Save */
@@ -2067,10 +2071,12 @@ static void Embed_SlotsInput(bool gp)
     else if (embed.slotTime[embed.slotSel]) { embed.loadSlot = embed.slotSel + 1; Embed_SetMenu(false); }
 }
 
-/* ---- CRT Geometry sub-screen: sliders only. Back / End commit: the steps are saved per game and (Mednafen)
- * written to the run file the emulator re-reads when it resumes. ---- */
-#define EMBED_CRT_SLIDER0 0
-#define EMBED_CRT_ROWS (CRTP_COUNT + 1)   /* sliders, reset */
+/* ---- CRT Effect sub-screen: the game's On / Off switch, then the sliders and a reset row. Back / End commit:
+ * the switch and steps are saved per game and (Mednafen) written to the run file the emulator re-reads when it
+ * resumes. ---- */
+#define EMBED_CRT_TOGGLE 0
+#define EMBED_CRT_SLIDER0 1
+#define EMBED_CRT_ROWS (CRTP_COUNT + 2)   /* switch, sliders, reset */
 #define EMBED_CRT_HOLD_SEC 0.9f           /* the 0.9 s hold convention (padui.h) */
 #define EMBED_CRT_REPEAT_DELAY 0.35f
 #define EMBED_CRT_REPEAT_SEC 0.04f
@@ -2078,6 +2084,7 @@ static void Embed_SlotsInput(bool gp)
 static void Embed_CrtOpenScreen(void)
 {
     memcpy(embed.crtSteps, crtSession.game, sizeof(embed.crtSteps));
+    embed.crtEffect = crtSession.effect;
     embed.crtOpen = true;
     embed.crtWait = true;
     embed.crtSel = 0;
@@ -2090,15 +2097,24 @@ static void Embed_CrtOpenScreen(void)
 
 static void Embed_CrtLeave(void)
 {
-    if (memcmp(embed.crtSteps, crtSession.game, sizeof(embed.crtSteps)) != 0) {
-        CrtSession_Commit(embed.crtSteps);
+    if (memcmp(embed.crtSteps, crtSession.game, sizeof(embed.crtSteps)) != 0 || embed.crtEffect != crtSession.effect) {
+        CrtSession_Commit(embed.crtSteps, embed.crtEffect);
         CrtGeom_SetParams(crtSession.val, crtSession.angleSet);
+        if (crtSession.live) Rewind_SetCrt(crtSession.shown);   /* an in-process game: the new look at once */
     }
     embed.crtOpen = false;
 }
 
+/* The switch as edited: its own value, else the system's. */
+static bool Embed_CrtEditOn(void) { return CrtEffect_Resolve(embed.crtEffect, crtSession.sysOn); }
+
 static void Embed_CrtStep(int dir)
 {
+    if (embed.crtSel == EMBED_CRT_TOGGLE) {
+        embed.crtEffect = Embed_CrtEditOn() ? 0 : 1;
+        Sfx_Play(SFX_CLICK);
+        return;
+    }
     int param = embed.crtSel - EMBED_CRT_SLIDER0;
     if (param < 0 || param >= CRTP_COUNT) return;
     int cur = CrtSteps_Shown(embed.crtSteps, crtSession.def, param);
@@ -2134,18 +2150,23 @@ static void Embed_CrtInput(float dt, bool gp, bool end)
             embed.crtRepDir = dir;
             embed.crtRepT = EMBED_CRT_REPEAT_DELAY;
             Embed_CrtStep(dir);
-        } else {
+        } else if (embed.crtSel != EMBED_CRT_TOGGLE) {   /* the switch flips once per press */
             embed.crtRepT -= dt;
             while (embed.crtRepT <= 0.0f) { Embed_CrtStep(dir); embed.crtRepT += EMBED_CRT_REPEAT_SEC; }
         }
     }
-    /* Hold A: this slider back to inherit its default; on the last row, all of them */
+    /* A on the switch flips it */
+    if (embed.crtSel == EMBED_CRT_TOGGLE && (IsKeyPressed(KEY_A) || Embed_MenuConfirmPressed())) Embed_CrtStep(1);
+    /* Hold A: this slider back to inherit its default; on the last row, all of them and the switch */
     bool down = IsKeyDown(KEY_A) || (gp && IsGamepadButtonDown(nsoNavPad, NSO_BTN_A));
     if (!down) { embed.crtHold = 0.0f; embed.crtHoldDone = false; }
-    else if (!embed.crtHoldDone) {
+    else if (!embed.crtHoldDone && embed.crtSel != EMBED_CRT_TOGGLE) {
         embed.crtHold += dt;
         if (embed.crtHold >= EMBED_CRT_HOLD_SEC) {
-            if (embed.crtSel >= EMBED_CRT_SLIDER0 + CRTP_COUNT) memset(embed.crtSteps, -1, sizeof(embed.crtSteps));
+            if (embed.crtSel >= EMBED_CRT_SLIDER0 + CRTP_COUNT) {
+                memset(embed.crtSteps, -1, sizeof(embed.crtSteps));
+                embed.crtEffect = -1;
+            }
             else embed.crtSteps[embed.crtSel - EMBED_CRT_SLIDER0] = -1;
             embed.crtHoldDone = true;
             embed.crtHold = 0.0f;
@@ -2748,9 +2769,9 @@ static void Embed_DrawSlots(Font font, const char *const text[EMBED_TXT_COUNT], 
     }
 }
 
-/* CRT Geometry applies when the toggle is on and the shader built. Its beam scanlines follow
+/* CRT Effect applies when the toggle is on and the shader built. Its beam scanlines follow
  * EmbedScreen.scanlines (NES/SNES: the Scanlines toggle; N64/GameCube: main.c sets it with
- * CRT Geometry, they have no Scanlines toggle). The plain overlay lines are replaced by it. */
+ * CRT Effect, they have no Scanlines toggle). The plain overlay lines are replaced by it. */
 static bool Embed_UseCrt(EmbedScreen sc)
 {
     /* a hosted Mednafen game's picture already comes out of Mednafen's own CRT shader */
@@ -2765,7 +2786,7 @@ static void DrawTexturePro_OrCrt(bool crt, EmbedScreen sc, Rectangle dst)
     else DrawTexturePro(embed.tex, src, dst, (Vector2){ 0 }, 0.0f, WHITE);
 }
 
-/* The CRT Geometry sub-screen at 1080p, scaled by height: the sliders on the left (the menu's white bar and
+/* The CRT Effect sub-screen at 1080p, scaled by height: the switch and sliders on the left (the menu's white bar and
  * coral ink on the selected row, fill bars with a tick at the middle = the stock value), a live preview of
  * the paused picture on the right. a: the sub-screen's opacity. */
 static void Embed_DrawCrt(Font font, EmbedScreen screen, const char *const text[EMBED_TXT_COUNT], float k, float divX,
@@ -2774,33 +2795,48 @@ static void Embed_DrawCrt(Font font, EmbedScreen screen, const char *const text[
     float ox = roundf(-28.0f * k * (1.0f - a));
     float fs = roundf(34.0f * k), pitch = roundf(62.0f * k), barH = roundf(56.0f * k);
     float bx = roundf(150.0f * k) + ox, top = roundf(70.0f * k);
+    bool editOn = Embed_CrtEditOn();
     for (int i = 0; i < EMBED_CRT_ROWS; i++) {
         float cy = top + pitch * (float)i;
         bool sel = (i == embed.crtSel);
+        bool slider = i >= EMBED_CRT_SLIDER0 && i < EMBED_CRT_SLIDER0 + CRTP_COUNT;
+        float ra = a * (slider && !editOn ? 0.4f : 1.0f);   /* the sliders dim while the effect is off (still adjustable) */
         Color ink = sel ? selInk : WHITE;
         if (sel) DrawRectangleRec((Rectangle){ bx, cy - barH * 0.5f, divX - bx, barH }, Fade(panel, a));
-        const char *label = (i < EMBED_CRT_SLIDER0 + CRTP_COUNT)
-            ? text[EMBED_TXT_CRT0 + (i - EMBED_CRT_SLIDER0)]
+        const char *label = i == EMBED_CRT_TOGGLE ? text[EMBED_MENU_CRT]
+            : slider ? text[EMBED_TXT_CRT0 + (i - EMBED_CRT_SLIDER0)]
             : text[EMBED_TXT_CRT_RESET];
         Vector2 m = MeasureTextEx(font, label, fs, 0.0f);
-        DrawTextEx(font, label, (Vector2){ bx + roundf(34.0f * k), roundf(cy - m.y * 0.5f) }, fs, 0.0f, Fade(ink, a));
-        if (i < EMBED_CRT_SLIDER0 + CRTP_COUNT) {
+        DrawTextEx(font, label, (Vector2){ bx + roundf(34.0f * k), roundf(cy - m.y * 0.5f) }, fs, 0.0f, Fade(ink, ra));
+        if (i == EMBED_CRT_TOGGLE) {
+            float x0 = roundf(640.0f * k) + ox;
+            const char *value = text[editOn ? EMBED_TXT_CRT_ON : EMBED_TXT_CRT_OFF];
+            Vector2 vm = MeasureTextEx(font, value, fs, 0.0f);
+            DrawTextEx(font, value, (Vector2){ x0, roundf(cy - vm.y * 0.5f) }, fs, 0.0f, Fade(ink, a));
+            if (editOn != crtSession.shown && !crtSession.live) {   /* Mednafen / hooked ports: the next launch */
+                const char *note = text[EMBED_TXT_CRT_NEXT];
+                Vector2 nm = MeasureTextEx(font, note, fs * 0.7f, 0.0f);
+                DrawTextEx(font, note, (Vector2){ x0 + vm.x + roundf(24.0f * k), roundf(cy - nm.y * 0.5f) }, fs * 0.7f, 0.0f,
+                           Fade(ink, a * 0.7f));
+            }
+        }
+        if (slider) {
             int step = CrtSteps_Shown(embed.crtSteps, crtSession.def, i - EMBED_CRT_SLIDER0);
             float x0 = roundf(640.0f * k) + ox, w = roundf(300.0f * k), h = roundf(16.0f * k), bw = fmaxf(1.0f, roundf(2.0f * k));
             Rectangle box = { x0, roundf(cy - h * 0.5f), w, h };
-            DrawRectangleLinesEx(box, bw, Fade(ink, a));
+            DrawRectangleLinesEx(box, bw, Fade(ink, ra));
             float inner = w - 4.0f * bw;
             DrawRectangleRec((Rectangle){ x0 + 2.0f * bw, box.y + 2.0f * bw, inner * (float)step / (float)CRTP_STEPS, h - 4.0f * bw },
-                             Fade(ink, a));
+                             Fade(ink, ra));
             float mid = roundf(x0 + w * 0.5f);   /* the stock value: a notch above and below the bar */
-            DrawRectangleRec((Rectangle){ mid - bw * 0.5f, box.y - roundf(7.0f * k), bw, roundf(7.0f * k) }, Fade(ink, a * 0.8f));
-            DrawRectangleRec((Rectangle){ mid - bw * 0.5f, box.y + h, bw, roundf(7.0f * k) }, Fade(ink, a * 0.8f));
+            DrawRectangleRec((Rectangle){ mid - bw * 0.5f, box.y - roundf(7.0f * k), bw, roundf(7.0f * k) }, Fade(ink, ra * 0.8f));
+            DrawRectangleRec((Rectangle){ mid - bw * 0.5f, box.y + h, bw, roundf(7.0f * k) }, Fade(ink, ra * 0.8f));
         }
-        if (sel && embed.crtHold > 0.0f && !embed.crtHoldDone)
+        if (sel && i != EMBED_CRT_TOGGLE && embed.crtHold > 0.0f && !embed.crtHoldDone)
             DrawRectangleRec((Rectangle){ bx, cy + barH * 0.5f - roundf(5.0f * k), (divX - bx) * (embed.crtHold / EMBED_CRT_HOLD_SEC),
                              roundf(5.0f * k) }, Fade(selInk, a));
     }
-    /* preview: the picture as it will look, CRT Geometry with the values being edited */
+    /* preview: the picture as it will look, CRT Effect with the values being edited (plain when it is off) */
     Rectangle area = { roundf(1040.0f * k) + ox, roundf(240.0f * k), roundf(800.0f * k), roundf(600.0f * k) };
     Texture2D tex = embed.tex;
     Rectangle src = Embed_TexSrc();
@@ -2819,7 +2855,7 @@ static void Embed_DrawCrt(Font font, EmbedScreen screen, const char *const text[
     }
     Rectangle dst = { area.x + fit.x, area.y + fit.y, fit.width, fit.height };
     DrawRectangleRec(area, Fade(BLACK, a));
-    if (raw && CrtGeom_Ready()) {
+    if (raw && editOn && CrtGeom_Ready()) {
         float v[CRTP_COUNT];
         bool angleSet;
         CrtSteps_Resolve(embed.crtSteps, crtSession.def, v, &angleSet);
@@ -2833,7 +2869,7 @@ static void Embed_DrawCrt(Font font, EmbedScreen screen, const char *const text[
 }
 
 
-/* Same layout as the CRT Geometry sub-screen: labels and values on the left, a
+/* Same layout as the CRT Effect sub-screen: labels and values on the left, a
  * live preview of the paused picture on the right. a: the sub-screen's opacity. */
 static void Embed_DrawPortSet(Font font, EmbedScreen screen, float k, float divX,
                               float a, Color panel, Color selInk)

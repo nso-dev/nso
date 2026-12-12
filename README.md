@@ -101,7 +101,7 @@ the pinned SMBR source commit from its repository, compiles
 systems/nes/smbr/libsmbrmod.so locally, and embeds the user's ROM in that file;
 the game no longer needs the ROM path after the build. The game build needs a
 C23 compiler. NSO runs the module in its window with the Suspend Menu (End / Guide
-or ZR), suspend points, CRT Geometry, captions, and the rewind / fast-forward
+or ZR), suspend points, CRT Effect, captions, and the rewind / fast-forward
 screen (600 frames of history). SMB1 only.
 
 **Super Mario 64 PC port (N64):** put your own Super Mario 64 (USA) `.z64` in
@@ -137,7 +137,7 @@ dialog), keeps only `libstarshipmod.so`, `libsf64game.so`, `sf64.o2r` and
 Longer than SM64 (a big C++ build); the state line reads "Getting ready..."
 meanwhile, and a failed build keeps `systems/n64/starship/build.log`. Saves and
 Starship's settings go to `saves/n64/starship/`. In game: the Suspend Menu
-(Home), suspend points, CRT Geometry, and the rewind / fast-forward screen
+(Home), suspend points, CRT Effect, and the rewind / fast-forward screen
 (Star opens it on the current frame; D-pad / stick pick a frame, A goes there, B or Star closes; ZR opens the Suspend Menu).
 
 **Mario Kart 64 PC port (N64, SpaghettiKart):** put your own Mario Kart 64
@@ -155,7 +155,7 @@ and the build are deleted, and a failed build keeps
 `systems/n64/spaghettikart/build.log`. Saves and SpaghettiKart's settings go to
 `saves/n64/spaghettikart/` (on the first start, a copy of an older
 `saves/n64/mk64/` goes there; the old folder stays). In game: the Suspend
-Menu (Home), CRT Geometry and SpaghettiKart settings (Graphics with an FPS
+Menu (Home), CRT Effect and SpaghettiKart settings (Graphics with an FPS
 choice, Gameplay, Fixes, HUD, Cheats, Developer), rewind and fast forward as in
 Star Fox 64 (fast forward 4x at every FPS setting; the game's C++ objects live
 in a heap region NSO keeps with the game's memory, `systems/n64/spaghettikart/nsoheap.cpp`).
@@ -250,7 +250,7 @@ The release contains no ROM, game, SMBR source archive, or prebuilt SMBR module.
 When the user selects SMBR in PC Ports, NSO downloads its pinned source commit
 and builds `systems/nes/smbr/libsmbrmod.so` from the user's ROM in `roms/NES/`.
 NSO's fonts,
-main-menu system cards, UI art, UI sounds and CRT Geometry shader are embedded
+main-menu system cards, UI art, UI sounds and CRT Effect shader are embedded
 in `nso`, and Raylib is linked statically. Scrapable game box art is not
 embedded; users scrape covers themselves. glibc, OpenGL and X11 remain dynamic
 (Mednafen also keeps SDL2, ALSA, libFLAC and zlib dynamic). The developer build
@@ -345,7 +345,7 @@ same happens at startup, after the existing enter animation.
 ### Settings
 
 Open a system, press O for the sidebar and pick **Settings** (per-system
-options such as Pixel Perfect, Scanlines, CRT Geometry, Show controls and the
+options such as Pixel Perfect, Scanlines, CRT Effect, Show controls and the
 controller map). The language is set with `language=pt-BR` (or `en`) in
 `config/nso.cfg`. The N64 / GameCube / source-port / recompilation sections
 below describe the source tree; the release build hides GameCube (N64 shows its PC Ports and Emulated tabs) and
@@ -365,7 +365,7 @@ the Recompilation / Native source port statistics (build with
   are listed as "Missing deps: ...". N64 and GameCube ports are large and can take a
   long time to build.
 - **Language:** English / Português.
-- **CRT Geometry (below Scanlines on NES / SNES; "Game Screen" on N64 / GameCube):** a
+- **CRT Effect (below Scanlines on NES / SNES; "Game Screen" on N64 / GameCube):** a
   CRT-monitor look (screen curvature, rounded corners, beam scanlines, glow, dot mask)
   from the shader in `shaders/crtgeom.glsl`. It draws inside the picture area picked by
   Pixel Perfect / 4:3, so those keep their sizes. Saved per system as `<system>.crtgeom`
@@ -396,7 +396,7 @@ the Recompilation / Native source port statistics (build with
     port re-reads the params file when it changes. The frame NSO captures for its End menu is
     drawn plain by the port, and NSO filters that frozen frame and the preview itself with the
     same 480-line source, so nothing is filtered twice. `nso` looks for the marker
-    `nso-crtgeom-hook-v1` in `soh.elf`: an unpatched build keeps the CRT Geometry items hidden
+    `nso-crtgeom-hook-v1` in `soh.elf`: an unpatched build keeps the CRT Effect items hidden
     for Ocarina of Time (the game runs as before).
   - **Banjo-Kazooie (Lighthouse), and the older Mario Kart 64 SpaghettiKart binary:** the
     same libultraship hook as Ocarina of Time, as `tools/lighthouse-nsocrt.patch` and
@@ -421,9 +421,12 @@ the Recompilation / Native source port statistics (build with
     here or use RT64 / Aurora / Vulkan renderers (recomps, GameCube ports), and Super Smash
     Bros (older libultraship without `Fast3dGui.cpp`). The toggle shows for them but has no
     effect (the item stays hidden in their menus) until the port gets the hook.
-  - **Fine settings (End menu > "CRT Geometry"):** with the toggle on, the pause menu of every
-    covered game has a "CRT Geometry" item that opens a screen with sliders only (Back returns
-    to the list; the toggle on the games screen stays the master on/off): CRT Gamma, Monitor
+  - **Fine settings (End menu > "CRT Effect"):** the pause menu of every
+    covered game has a "CRT Effect" item (also with the system toggle off) that opens a screen
+    with an On / Off switch for that game on top (it starts as the system's toggle; Reset returns
+    to it), saved as `crteffect.<system>.<title>` in `config/nso.cfg`. In-process games change at once;
+    Mednafen and hooked PC ports pick the switch up on the next launch ("next launch" shows beside
+    it). Below it, the sliders (dimmed while the effect is off; Back returns to the list): CRT Gamma, Monitor
     Gamma, Overscan, Saturation, Curvature, Distance, Angle, Aspect, Corner Size, Corner
     Smooth, Halation, Filmic (the MAME-PSGS.vsh parameters). Left / Right move a slider (held:
     auto-repeat), the middle of each bar is the stock value (CRT Gamma 2.4, Monitor Gamma 2.2,

@@ -2372,7 +2372,7 @@ static void Sidebar_HandleInput(bool gpUp, bool gpDown, bool gpLeft, bool gpRigh
     }
     if (sidebar.panelFocus) {
         if (back || IsKeyPressed(KEY_LEFT) || gpLeft) { sidebar.panelFocus = false; Sfx_Play(SFX_SIDE_BACK); Hide_Resync(true); return; }
-        /* the CRT Geometry row of N64/GameCube does not exist for NES/SNES (theirs sits under Scanlines) */
+        /* the CRT Effect row of N64/GameCube does not exist for NES/SNES (theirs sits under Scanlines) */
         int skipRow = SysIsRetro(currentSystem) ? SB_SET_CRTGEOM : -1;
         if (up && sidebar.setRow > 0) {
             sidebar.setRow--;
@@ -2996,7 +2996,7 @@ static int Window_EnsureOnScreen(void)
 }
 
 /* The Suspend Menu -> Rewind half of the handoff: ZL / Backspace / the N64 Star button, pressed on the top
- * level of the open menu (never from CRT Geometry, port settings or the save slots), closes the menu like
+ * level of the open menu (never from CRT Effect, port settings or the save slots), closes the menu like
  * Continue and opens the rewind screen, with the game paused and silent all the way. A press that was
  * already held when the menu opened waits for its release. */
 static void RewindMenuHandoff(bool menuUp, bool zl)
@@ -3390,7 +3390,7 @@ static void DrawScreen(Font font, Color Mosaicbg, bool gridHold, bool gameOwnsSc
             T(S_EMB_LOADING),
             T(S_CRT_GAMMA), T(S_CRT_MGAMMA), T(S_CRT_OVERSCAN), T(S_CRT_SAT), T(S_CRT_CURV), T(S_CRT_DIST),
             T(S_CRT_ANGLE), T(S_CRT_ASPECT), T(S_CRT_CORNER), T(S_CRT_CSMOOTH), T(S_CRT_HALATION),
-            T(S_CRT_FILMIC), T(S_CRT_RESET) };
+            T(S_CRT_FILMIC), T(S_CRT_RESET), T(S_PORTSET_ON), T(S_PORTSET_OFF), T(S_EMB_CRT_NEXT) };
         if (Embed_MenuOpacity() > 0.0f) EnsureBlurResources(GetScreenWidth(), GetScreenHeight());
         if (Rewind_IsLocal() && Rewind_HidesGame()) ClearBackground(BLACK);   /* the rewind screen draws it */
         else Embed_Draw(font, ActiveEmbedScreen(), text, blurShaderOk ? blurShader : (Shader){ 0 }, blurDirLoc);
@@ -4118,8 +4118,8 @@ int main(int argc, char **argv) {
 
         if (!lateInitDone) {
             lateInitDone = true;
-            /* CRT Geometry for the games NSO draws itself (embedded, rewind): built once, before any game */
-            if (!CrtGeom_Load(GetDataPath("shaders/crtgeom.glsl"))) fprintf(stderr, "NSO: CRT Geometry shader unavailable\n");
+            /* CRT Effect for the games NSO draws itself (embedded, rewind): built once, before any game */
+            if (!CrtGeom_Load(GetDataPath("shaders/crtgeom.glsl"))) fprintf(stderr, "NSO: CRT Effect shader unavailable\n");
             Sfx_Init();   /* silent until now: Sfx_Play ignores sounds that are not loaded */
         }
 

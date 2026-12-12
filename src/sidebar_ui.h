@@ -31,7 +31,7 @@ typedef struct {
     int screen;       /* N64/GC embeds: EMBED_SCREEN_*; unused for NES/SNES */
     bool pixel;       /* NES/SNES: largest integer scale, square pixels */
     bool scanlines;   /* NES/SNES: scanlines at 90% opacity */
-    bool crtgeom;     /* "CRT Geometry" (shaders/crtgeom.glsl), off by default */
+    bool crtgeom;     /* "CRT Effect" (shaders/crtgeom.glsl), off by default */
 } SysSettings;
 static const char *const SCREEN_MODE_KEYS[3] = { "4:3", "pixel", "crt" };
 static SysSettings sysSettings[sizeof(systems) / sizeof(systems[0])];
@@ -371,13 +371,14 @@ static bool SysIsRetro(int sys) {
 
 static EmbedScreen ActiveEmbedScreen(void) {
     const SysSettings *s = &sysSettings[currentSystem];
+    bool crt = crtSession.active ? crtSession.shown : s->crtgeom;   /* the running game's own CRT Effect switch */
     if (SysIsRetro(currentSystem))
-        return (EmbedScreen){ s->pixel, s->scanlines, false, s->crtgeom };
+        return (EmbedScreen){ s->pixel, s->scanlines, false, crt };
     return (EmbedScreen){
         s->screen == EMBED_SCREEN_PIXEL,
-        s->screen == EMBED_SCREEN_CRT || s->crtgeom,   /* no Scanlines toggle: the CRT look has its beam lines */
+        s->screen == EMBED_SCREEN_CRT || crt,   /* no Scanlines toggle: the CRT look has its beam lines */
         s->screen != EMBED_SCREEN_PIXEL,
-        s->crtgeom
+        crt
     };
 }
 
@@ -597,7 +598,7 @@ static void SidebarPanel_Draw(Font font, Color red) {
             }
         }
     }
-    {   /* Game Screen: CRT Geometry (N64 / GameCube games drawn by NSO; the others keep their window) */
+    {   /* Game Screen: CRT Effect (N64 / GameCube games drawn by NSO; the others keep their window) */
         float hy = 0.828f, y = sh * 0.880f, r = sh * 0.016f;
         bool cur = (sidebar.setRow == SB_SET_CRTGEOM);
         DrawFitText(font, T(S_SET_SCREEN), (Vector2){ hx, sh * hy }, hsize, sw - hx, WHITE);

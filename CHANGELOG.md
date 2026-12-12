@@ -4,6 +4,10 @@ All notable changes to NSO. Newest first. Versions follow the Git tags.
 
 ## [Unreleased]
 
+- **CRT Effect, per game.** "CRT Geometry" is now "CRT Effect". Every game that can run it has a "CRT Effect"
+  item in the Suspend Menu, whatever the system toggle says, and its screen starts with an On / Off switch
+  for that game (inherits the system's until you flip it; Reset goes back). In-process games change at
+  once; Mednafen and hooked PC ports apply it on the next launch.
 - **Faster start.** The systems menu is drawn about 0.45 s after launch instead of about 3.6 s (dev
   build, software GL). A system's wiki covers, ROM versions, custom order, cover sizes and sort / filters
   are built the first time you open it, not at boot; the five system-card PNGs decode in parallel; each

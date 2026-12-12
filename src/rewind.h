@@ -48,7 +48,7 @@ bool Rewind_Session(void);
 /* True when the rewind panel, live frame or start-of-game caption must be drawn. */
 bool Rewind_NeedsDraw(void);
 /* The game's latest raw frame (what Mednafen's own shader receives), uploaded to a texture: the CRT
- * Geometry sub-screen previews on it, because the End menu's screenshot already carries the shader.
+ * Effect sub-screen previews on it, because the End menu's screenshot already carries the shader.
  * false while no frame was published yet. */
 bool Rewind_LiveFrame(Texture2D *tex, Rectangle *src);
 void Rewind_Draw(Font font, const char *capSuspend, const char *capRewind, const char *capSelect,
@@ -60,6 +60,8 @@ void Rewind_SetN64(bool on);
 /* Local mode, N64 PC ports: the history is one snapshot a second (embed.h), so the rewind button is a tap: each
  * tap moves the selection back one snapshot (a hold does not repeat). Set after Rewind_BeginLocal. */
 void Rewind_SetTap(bool on);
+/* Local mode: the rewind screen draws its frames with CRT Effect (the game's switch changed). */
+void Rewind_SetCrt(bool on);
 /* Tap mode: the oldest frame that still has a snapshot (any = false: none yet). Drops older thumbnails and sets how
  * far back the game can go. */
 void Rewind_LocalSetOldest(bool any, uint32_t frame);
@@ -184,6 +186,7 @@ static Font rwStarFont;   /* Rewind_SetStarFont, kept across sessions */
 
 void Rewind_SetN64(bool on) { rw.n64 = on; }
 void Rewind_SetTap(bool on) { rw.tap = on; }
+void Rewind_SetCrt(bool on) { rw.crtgeom = on; }
 void Rewind_SetStarFont(Font font) { rwStarFont = font; }
 
 bool Rewind_Session(void) { return rw.session; }
@@ -1006,6 +1009,7 @@ bool Rewind_NeedsDraw(void) { return false; }
 bool Rewind_LiveFrame(Texture2D *t, Rectangle *r) { (void)t; (void)r; return false; }
 void Rewind_SetN64(bool on) { (void)on; }
 void Rewind_SetTap(bool on) { (void)on; }
+void Rewind_SetCrt(bool on) { (void)on; }
 void Rewind_LocalSetOldest(bool any, uint32_t frame) { (void)any; (void)frame; }
 uint32_t Rewind_LocalStopAt(void) { return 0; }
 uint32_t Rewind_LocalStride(void) { return 60; }

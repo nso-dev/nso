@@ -58,12 +58,12 @@ typedef enum {
     /* embedded game pause menu (embed.h) */
     S_EMB_CONTINUE, S_EMB_LOAD, S_EMB_SAVE, S_EMB_RESTART, S_EMB_QUIT, S_EMB_CLOSE,
     S_EMB_SLOT, S_EMB_NODATA, S_EMB_DATE, S_EMB_LOADING,
-    /* CRT Geometry fine settings: the pause menu's item and its sub-screen (embed.h); the twelve labels
+    /* CRT Effect fine settings: the pause menu's item and its sub-screen (embed.h); the twelve labels
      * follow crtparams.h's CRTP_* order */
     S_EMB_CRT,
     S_CRT_GAMMA, S_CRT_MGAMMA, S_CRT_OVERSCAN, S_CRT_SAT, S_CRT_CURV, S_CRT_DIST, S_CRT_ANGLE, S_CRT_ASPECT,
     S_CRT_CORNER, S_CRT_CSMOOTH, S_CRT_HALATION, S_CRT_FILMIC,
-    S_CRT_RESET, S_EMB_CRT_INFO,
+    S_CRT_RESET, S_EMB_CRT_INFO, S_EMB_CRT_NEXT,
     S_EMB_PORTSET,
     /* per-port settings page (portset.h), currently Starship only */
     S_PORTSET_ON, S_PORTSET_OFF,
@@ -284,7 +284,7 @@ const char *const nso_strings[LANG_COUNT][S_COUNT] = {
         [S_SET_PIXEL] = "Pixel Perfect",
         [S_SET_CRT] = "CRT Filter",
         [S_SET_SCANLINES] = "Scanlines",
-        [S_SET_CRTGEOM] = "CRT Geometry",
+        [S_SET_CRTGEOM] = "CRT Effect",
         [S_SET_CTRL_DISPLAY] = "Control Display",
         [S_SORT_HEAD] = "Change order of titles",
         [S_SORT_CUSTOM] = "By custom order",
@@ -371,7 +371,7 @@ const char *const nso_strings[LANG_COUNT][S_COUNT] = {
         [S_EMB_NODATA] = "No data.",
         [S_EMB_DATE] = "%m/%d/%Y - %H:%M",
         [S_EMB_LOADING] = "Restoring suspend point...",
-        [S_EMB_CRT] = "CRT Geometry",
+        [S_EMB_CRT] = "CRT Effect",
         [S_CRT_GAMMA] = "CRT Gamma",
         [S_CRT_MGAMMA] = "Monitor Gamma",
         [S_CRT_OVERSCAN] = "Overscan",
@@ -386,6 +386,7 @@ const char *const nso_strings[LANG_COUNT][S_COUNT] = {
         [S_CRT_FILMIC] = "Filmic",
         [S_CRT_RESET] = "Reset to defaults",
         [S_EMB_CRT_INFO] = "    🅑 Back      Hold 🅐: Reset   ",
+        [S_EMB_CRT_NEXT] = "next launch",
 
         [S_EMB_PORTSET] = "Starship settings",
         [S_PORTSET_ON] = "On",
@@ -729,7 +730,7 @@ const char *const nso_strings[LANG_COUNT][S_COUNT] = {
         [S_SET_PIXEL] = "Pixel Perfect",
         [S_SET_CRT] = "Filtro CRT",
         [S_SET_SCANLINES] = "Scanlines",
-        [S_SET_CRTGEOM] = "Geometria CRT",
+        [S_SET_CRTGEOM] = "Efeito CRT",
         [S_SET_CTRL_DISPLAY] = "Exibição de controles",
         [S_SORT_HEAD] = "Alterar ordem dos títulos",
         [S_SORT_CUSTOM] = "Ordem personalizada",
@@ -816,7 +817,7 @@ const char *const nso_strings[LANG_COUNT][S_COUNT] = {
         [S_EMB_NODATA] = "Sem dados.",
         [S_EMB_DATE] = "%d/%m/%Y - %H:%M",
         [S_EMB_LOADING] = "Restaurando ponto de suspensão...",
-        [S_EMB_CRT] = "Geometria CRT",
+        [S_EMB_CRT] = "Efeito CRT",
         [S_CRT_GAMMA] = "Gama do CRT",
         [S_CRT_MGAMMA] = "Gama do Monitor",
         [S_CRT_OVERSCAN] = "Overscan",
@@ -831,6 +832,7 @@ const char *const nso_strings[LANG_COUNT][S_COUNT] = {
         [S_CRT_FILMIC] = "Fílmico",
         [S_CRT_RESET] = "Restaurar padrões",
         [S_EMB_CRT_INFO] = "    🅑 Voltar      Segure 🅐: Restaurar   ",
+        [S_EMB_CRT_NEXT] = "na próxima abertura",
 
         [S_EMB_PORTSET] = "Configurações do Starship",
         [S_PORTSET_ON] = "Ligado",

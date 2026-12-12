@@ -1,4 +1,4 @@
-/* crtgeom.h - NSO "CRT Geometry" for what NSO draws itself (embedded games, the
+/* crtgeom.h - NSO "CRT Effect" for what NSO draws itself (embedded games, the
  * rewind overlay): shaders/crtgeom.glsl, built for raylib (NSO_RAYLIB variant).
  * Mednafen (NES/SNES) runs the same file through its own patched shader path.
  *

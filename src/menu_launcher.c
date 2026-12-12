@@ -481,7 +481,7 @@ static bool nso_menu_emu_state(Display *dpy, Window w, pid_t game, bool save, in
     return false;
 }
 
-/* A game with the CRT Geometry hook (the tools nsocrt patches) draws its live picture through the shader, but
+/* A game with the CRT Effect hook (the tools nsocrt patches) draws its live picture through the shader, but
  * NSO filters the frozen frame it captures itself: before the game is stopped it is asked (a flag file,
  * NSO_CRTGEOM_PLAIN) to show plain frames, and answers with "<flag>.ack" once two are on screen. */
 static void nso_menu_plain_request(void)

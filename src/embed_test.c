@@ -218,7 +218,7 @@ int main(void)
         CHECK(Embed_RewindHandoffOk(true, false, false, false, false, false));
         CHECK(!Embed_RewindHandoffOk(false, false, false, false, false, false));   /* menu not open */
         CHECK(!Embed_RewindHandoffOk(true, true, false, false, false, false));     /* save slots */
-        CHECK(!Embed_RewindHandoffOk(true, false, true, false, false, false));     /* CRT Geometry / port settings */
+        CHECK(!Embed_RewindHandoffOk(true, false, true, false, false, false));     /* CRT Effect / port settings */
         CHECK(!Embed_RewindHandoffOk(true, false, false, true, false, false));     /* closing / quitting */
         CHECK(!Embed_RewindHandoffOk(true, false, false, false, true, false));     /* a slot was chosen */
         CHECK(!Embed_RewindHandoffOk(true, false, false, false, false, true));     /* loading */

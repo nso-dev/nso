@@ -3,6 +3,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#define LANG_IMPLEMENTATION
+#include "lang.h"
 #define CRTPARAMS_IMPLEMENTATION
 #include "crtparams.h"
 
@@ -64,7 +66,7 @@ int main(void)
     signed char ng[CRTP_COUNT];
     memset(ng, -1, sizeof(ng));
     ng[CRTP_HALATION] = 0;
-    CHECK(CrtSession_Commit(ng));
+    CHECK(CrtSession_Commit(ng, -1));
     CHECK(crtSession.val[CRTP_HALATION] == 0.0f && crtSession.val[CRTP_SAT] == crtParamInfo[CRTP_SAT].def && !crtSession.angleSet);
     f = fopen(run, "r");
     float rv[CRTP_COUNT];
@@ -75,6 +77,42 @@ int main(void)
     CHECK(n == CRTP_COUNT + 1 && rs == 0 && rv[CRTP_HALATION] == 0.0f && fabsf(rv[CRTP_GAMMA] - 2.4f) < 1e-6f);
     CrtSession_End();
     CHECK(!crtSession.active);
+
+    /* the per-game on / off switch: unset inherits the system's toggle, on / off are saved in nso.cfg, -1 resets */
+    CHECK(CrtEffect_Resolve(-1, true) && !CrtEffect_Resolve(-1, false) && CrtEffect_Resolve(1, false) && !CrtEffect_Resolve(0, true));
+    CHECK(CrtEffect_Parse("on") == 1 && CrtEffect_Parse("off") == 0 && CrtEffect_Parse("1") == -1 && CrtEffect_Parse(NULL) == -1);
+    char cfg[300];
+    snprintf(cfg, sizeof(cfg), "%s/nso.cfg", dir);
+    f = fopen(cfg, "w");
+    fputs("language=en\nsnes.crtgeom=1\n", f);
+    fclose(f);
+    const char *key = "crteffect.snes.some-game";
+    CHECK(CrtEffect_Load(cfg, key) == -1 && CrtEffect_Load("/nonexistent/nso.cfg", key) == -1);
+    CrtSession_Begin(path, NULL, run);
+    CrtSession_SetEffect(cfg, key, false, true);   /* in-process: a change shows at once */
+    CHECK(crtSession.active && !crtSession.on && !crtSession.shown && crtSession.effect == -1);
+    CHECK(CrtSession_Commit(ng, 1));
+    CHECK(crtSession.on && crtSession.shown && crtSession.effect == 1 && CrtEffect_Load(cfg, key) == 1);
+    CHECK(CrtSession_Commit(ng, 0) && !crtSession.on && CrtEffect_Load(cfg, key) == 0);
+    char got[16];
+    char *text = Cfg_ReadAll(cfg);
+    CHECK(text && Cfg_Get(text, "language", got, sizeof(got)) && strcmp(got, "en") == 0);   /* the other keys stay */
+    CHECK(Cfg_Get(text, key, got, sizeof(got)) && strcmp(got, "off") == 0);
+    free(text);
+    CHECK(CrtSession_Commit(ng, -1) && !crtSession.on && crtSession.effect == -1);   /* reset: inherits the system again */
+    text = Cfg_ReadAll(cfg);
+    CHECK(text && !Cfg_Get(text, key, got, sizeof(got)) && Cfg_Get(text, "snes.crtgeom", got, sizeof(got)));
+    free(text);
+    CrtSession_End();
+
+    /* a saved switch is read at the next launch; a game that is not live (Mednafen, hooked ports) keeps what it started with */
+    CHECK(CrtEffect_Save(cfg, key, 1));
+    CrtSession_Begin(path, NULL, NULL);
+    CrtSession_SetEffect(cfg, key, false, false);
+    CHECK(crtSession.on && crtSession.shown && crtSession.effect == 1);
+    CHECK(CrtSession_Commit(ng, 0));
+    CHECK(!crtSession.on && crtSession.shown && CrtEffect_Load(cfg, key) == 0);   /* shown until the relaunch */
+    CrtSession_End();
 
     snprintf(path, sizeof(path), "rm -rf %s", dir);
     if (system(path) != 0) fails++;

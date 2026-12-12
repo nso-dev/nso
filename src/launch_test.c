@@ -177,7 +177,7 @@ int main(void)
         EXPECT(fabs(atof(w[5]) - atof(w[7])) < 0.001 && strcmp(w[15], "0") == 0);
         EXPECT(NsoMednafenArgv("nes", false, false, "a.nes", 1920, 1080, buf, 20, w, 40) == 0);
         EXPECT(NsoMednafenArgv("nes", false, false, "a.nes", 1920, 1080, buf, sizeof(buf), w, 5) == 0);
-        /* CRT Geometry: the nsocrt shader replaces Mednafen's own scanlines (the shader draws the beam lines);
+        /* CRT Effect: the nsocrt shader replaces Mednafen's own scanlines (the shader draws the beam lines);
          * the word count stays the same, and scale/aspect are unchanged. */
         n = NsoMednafenArgvEx("nes", true, true, true, "a.nes", 1920, 1080, buf, sizeof(buf), w, 40, NULL, 0);
         EXPECT(n == 33 + soundArgs && strcmp(w[10], "-nes.shader") == 0 && strcmp(w[11], "nsocrt") == 0);
