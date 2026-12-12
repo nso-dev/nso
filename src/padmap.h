@@ -272,25 +272,6 @@ static inline bool PadMap_BindDown(const PadBind *b)
     return b->jsKind != PAD_JS_NONE && JsPad_Down(b->jsKind, b->jsIdx);
 }
 
-typedef struct { bool prev; } PadMapEdge;
-typedef struct { PadMapEdge e[PAD_MENU_COUNT]; } PadMapMenuEdges;
-
-static inline bool PadMap_MenuDown(const PadSysMap *m, const PadSys *sys, int action)
-{
-    int i = PadMap_MenuIndex(sys, action);
-    return m && i >= 0 && PadMap_BindDown(&m->b[i]);
-}
-
-static inline bool PadMap_MenuEdge(const PadSysMap *m, const PadSys *sys, int action, PadMapMenuEdges *edges)
-{
-    if (!edges) return false;
-    int i = PadMap_MenuIndex(sys, action);
-    bool now = m && i >= 0 && PadMap_BindDown(&m->b[i]);
-    bool pressed = now && !edges->e[action].prev;   /* an action this system lacks stays released */
-    edges->e[action].prev = now;
-    return pressed;
-}
-
 static inline void PadMap_Defaults(const PadSys *sys, PadSysMap *m)
 {
     memset(m, 0, sizeof(*m));

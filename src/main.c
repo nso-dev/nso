@@ -32,7 +32,7 @@
 #include "scrape.h"
 #define GAMESEL_IMPLEMENTATION
 #include "gamesel.h"
-#include "sneslist.h"
+#include "syslist.h"
 #define ROMID_IMPLEMENTATION
 #include "romid.h"
 
@@ -1594,10 +1594,10 @@ static int scrapeChoiceCur = 0;
 static const char *scrapeChoices[SCRAPE_CHOICE_MAX];
 static char scrapeChoiceTitle[160];
 /* Select games (SNES region list): scrape these titles instead of the catalog. */
-static char scrapeListTitle[SNESLIST_MAX][SNESLIST_NAME];
-static char scrapeListAlias[SNESLIST_MAX][SNESLIST_NAME];
-static char scrapeListDest[SNESLIST_MAX][256];
-static char scrapeListFile[SNESLIST_MAX][SNESLIST_NAME]; /* exact Named_Boxarts filename */
+static char scrapeListTitle[SYSLIST_MAX][SYSLIST_NAME];
+static char scrapeListAlias[SYSLIST_MAX][SYSLIST_NAME];
+static char scrapeListDest[SYSLIST_MAX][256];
+static char scrapeListFile[SYSLIST_MAX][SYSLIST_NAME]; /* exact Named_Boxarts filename */
 static int scrapeListCount = 0;
 /* ROM identification: DAT keys of scrapeDbId, per-game DAT name (0 = not yet
  * hashed, 1 = not in the DAT, 2 = scrapeIdName), cover path for games with none. */
@@ -5903,8 +5903,8 @@ static void SidebarPanel_Draw(Font font, Color red) {
 /* Settings panel vertical shift: the controller mapping page (padui). */
 static float sbPanelShift = 0.0f;
 
-#define SNESLIST_IMPLEMENTATION
-#include "sneslist.h"
+#define SYSLIST_IMPLEMENTATION
+#include "syslist.h"
 #include "gamesel_ui.h"
 #include "padui.h"
 #include "ctl_ui.h"
@@ -6788,98 +6788,6 @@ static void PortGet_Start(const PortAsset *a)
 #else
     (void)a;
 #endif
-}
-
-/* Older installs used ports/<System>/<id> or ports/<id>. Installed game files now live in
- * systems/<system>/<id>, next to that game's files (portget.h). At startup, entries from an older
- * ports folder move into that folder. A name already there is left alone. */
-static void PortGet_MoveEntries(const char *from, const char *to)
-{
-    if (!from || !to || strcmp(from, to) == 0 || !DirectoryExists(from)) return;
-    EnsureDirectoryTree(to);
-    FilePathList list = LoadDirectoryFiles(from);
-    for (unsigned int i = 0; i < list.count; i++) {
-        const char *name = GetFileName(list.paths[i]);
-        char dst[2400];
-        if (!name || !name[0] || strcmp(name, ".") == 0 || strcmp(name, "..") == 0) continue;
-        if (snprintf(dst, sizeof(dst), "%s/%s", to, name) >= (int)sizeof(dst)) continue;
-        if (FileExists(dst) || DirectoryExists(dst)) continue;
-        if (rename(list.paths[i], dst) != 0)
-            fprintf(stderr, "NSO: could not move %s to %s\n", list.paths[i], dst);
-    }
-    UnloadDirectoryFiles(list);
-    remove(from);
-}
-
-static void PortGet_MoveOld(void)
-{
-    for (int i = 0; i < port_asset_count; i++) {
-        const char *dir = port_assets[i].dir;
-        const char *sys;
-        const char *slash;
-        char systemUpper[32];
-        char oldSys[512], oldId[512], from[2112], to[2112];
-        size_t n;
-        if (!dir || strncmp(dir, "systems/", 8) != 0) continue;
-        sys = dir + 8;
-        slash = strchr(sys, '/');
-        if (!slash || slash == sys || !slash[1] || strchr(slash + 1, '/')) continue;
-        n = (size_t)(slash - sys);
-        if (n >= sizeof(systemUpper)) continue;
-        for (size_t k = 0; k < n; k++) {
-            char c = sys[k];
-            systemUpper[k] = (c >= 'a' && c <= 'z') ? (char)(c - 'a' + 'A') : c;
-        }
-        systemUpper[n] = '\0';
-        snprintf(oldSys, sizeof(oldSys), "ports/%s/%s", systemUpper, slash + 1);
-        snprintf(oldId, sizeof(oldId), "ports/%s", slash + 1);
-        snprintf(to, sizeof(to), "%s", GetDataPath(dir));
-        snprintf(from, sizeof(from), "%s", GetDataPath(oldSys));
-        PortGet_MoveEntries(from, to);
-        snprintf(from, sizeof(from), "%s", GetDataPath(oldId));
-        PortGet_MoveEntries(from, to);
-    }
-}
-
-/* Copy the folder tree from -> to (made here); top-level files for which skip() is true stay out. */
-static bool CopyTree(const char *from, const char *to, bool top, bool (*skip)(const char *name))
-{
-    if (MakeDirectory(to) != 0 && !DirectoryExists(to)) return false;
-    FilePathList list = LoadDirectoryFiles(from);
-    bool ok = true;
-    for (unsigned int i = 0; ok && i < list.count; i++) {
-        const char *name = GetFileName(list.paths[i]);
-        char dst[2400];
-        if (top && skip && skip(name)) continue;
-        if (snprintf(dst, sizeof(dst), "%s/%s", to, name) >= (int)sizeof(dst)) { ok = false; break; }
-        if (DirectoryExists(list.paths[i])) ok = CopyTree(list.paths[i], dst, false, skip);
-        else ok = Ss_CopyFile(list.paths[i], dst) == 0;
-    }
-    UnloadDirectoryFiles(list);
-    return ok;
-}
-
-/* Left out of the Mario Kart 64 copy: the dev binary's own asset archive (the port builds its own,
- * and SpaghettiKart would pick a copy in its save folder first), logs and its menu-pipe files. */
-static bool Mk64SkipCopy(const char *name)
-{
-    return strcmp(GetFileExtension(name) ? GetFileExtension(name) : "", ".o2r") == 0
-        || strcmp(name, "logs") == 0 || strncmp(name, "nso-menu-", 9) == 0;
-}
-
-/* Mario Kart 64 was the SpaghettiKart binary built from repos/n64/spaghettikart, saving in
- * saves/n64/mk64; the port (portget.h) saves in saves/n64/spaghettikart. At startup a copy of the
- * old saves and settings goes there once (the old folder stays), through a temp folder so a
- * failed copy leaves no half-done save folder (the next start copies over the temp folder again). */
-static void Mk64_CopyOldSaves(void)
-{
-    char from[2112], to[2112], tmp[2200];
-    snprintf(from, sizeof(from), "%s", GetDataPath("saves/n64/mk64"));
-    snprintf(to, sizeof(to), "%s", GetDataPath("saves/n64/spaghettikart"));
-    if (!DirectoryExists(from) || DirectoryExists(to) || FileExists(to)) return;
-    snprintf(tmp, sizeof(tmp), "%s.copying", to);
-    if (!CopyTree(from, tmp, true, Mk64SkipCopy) || rename(tmp, to) != 0)
-        fprintf(stderr, "NSO: could not copy %s to %s\n", from, to);
 }
 
 /* A port just got ready: its card was left out of the shown grid by "Hide unplayable" (on by
@@ -9827,8 +9735,6 @@ int main(int argc, char **argv) {
     }
     NsoEnsureConfigDir();
     NsoEnsureShaderFile();
-    PortGet_MoveOld();   /* ports/<System>/<id> or ports/<id> -> systems/<system>/<id> */
-    Mk64_CopyOldSaves();   /* saves/n64/mk64 -> saves/n64/spaghettikart (a copy) */
     InitSystems();
     {
         char cfg[2112];

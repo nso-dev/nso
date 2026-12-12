@@ -1,6 +1,6 @@
 /* syslist.h - Scrapable artbox titles (USA / Japan) from a Nintendo Wiki
  * list, stored in assets/data/<system>-titles.txt. Pure C, no raylib:
- * unit-tested in sneslist_test.c. Shared by SNES and GameCube. */
+ * unit-tested in syslist_test.c. Shared by SNES and GameCube. */
 #ifndef NSO_SYSLIST_H
 #define NSO_SYSLIST_H
 
