@@ -767,7 +767,7 @@ static void Ctl_GripInput(void) {
         }
         for (int b = 1; b <= GAMEPAD_BUTTON_RIGHT_THUMB; b++) {
             if (!IsGamepadButtonPressed(p, b)) continue;
-            if (ctlGripNext <= CTRL_PLAYERS) { ctlGripAt[ctlGripNext] = GetTime(); ctlGripSlot[p] = ctlGripNext++; Sfx_Play(SFX_PLUCK); }
+            if (ctlGripNext <= CTRL_PLAYERS) { ctlGripAt[ctlGripNext] = GetTime(); ctlGripSlot[p] = ctlGripNext++; Sfx_Play(SFX_NAVIGATE); }
             break;
         }
     }
@@ -806,7 +806,7 @@ static void Ctl_TeachInput(void) {
         Ctrl_MapPut(ctlTeachMap, sizeof(ctlTeachMap), ctlTeachSteps[ctlTeachStep].key, raw);
         ctlTeachStep++;
         ctlTeachUntil = GetTime() + CTL_TEACH_SEC;
-        Sfx_Play(SFX_PLUCK);
+        Sfx_Play(SFX_NAVIGATE);
     } else if (GetTime() >= ctlTeachUntil) {
         ctlTeachStep++;
         ctlTeachUntil = GetTime() + CTL_TEACH_SEC;
@@ -837,7 +837,7 @@ static void Ctl_Input(bool up, bool down, bool left, bool right, bool ok, bool b
         if (ctlBtRow >= ctlBtN) ctlBtRow = ctlBtN > 0 ? ctlBtN - 1 : 0;
         if (ctlBtConfirm) {   /* Remove <pad>? Remove / Cancel */
             if (back) { ctlBtConfirm = false; Sfx_Play(SFX_CLICK); return; }
-            if ((up && ctlBtConfirmRow > 0) || (down && ctlBtConfirmRow < 1)) { ctlBtConfirmRow = up ? 0 : 1; Sfx_Play(SFX_PLUCK); }
+            if ((up && ctlBtConfirmRow > 0) || (down && ctlBtConfirmRow < 1)) { ctlBtConfirmRow = up ? 0 : 1; Sfx_Play(SFX_NAVIGATE); }
             if (ok) {
                 ctlBtConfirm = false;
                 Sfx_Play(SFX_CLICK);
@@ -847,8 +847,8 @@ static void Ctl_Input(bool up, bool down, bool left, bool right, bool ok, bool b
             return;
         }
         if (back) { Ctl_BtStop(); ctlView = CTL_VIEW_MAIN; Sfx_Play(SFX_CLICK); return; }
-        if (up && ctlBtRow > 0) { ctlBtRow--; Sfx_Play(SFX_PLUCK); }
-        if (down && ctlBtRow < ctlBtN - 1) { ctlBtRow++; Sfx_Play(SFX_PLUCK); }
+        if (up && ctlBtRow > 0) { ctlBtRow--; Sfx_Play(SFX_NAVIGATE); }
+        if (down && ctlBtRow < ctlBtN - 1) { ctlBtRow++; Sfx_Play(SFX_NAVIGATE); }
         if (y && Ctl_BtRemovable()) {
             Ctrl_Copy(ctlBtConfirmMac, sizeof(ctlBtConfirmMac), ctlBt[ctlBtRow].mac);
             ctlBtConfirm = true;
@@ -874,18 +874,18 @@ static void Ctl_Input(bool up, bool down, bool left, bool right, bool ok, bool b
         if (ctlMapPad >= np) ctlMapPad = np > 0 ? np - 1 : 0;
         if (ctlMapRow > rows - 1) ctlMapRow = rows - 1;
         if (back) { ctlView = CTL_VIEW_MAIN; Sfx_Play(SFX_CLICK); return; }
-        if (up && ctlMapRow > 0) { ctlMapRow--; Sfx_Play(SFX_PLUCK); }
-        if (down && ctlMapRow < rows - 1) { ctlMapRow++; Sfx_Play(SFX_PLUCK); }
+        if (up && ctlMapRow > 0) { ctlMapRow--; Sfx_Play(SFX_NAVIGATE); }
+        if (down && ctlMapRow < rows - 1) { ctlMapRow++; Sfx_Play(SFX_NAVIGATE); }
         if (ctlMapRow == CTL_MAP_PAD && np > 1 && (left || right)) {
             ctlMapPad = (ctlMapPad + (right ? 1 : -1) + np) % np;
-            Sfx_Play(SFX_PLUCK);
+            Sfx_Play(SFX_NAVIGATE);
         }
         if (ctlMapRow == CTL_MAP_TEACH && gp >= 0 && ok) { Sfx_Play(SFX_CLICK); Ctl_Pulse(); Ctl_TeachStart(gp); }
         return;
     }
     if (back) { Ctl_Close(); Sfx_Play(SFX_CLICK); return; }
-    if (up && ctlRow > 0) { ctlRow--; Sfx_Play(SFX_PLUCK); }
-    if (down && ctlRow < CTL_ROW_COUNT - 1) { ctlRow++; Sfx_Play(SFX_PLUCK); }
+    if (up && ctlRow > 0) { ctlRow--; Sfx_Play(SFX_NAVIGATE); }
+    if (down && ctlRow < CTL_ROW_COUNT - 1) { ctlRow++; Sfx_Play(SFX_NAVIGATE); }
     if (!ok) return;
     Sfx_Play(SFX_CLICK);
     Ctl_Pulse();

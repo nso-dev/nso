@@ -4722,7 +4722,7 @@ static void CoverReveal_Start(int idx)
     if (coverRevealFlip[idx]) return;
     coverRevealFlip[idx] = 1;
     coverRevealT[idx] = 0.0f;
-    Sfx_Play(SFX_PLUCK);
+    Sfx_Play(SFX_NAVIGATE);
 }
 
 static int CoverReveal_GridIndex(int scrapeIdx)
@@ -5407,9 +5407,9 @@ static void SidebarAnim_Play(int item, int dir) {
 }
 
 /* Side menu sounds sliced from the Switch Online side-menu reference clip (SFX_SIDE_*). Moving the focus and
- * opening the Settings panel still play NSO's earlier pluck / click; the clip's own sounds are SFX_SIDE_MOVE
+ * opening the Settings panel still play NSO's earlier navigate / click; the clip's own sounds are SFX_SIDE_MOVE
  * and SFX_SIDE_ACCEPT: point these two at them to switch. */
-#define SB_SFX_MOVE   SFX_PLUCK
+#define SB_SFX_MOVE   SFX_NAVIGATE
 #define SB_SFX_ACCEPT SFX_CLICK
 
 static void Sidebar_Select(int item) {
@@ -7120,7 +7120,7 @@ static void HideFlip_Update(float dt)
         if (detailsT > 0.0f) return;
         hideFlipPhase = HIDEFLIP_FLIP;
         hideFlipT = 0.0f;
-        Sfx_Play(SFX_PLUCK);
+        Sfx_Play(SFX_NAVIGATE);
         return;
     }
     if (hideFlipPhase == HIDEFLIP_FLIP) {
@@ -10314,8 +10314,8 @@ int main(int argc, char **argv) {
                         bool down = IsKeyPressed(KEY_DOWN) || gpDown;
                         bool ok = IsKeyPressed(KEY_A) || gpConfirm;
                         bool back = IsKeyPressed(KEY_B) || gpBack;
-                        if (up && powerDialogRow > 0) { powerDialogRow--; Sfx_Play(SFX_PLUCK); }
-                        if (down && powerDialogRow < 2) { powerDialogRow++; Sfx_Play(SFX_PLUCK); }
+                        if (up && powerDialogRow > 0) { powerDialogRow--; Sfx_Play(SFX_NAVIGATE); }
+                        if (down && powerDialogRow < 2) { powerDialogRow++; Sfx_Play(SFX_NAVIGATE); }
                         if (back) { powerDialogOpen = false; Sfx_Play(SFX_CLICK); }
                         else if (ok) {
                             Sfx_Play(SFX_CLICK);
@@ -10336,20 +10336,20 @@ int main(int argc, char **argv) {
                     if (canNavigate && menuBarFocus >= 0) {
                         if ((IsKeyPressed(KEY_LEFT) || gpLeft) && menuBarFocus > 0) {
                             menuBarFocus--;
-                            Sfx_Play(SFX_PLUCK);
+                            Sfx_Play(SFX_NAVIGATE);
                         }
                         if ((IsKeyPressed(KEY_RIGHT) || gpRight) && menuBarFocus < MENU_BAR_ICON_COUNT - 1) {
                             menuBarFocus++;
-                            Sfx_Play(SFX_PLUCK);
+                            Sfx_Play(SFX_NAVIGATE);
                         }
                     }
                     if (canNavigate && (IsKeyPressed(KEY_DOWN) || gpDown) && menuBarFocus < 0) {
                         menuBarFocus = 0;
-                        Sfx_Play(SFX_PLUCK);
+                        Sfx_Play(SFX_NAVIGATE);
                     }
                     if (canNavigate && (IsKeyPressed(KEY_UP) || gpUp) && menuBarFocus >= 0) {
                         menuBarFocus = -1;
-                        Sfx_Play(SFX_PLUCK);
+                        Sfx_Play(SFX_NAVIGATE);
                     }
 
                     if (canNavigate && !overlayConsumedConfirm) {

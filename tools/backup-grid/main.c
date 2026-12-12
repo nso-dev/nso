@@ -3420,7 +3420,7 @@ static void Sidebar_Select(int item) {
     if (item == sidebarItem) return;
     sidebarItem = item;
     SidebarAnim_Play(item, +1);
-    Sfx_Play(SFX_PLUCK);
+    Sfx_Play(SFX_NAVIGATE);
 }
 
 /* Progress 0..1 of the item's one-shot, or -1 when it is at rest. */
@@ -4285,12 +4285,12 @@ static void Sidebar_HandleInput(bool gpUp, bool gpDown, bool gpLeft, bool gpRigh
         if (up && sidebarSetRow > 0) {
             sidebarSetRow--;
             if (sidebarSetRow == skipRow) sidebarSetRow--;
-            Sfx_Play(SFX_PLUCK);
+            Sfx_Play(SFX_NAVIGATE);
         }
         if (down && sidebarSetRow < SetRowLast()) {
             sidebarSetRow++;
             if (sidebarSetRow == skipRow) sidebarSetRow++;
-            Sfx_Play(SFX_PLUCK);
+            Sfx_Play(SFX_NAVIGATE);
         }
         if (ok) {
             Sfx_Play(SFX_CLICK);

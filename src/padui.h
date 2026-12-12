@@ -205,7 +205,7 @@ static bool PadUi_Lit(int btn) {
 /* The current button is done (assigned, or skipped keeping its map): next one, or finished
  * (saved, shown live). Everything must be released again before the next prompt reads. */
 static void PadUi_Assigned(double now, bool skipped) {
-    Sfx_Play(skipped ? SFX_PLUCK : SFX_CLICK);
+    Sfx_Play(skipped ? SFX_NAVIGATE : SFX_CLICK);
     padCand = PADCAND_NONE;
     padListenT = now;
     padWaitRelease = true;

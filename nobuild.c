@@ -212,7 +212,7 @@ static void build_assets_pack(void)
         "assets/images/systems/snes/snes.png", "assets/images/systems/n64/n64.png",
         "assets/images/systems/gamecube/gamecube.png", "assets/images/systems/megadrive/megadrive.png",
         "assets/data/snes-titles.txt", "assets/data/gamecube-titles.txt", "assets/data/megadrive-titles.txt",
-        "assets/sounds/navigate.ogg", "assets/sounds/click.ogg", "assets/sounds/pluck.ogg",
+        "assets/sounds/navigate.ogg", "assets/sounds/click.ogg",
         "assets/sounds/coin.ogg", "assets/sounds/audio.ogg", "assets/sounds/snes_open.wav",
         "assets/sounds/nes_open.wav", "assets/sounds/game_open.ogg", "assets/sounds/rewind_open.ogg",
         "assets/sounds/menu_open.wav", "assets/sounds/menu_tick.wav", "assets/sounds/menu_enter.wav",

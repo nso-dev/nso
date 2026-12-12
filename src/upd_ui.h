@@ -73,8 +73,8 @@ static void Upd_Input(bool up, bool down, bool ok, bool back) {
     if (back) { Upd_Close(); Sfx_Play(SFX_CLICK); return; }
     if (n == 0) return;
     Upd_FixFocus();
-    if (up && updRow > 0 && Upd_RowEnabled(updRow - 1)) { updRow--; Sfx_Play(SFX_PLUCK); }
-    if (down && updRow < n - 1 && Upd_RowEnabled(updRow + 1)) { updRow++; Sfx_Play(SFX_PLUCK); }
+    if (up && updRow > 0 && Upd_RowEnabled(updRow - 1)) { updRow--; Sfx_Play(SFX_NAVIGATE); }
+    if (down && updRow < n - 1 && Upd_RowEnabled(updRow + 1)) { updRow++; Sfx_Play(SFX_NAVIGATE); }
     if (!ok || !Upd_RowEnabled(updRow)) return;   /* a dimmed row can't be pressed */
     Sfx_Play(SFX_CLICK);
     if (updRow == UPD_ROW_UPDATE) Update_Install();

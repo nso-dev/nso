@@ -8,7 +8,6 @@
 typedef enum {
     SFX_NAVIGATE = 0,
     SFX_CLICK,
-    SFX_PLUCK,
     SFX_COIN,
     SFX_AUDIO,
     SFX_SNES,
@@ -20,7 +19,7 @@ typedef enum {
     SFX_MENU_ENTER,    /* Suspend Menu: stepping into the slot list */
     SFX_SIDE_ENTER,    /* side menu: sliding open (sliced from the Switch Online side-menu reference clip) */
     SFX_SIDE_LEAVE,    /* side menu: closing back to the rail */
-    SFX_SIDE_MOVE,     /* side menu / its panel: moving the focus (registered; main.c still plays the pluck) */
+    SFX_SIDE_MOVE,     /* side menu / its panel: moving the focus (registered; main.c still plays navigate) */
     SFX_SIDE_ACCEPT,   /* side menu: opening the Settings panel (registered; main.c still plays the click) */
     SFX_SIDE_BACK,     /* side menu: leaving the Settings panel back to the menu */
     SFX_COUNT
@@ -57,7 +56,6 @@ void Sfx_Init(void)
     static const char *const files[SFX_COUNT] = {
         [SFX_NAVIGATE] = "assets/sounds/navigate.ogg",
         [SFX_CLICK]    = "assets/sounds/click.ogg",
-        [SFX_PLUCK]    = "assets/sounds/pluck.ogg",
         [SFX_COIN]     = "assets/sounds/coin.ogg",
         [SFX_AUDIO]    = "assets/sounds/audio.ogg",
         [SFX_SNES]     = "assets/sounds/snes_open.wav",

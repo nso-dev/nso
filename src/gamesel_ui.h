@@ -432,8 +432,8 @@ static void GameSel_Input(bool up, bool down, bool ok, bool back, bool left) {
         || (IsGamepadAvailable(nsoNavPad) && IsGamepadButtonPressed(nsoNavPad, GAMEPAD_BUTTON_LEFT_FACE_RIGHT));
     if (GameSel_Busy()) {
         if (back) { GameSel_Cancel(); Sfx_Play(SFX_CLICK); return; }
-        if (up && gsCursor > 0) { gsCursor--; Sfx_Play(SFX_PLUCK); }
-        if (down && gsCursor < lastCur) { gsCursor++; Sfx_Play(SFX_PLUCK); }
+        if (up && gsCursor > 0) { gsCursor--; Sfx_Play(SFX_NAVIGATE); }
+        if (down && gsCursor < lastCur) { gsCursor++; Sfx_Play(SFX_NAVIGATE); }
         if (ok && !Gs_Running(gsRows, gsCount) && gsCursor > startCur)
             Gs_Toggle(gsRows, gsCount, gsCursor - GameSel_FirstGame());
         return;
@@ -444,8 +444,8 @@ static void GameSel_Input(bool up, bool down, bool ok, bool back, bool left) {
         return;
     }
     if (back || left) { gsOpen = false; Sfx_Play(SFX_CLICK); return; }
-    if (up && gsCursor > 0) { gsCursor--; Sfx_Play(SFX_PLUCK); }
-    if (down && gsCursor < lastCur) { gsCursor++; Sfx_Play(SFX_PLUCK); }
+    if (up && gsCursor > 0) { gsCursor--; Sfx_Play(SFX_NAVIGATE); }
+    if (down && gsCursor < lastCur) { gsCursor++; Sfx_Play(SFX_NAVIGATE); }
     if (ok) {
         Sfx_Play(SFX_CLICK);
         if (gsCursor == startCur) GameSel_Start();

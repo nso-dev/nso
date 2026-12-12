@@ -295,7 +295,7 @@ static bool Status_StepTab(int dir) {
         statusTab = (StatusTab)t;
         if (statusTab == STATUS_TAB_EMU) statusEmuNeedRefresh = 1;
         if (statusTab == STATUS_TAB_PORTS) statusPortNeedRefresh = 1;
-        Sfx_Play(SFX_PLUCK);
+        Sfx_Play(SFX_NAVIGATE);
         return true;
     }
     return false;
@@ -316,7 +316,7 @@ static void Status_HandleInput(bool gpUp, bool gpDown, bool gpBack,
     if (ScrapeMenu_Choosing()) {
         if (ScrapeMenu_HandleChoice(ok, back, up || left, down || right)
             && (ok || back || up || down || left || right))
-            Sfx_Play((ok || back) ? SFX_CLICK : SFX_PLUCK);
+            Sfx_Play((ok || back) ? SFX_CLICK : SFX_NAVIGATE);
         return;
     }
     if (gsOpen) {
@@ -340,8 +340,8 @@ static void Status_HandleInput(bool gpUp, bool gpDown, bool gpBack,
 
     if (statusTab == STATUS_TAB_EMU) {
         if (statusEmuRomN > 0) {
-            if (up && statusEmuRow > 0) { statusEmuRow--; Sfx_Play(SFX_PLUCK); }
-            if (down && statusEmuRow < statusEmuRomN - 1) { statusEmuRow++; Sfx_Play(SFX_PLUCK); }
+            if (up && statusEmuRow > 0) { statusEmuRow--; Sfx_Play(SFX_NAVIGATE); }
+            if (down && statusEmuRow < statusEmuRomN - 1) { statusEmuRow++; Sfx_Play(SFX_NAVIGATE); }
         }
         if (ok || Status_XPressed()) {
             Sfx_Play(SFX_CLICK);
@@ -352,8 +352,8 @@ static void Status_HandleInput(bool gpUp, bool gpDown, bool gpBack,
     if (statusTab == STATUS_TAB_PORTS) {   /* up / down; A gets a port ready (portget.h) */
         if (ok && Status_PortGettable()) { PortGet_Start(Status_PortGettable()); Sfx_Play(SFX_CLICK); }
         if (statusPortN > 0) {
-            if (up && statusPortRow > 0) { statusPortRow--; Sfx_Play(SFX_PLUCK); }
-            if (down && statusPortRow < statusPortN - 1) { statusPortRow++; Sfx_Play(SFX_PLUCK); }
+            if (up && statusPortRow > 0) { statusPortRow--; Sfx_Play(SFX_NAVIGATE); }
+            if (down && statusPortRow < statusPortN - 1) { statusPortRow++; Sfx_Play(SFX_NAVIGATE); }
         }
         return;
     }

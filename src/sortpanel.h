@@ -459,8 +459,8 @@ static void SortPanel_Input(bool gpUp, bool gpDown, bool gpConfirm, bool gpBack)
     if (!sortOpen) return;
     if (IsKeyPressed(KEY_B) || gpBack) { SortPanel_Close(); return; }
     const int rows = SORT_COUNT + 3;   /* sort modes, Favorites, Show hidden, Hide unplayable */
-    if (IsKeyPressed(KEY_UP) || gpUp) { sortRow = (sortRow + rows - 1) % rows; Sfx_Play(SFX_PLUCK); }
-    if (IsKeyPressed(KEY_DOWN) || gpDown) { sortRow = (sortRow + 1) % rows; Sfx_Play(SFX_PLUCK); }
+    if (IsKeyPressed(KEY_UP) || gpUp) { sortRow = (sortRow + rows - 1) % rows; Sfx_Play(SFX_NAVIGATE); }
+    if (IsKeyPressed(KEY_DOWN) || gpDown) { sortRow = (sortRow + 1) % rows; Sfx_Play(SFX_NAVIGATE); }
     if (IsKeyPressed(KEY_A) || gpConfirm) {
         Sfx_Play(SFX_CLICK);
         if (sortRow == SORT_COUNT) {
