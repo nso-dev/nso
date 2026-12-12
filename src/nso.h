@@ -60,6 +60,15 @@ typedef struct {
     bool embeddedModule;  /* true when dir/binary is an NSO in-process module */
 } GameEntry;
 
+/* The per-game CRT Effect switch in the Suspend Menu: every Mednafen game, and of the PC ports only SMBR
+ * (systems/nes/smbr). Other PC ports keep CRT Effect as the system toggle alone, as before. */
+static inline bool GameHasCrtSwitch(const GameEntry *game)
+{
+    if (!game) return false;
+    if (game->mednafen && game->mednafen[0]) return true;
+    return game->embeddedModule && game->dir && strcmp(game->dir, "systems/nes/smbr") == 0;
+}
+
 void Nso_PlatformInit(PlatformEntry *p);
 void Nso_PlatformUpload(PlatformEntry *p, Image img);   /* the decoded art (decode may run on any thread); takes the image */
 void Nso_PlatformUnload(PlatformEntry *p);

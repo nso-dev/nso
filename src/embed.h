@@ -2074,9 +2074,9 @@ static void Embed_SlotsInput(bool gp)
 /* ---- CRT Effect sub-screen: the game's On / Off switch, then the sliders and a reset row. Back / End commit:
  * the switch and steps are saved per game and (Mednafen) written to the run file the emulator re-reads when it
  * resumes. ---- */
-#define EMBED_CRT_TOGGLE 0
-#define EMBED_CRT_SLIDER0 1
-#define EMBED_CRT_ROWS (CRTP_COUNT + 2)   /* switch, sliders, reset */
+/* rows: the switch (only when the game has the per-game switch), the sliders, reset */
+static int Embed_CrtSlider0(void) { return crtSession.perGame ? 1 : 0; }
+static int Embed_CrtRows(void) { return CRTP_COUNT + 1 + Embed_CrtSlider0(); }
 #define EMBED_CRT_HOLD_SEC 0.9f           /* the 0.9 s hold convention (padui.h) */
 #define EMBED_CRT_REPEAT_DELAY 0.35f
 #define EMBED_CRT_REPEAT_SEC 0.04f
@@ -2110,12 +2110,12 @@ static bool Embed_CrtEditOn(void) { return CrtEffect_Resolve(embed.crtEffect, cr
 
 static void Embed_CrtStep(int dir)
 {
-    if (embed.crtSel == EMBED_CRT_TOGGLE) {
+    if (embed.crtSel < Embed_CrtSlider0()) {
         embed.crtEffect = Embed_CrtEditOn() ? 0 : 1;
         Sfx_Play(SFX_CLICK);
         return;
     }
-    int param = embed.crtSel - EMBED_CRT_SLIDER0;
+    int param = embed.crtSel - Embed_CrtSlider0();
     if (param < 0 || param >= CRTP_COUNT) return;
     int cur = CrtSteps_Shown(embed.crtSteps, crtSession.def, param);
     int next = CrtStep_Clamp(cur + dir);
@@ -2128,12 +2128,12 @@ static void Embed_CrtInput(float dt, bool gp, bool end)
 {
     if (IsKeyPressed(KEY_B) || Embed_MenuBackPressed() || end) { Embed_CrtLeave(); return; }
     if (IsKeyPressed(KEY_UP) || (gp && IsGamepadButtonPressed(nsoNavPad, GAMEPAD_BUTTON_LEFT_FACE_UP)) || embed.navY < 0) {
-        embed.crtSel = (embed.crtSel + EMBED_CRT_ROWS - 1) % EMBED_CRT_ROWS;
+        embed.crtSel = (embed.crtSel + Embed_CrtRows() - 1) % Embed_CrtRows();
         Sfx_Play(SFX_MENU_TICK);
         embed.crtHold = 0.0f;
     }
     if (IsKeyPressed(KEY_DOWN) || (gp && IsGamepadButtonPressed(nsoNavPad, GAMEPAD_BUTTON_LEFT_FACE_DOWN)) || embed.navY > 0) {
-        embed.crtSel = (embed.crtSel + 1) % EMBED_CRT_ROWS;
+        embed.crtSel = (embed.crtSel + 1) % Embed_CrtRows();
         Sfx_Play(SFX_MENU_TICK);
         embed.crtHold = 0.0f;
     }
@@ -2150,24 +2150,24 @@ static void Embed_CrtInput(float dt, bool gp, bool end)
             embed.crtRepDir = dir;
             embed.crtRepT = EMBED_CRT_REPEAT_DELAY;
             Embed_CrtStep(dir);
-        } else if (embed.crtSel != EMBED_CRT_TOGGLE) {   /* the switch flips once per press */
+        } else if (embed.crtSel >= Embed_CrtSlider0()) {   /* the switch flips once per press */
             embed.crtRepT -= dt;
             while (embed.crtRepT <= 0.0f) { Embed_CrtStep(dir); embed.crtRepT += EMBED_CRT_REPEAT_SEC; }
         }
     }
     /* A on the switch flips it */
-    if (embed.crtSel == EMBED_CRT_TOGGLE && (IsKeyPressed(KEY_A) || Embed_MenuConfirmPressed())) Embed_CrtStep(1);
+    if (embed.crtSel < Embed_CrtSlider0() && (IsKeyPressed(KEY_A) || Embed_MenuConfirmPressed())) Embed_CrtStep(1);
     /* Hold A: this slider back to inherit its default; on the last row, all of them and the switch */
     bool down = IsKeyDown(KEY_A) || (gp && IsGamepadButtonDown(nsoNavPad, NSO_BTN_A));
     if (!down) { embed.crtHold = 0.0f; embed.crtHoldDone = false; }
-    else if (!embed.crtHoldDone && embed.crtSel != EMBED_CRT_TOGGLE) {
+    else if (!embed.crtHoldDone && embed.crtSel >= Embed_CrtSlider0()) {
         embed.crtHold += dt;
         if (embed.crtHold >= EMBED_CRT_HOLD_SEC) {
-            if (embed.crtSel >= EMBED_CRT_SLIDER0 + CRTP_COUNT) {
+            if (embed.crtSel >= Embed_CrtSlider0() + CRTP_COUNT) {
                 memset(embed.crtSteps, -1, sizeof(embed.crtSteps));
                 embed.crtEffect = -1;
             }
-            else embed.crtSteps[embed.crtSel - EMBED_CRT_SLIDER0] = -1;
+            else embed.crtSteps[embed.crtSel - Embed_CrtSlider0()] = -1;
             embed.crtHoldDone = true;
             embed.crtHold = 0.0f;
             Sfx_Play(SFX_CLICK);
@@ -2796,19 +2796,20 @@ static void Embed_DrawCrt(Font font, EmbedScreen screen, const char *const text[
     float fs = roundf(34.0f * k), pitch = roundf(62.0f * k), barH = roundf(56.0f * k);
     float bx = roundf(150.0f * k) + ox, top = roundf(70.0f * k);
     bool editOn = Embed_CrtEditOn();
-    for (int i = 0; i < EMBED_CRT_ROWS; i++) {
+    int slider0 = Embed_CrtSlider0();
+    for (int i = 0; i < Embed_CrtRows(); i++) {
         float cy = top + pitch * (float)i;
         bool sel = (i == embed.crtSel);
-        bool slider = i >= EMBED_CRT_SLIDER0 && i < EMBED_CRT_SLIDER0 + CRTP_COUNT;
+        bool slider = i >= slider0 && i < slider0 + CRTP_COUNT;
         float ra = a * (slider && !editOn ? 0.4f : 1.0f);   /* the sliders dim while the effect is off (still adjustable) */
         Color ink = sel ? selInk : WHITE;
         if (sel) DrawRectangleRec((Rectangle){ bx, cy - barH * 0.5f, divX - bx, barH }, Fade(panel, a));
-        const char *label = i == EMBED_CRT_TOGGLE ? text[EMBED_MENU_CRT]
-            : slider ? text[EMBED_TXT_CRT0 + (i - EMBED_CRT_SLIDER0)]
+        const char *label = i < slider0 ? text[EMBED_MENU_CRT]
+            : slider ? text[EMBED_TXT_CRT0 + (i - slider0)]
             : text[EMBED_TXT_CRT_RESET];
         Vector2 m = MeasureTextEx(font, label, fs, 0.0f);
         DrawTextEx(font, label, (Vector2){ bx + roundf(34.0f * k), roundf(cy - m.y * 0.5f) }, fs, 0.0f, Fade(ink, ra));
-        if (i == EMBED_CRT_TOGGLE) {
+        if (i < slider0) {
             float x0 = roundf(640.0f * k) + ox;
             const char *value = text[editOn ? EMBED_TXT_CRT_ON : EMBED_TXT_CRT_OFF];
             Vector2 vm = MeasureTextEx(font, value, fs, 0.0f);
@@ -2821,7 +2822,7 @@ static void Embed_DrawCrt(Font font, EmbedScreen screen, const char *const text[
             }
         }
         if (slider) {
-            int step = CrtSteps_Shown(embed.crtSteps, crtSession.def, i - EMBED_CRT_SLIDER0);
+            int step = CrtSteps_Shown(embed.crtSteps, crtSession.def, i - slider0);
             float x0 = roundf(640.0f * k) + ox, w = roundf(300.0f * k), h = roundf(16.0f * k), bw = fmaxf(1.0f, roundf(2.0f * k));
             Rectangle box = { x0, roundf(cy - h * 0.5f), w, h };
             DrawRectangleLinesEx(box, bw, Fade(ink, ra));
@@ -2832,7 +2833,7 @@ static void Embed_DrawCrt(Font font, EmbedScreen screen, const char *const text[
             DrawRectangleRec((Rectangle){ mid - bw * 0.5f, box.y - roundf(7.0f * k), bw, roundf(7.0f * k) }, Fade(ink, ra * 0.8f));
             DrawRectangleRec((Rectangle){ mid - bw * 0.5f, box.y + h, bw, roundf(7.0f * k) }, Fade(ink, ra * 0.8f));
         }
-        if (sel && i != EMBED_CRT_TOGGLE && embed.crtHold > 0.0f && !embed.crtHoldDone)
+        if (sel && i >= slider0 && embed.crtHold > 0.0f && !embed.crtHoldDone)
             DrawRectangleRec((Rectangle){ bx, cy + barH * 0.5f - roundf(5.0f * k), (divX - bx) * (embed.crtHold / EMBED_CRT_HOLD_SEC),
                              roundf(5.0f * k) }, Fade(selInk, a));
     }

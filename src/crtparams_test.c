@@ -89,7 +89,7 @@ int main(void)
     const char *key = "crteffect.snes.some-game";
     CHECK(CrtEffect_Load(cfg, key) == -1 && CrtEffect_Load("/nonexistent/nso.cfg", key) == -1);
     CrtSession_Begin(path, NULL, run);
-    CrtSession_SetEffect(cfg, key, false, true);   /* in-process: a change shows at once */
+    CrtSession_SetEffect(cfg, key, false, true, true);   /* in-process: a change shows at once */
     CHECK(crtSession.active && !crtSession.on && !crtSession.shown && crtSession.effect == -1);
     CHECK(CrtSession_Commit(ng, 1));
     CHECK(crtSession.on && crtSession.shown && crtSession.effect == 1 && CrtEffect_Load(cfg, key) == 1);
@@ -108,10 +108,17 @@ int main(void)
     /* a saved switch is read at the next launch; a game that is not live (Mednafen, hooked ports) keeps what it started with */
     CHECK(CrtEffect_Save(cfg, key, 1));
     CrtSession_Begin(path, NULL, NULL);
-    CrtSession_SetEffect(cfg, key, false, false);
+    CrtSession_SetEffect(cfg, key, false, false, true);
     CHECK(crtSession.on && crtSession.shown && crtSession.effect == 1);
     CHECK(CrtSession_Commit(ng, 0));
     CHECK(!crtSession.on && crtSession.shown && CrtEffect_Load(cfg, key) == 0);   /* shown until the relaunch */
+    CrtSession_End();
+
+    /* a PC port without the per-game switch ignores a saved switch and follows the system's toggle */
+    CHECK(CrtEffect_Save(cfg, key, 0));
+    CrtSession_Begin(path, NULL, NULL);
+    CrtSession_SetEffect(cfg, key, true, true, false);
+    CHECK(crtSession.on && crtSession.shown && crtSession.effect == -1 && !crtSession.perGame);
     CrtSession_End();
 
     snprintf(path, sizeof(path), "rm -rf %s", dir);

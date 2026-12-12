@@ -73,7 +73,7 @@ static void CrtSessionEnd(void) {
 /* rawFrames: the hosted port draws the frame NSO captures unfiltered, so NSO applies the look to its frozen frame.
  * live: a change of the switch shows at once (in-process games), else on the next launch. Returns whether the
  * effect is on for the game. */
-static bool CrtSessionBegin(const GameEntry *game, const char *runPath, bool rawFrames, bool live) {
+static bool CrtSessionBegin(const GameEntry *game, const char *runPath, bool rawFrames, bool live, bool perGame) {
     char slug[128], gamePath[2048], defPath[2048], cfg[2112], effectKey[160];
     const char *sys = systems[currentSystem].platform->id;
     size_t n = 0;
@@ -89,7 +89,7 @@ static bool CrtSessionBegin(const GameEntry *game, const char *runPath, bool raw
     CrtSession_Begin(gamePath, defPath, runPath);
     Lang_ConfigPath(cfg, sizeof(cfg));
     snprintf(effectKey, sizeof(effectKey), "crteffect.%s.%s", sys, n ? slug : "game");
-    CrtSession_SetEffect(cfg, effectKey, sysSettings[currentSystem].crtgeom, live);
+    CrtSession_SetEffect(cfg, effectKey, sysSettings[currentSystem].crtgeom, live, perGame);
     crtSession.rawFrames = rawFrames;
     CrtGeom_SetParams(crtSession.val, crtSession.angleSet);
     CrtGeom_SetVirtualHeight(rawFrames ? 480.0f : 0.0f);
@@ -314,7 +314,7 @@ static bool LaunchEnv_Mednafen(const GameEntry *game, const char *menuDir, const
     char crtRun[1260];
     snprintf(crtRun, sizeof(crtRun), "%s/nso-crtgeom.params", mednafenHome);
     bool crt = false;
-    if (FileExists(crtShader)) crt = CrtSessionBegin(game, crtRun, false, false);
+    if (FileExists(crtShader)) crt = CrtSessionBegin(game, crtRun, false, false, true);
     else CrtSessionEnd();
     NsoSetEnv("NSO_CRTGEOM_SHADER", crt ? crtShader : NULL);
     NsoSetEnv("NSO_CRTGEOM_PARAMS", crt ? crtRun : NULL);
@@ -351,7 +351,7 @@ static void LaunchEnv_CrtHook(const GameEntry *game, const char *gameDir, const 
     snprintf(hookBin, sizeof(hookBin), "%s/%s", gameDir, game->binary);
     snprintf(hookRun, sizeof(hookRun), "%s/nso-crtgeom.params", menuDir);
     if (menuDir[0] && FileExists(hookShader) && CrtHookBuilt(hookBin)) {
-        if (!CrtSessionBegin(game, hookRun, true, false)) return;
+        if (!CrtSessionBegin(game, hookRun, true, false, false)) return;
         if (GameUsesMenuLauncher(game)) {
             /* no bridge of its own: NSO's menu launcher asks the game for plain frames before stopping it */
             char plainFlag[1260], plainAck[1270];
@@ -452,7 +452,7 @@ NsoProc LaunchGame(const GameEntry *game) {
         && !LaunchEnv_Mednafen(game, menuDir, mednafenRom, mednafenHome, sizeof(mednafenHome), mednafenArgv,
                                (int)(sizeof(mednafenArgv) / sizeof(mednafenArgv[0])), &mednafenArgc))
         return NsoProcNone();
-    if (game->crtHook && !game->mednafen) LaunchEnv_CrtHook(game, gameDir, menuDir);
+    if (game->crtHook && !game->mednafen && sysSettings[currentSystem].crtgeom) LaunchEnv_CrtHook(game, gameDir, menuDir);
     GameEnvSet(game);
 #if !defined(_WIN32)
     /* Rumble off: the game's SDL rumble calls do nothing (src/norumble.c). */
@@ -563,7 +563,8 @@ static bool StartEmbeddedGame(const GameEntry *game) {
         Embed_SetPlayerPads(pads);
     }
     if (GameExitActive()) GameExit_Reset();
-    if (CrtGeom_Ready()) CrtSessionBegin(game, NULL, false, true);
+    bool crtSwitch = GameHasCrtSwitch(game);
+    if (CrtGeom_Ready() && (crtSwitch || sysSettings[currentSystem].crtgeom)) CrtSessionBegin(game, NULL, false, true, crtSwitch);
     else CrtSessionEnd();
     Embed_UseMenuPadMap();
     /* Rumble: NSO plays the module's motor (n64pad.h); AeroGauge drives its own pad. */

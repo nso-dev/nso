@@ -83,6 +83,7 @@ typedef struct {
     bool live;                            /* in-process game: a change shows at once (Mednafen / hooked ports: next launch) */
     bool shown;                           /* what the running game draws; follows "on" when live, else fixed at launch */
     bool sysOn;                           /* the system's toggle */
+    bool perGame;                         /* the Suspend Menu has the per-game switch (Mednafen games, SMBR) */
     signed char effect;                   /* the game's own switch (-1 inherits) */
     char gamePath[2048], defPath[2048], runPath[2048], cfgPath[2048], effectKey[160];
     signed char game[CRTP_COUNT], def[CRTP_COUNT];
@@ -97,7 +98,7 @@ void CrtSession_End(void);
 void CrtSession_Begin(const char *gamePath, const char *defPath, const char *runPath);
 /* After Begin: the game's own on / off switch is read from cfgPath (nso.cfg) under key; sysOn is the system's
  * toggle. live: the running game follows a change at once. */
-void CrtSession_SetEffect(const char *cfgPath, const char *key, bool sysOn, bool live);
+void CrtSession_SetEffect(const char *cfgPath, const char *key, bool sysOn, bool live, bool perGame);
 /* The game's new steps (-1 = unset) and switch (-1 inherits): saved, resolved, and written to the run file.
  * false: a file failed. */
 bool CrtSession_Commit(const signed char game[CRTP_COUNT], int effect);
@@ -226,13 +227,14 @@ void CrtSession_Begin(const char *gamePath, const char *defPath, const char *run
     CrtRun_Write(crtSession.runPath, crtSession.val, crtSession.angleSet);
 }
 
-void CrtSession_SetEffect(const char *cfgPath, const char *key, bool sysOn, bool live)
+void CrtSession_SetEffect(const char *cfgPath, const char *key, bool sysOn, bool live, bool perGame)
 {
     snprintf(crtSession.cfgPath, sizeof(crtSession.cfgPath), "%s", cfgPath ? cfgPath : "");
     snprintf(crtSession.effectKey, sizeof(crtSession.effectKey), "%s", key ? key : "");
     crtSession.sysOn = sysOn;
     crtSession.live = live;
-    crtSession.effect = (signed char)CrtEffect_Load(crtSession.cfgPath, crtSession.effectKey);
+    crtSession.perGame = perGame;
+    crtSession.effect = perGame ? (signed char)CrtEffect_Load(crtSession.cfgPath, crtSession.effectKey) : -1;
     crtSession.on = crtSession.shown = CrtEffect_Resolve(crtSession.effect, sysOn);
 }
 
