@@ -369,7 +369,8 @@ static void SortPanel_Refresh(void) {
     if (sortMode[currentSystem] == SORT_RELEASE) SortPanel_Apply(currentSystem, SORT_RELEASE, true);
 }
 
-/* Startup, right after Order_LoadAll (the custom order is already applied). */
+/* Startup: the saved sort / filter choices and the favorites / hidden lists. A system applies them
+ * to its games when it is first opened (SortPanel_Prepare). */
 static void SortPanel_LoadAll(void) {
     char cfg[2112], v[32];
     Lang_ConfigPath(cfg, sizeof(cfg));
@@ -378,11 +379,7 @@ static void SortPanel_LoadAll(void) {
     Hidden_LoadAll();
     /* Fresh configs (or a missing key): Hide unplayable is on. A saved 0 stays off. */
     for (int s = 0; s < SYSTEM_COUNT; s++) hideOn[s] = true;
-    if (!text) {
-        for (int s = 0; s < SYSTEM_COUNT; s++)
-            if (SortPanel_NeedsFilter(s)) SortPanel_Apply(s, sortMode[s], false);
-        return;
-    }
+    if (!text) return;
     for (int s = 0; s < SYSTEM_COUNT; s++) {
         char key[64];
         snprintf(key, sizeof(key), "%s.sort", systems[s].platform->id);
@@ -393,9 +390,13 @@ static void SortPanel_LoadAll(void) {
         if (Cfg_Get(text, key, v, sizeof(v))) favOn[s] = Fav_CfgParse(v);
         snprintf(key, sizeof(key), "%s.show_hidden", systems[s].platform->id);
         if (Cfg_Get(text, key, v, sizeof(v))) showHidden[s] = Fav_CfgParse(v);
-        if (sortMode[s] != SORT_CUSTOM || SortPanel_NeedsFilter(s)) SortPanel_Apply(s, sortMode[s], false);
     }
     UnloadFileText(text);
+}
+
+/* The system's own games, ordered and filtered by its saved choices (after its Order_Load). */
+static void SortPanel_Prepare(int s) {
+    if (sortMode[s] != SORT_CUSTOM || SortPanel_NeedsFilter(s)) SortPanel_Apply(s, sortMode[s], false);
 }
 
 /* A Y Move was saved: the list is now the user's own order. */

@@ -290,19 +290,19 @@ static void FitAspectInCell(float cellW, float cellH, float aspect,
     }
 }
 
-/* Cover sizes read from file headers (no decode) by a background thread at
- * startup, for every system's covers, at the size the loader will give them.
+/* Cover sizes read from file headers (no decode) by a background thread when a
+ * system is first opened, for its covers, at the size the loader will give them.
  * So a grid is laid out with each cover's real shape on its first frame and
  * slots do not jump as textures arrive. Keyed by full path; the table is
- * built on the main thread before the thread starts, the thread only fills
- * sizes (state 0 -> 1/2). */
+ * built on the main thread while no thread runs, the thread only fills sizes
+ * (state 0 -> 1/2). */
 #define COVER_SIZE_CAP 8192
 static struct {
     char *path[COVER_SIZE_CAP];
     int w[COVER_SIZE_CAP], h[COVER_SIZE_CAP];
     atomic_int state[COVER_SIZE_CAP];   /* 0 pending, 1 sized, 2 no header */
     int hash[COVER_SIZE_CAP * 2];       /* index + 1, 0 = empty */
-    int n;
+    int n, from;   /* the thread sizes entries [from, n) */
     pthread_t thread;
     bool running;
     atomic_bool cancel;
@@ -338,7 +338,7 @@ static void *CoverSizeThread(void *arg)
 {
     (void)arg;
     static unsigned char head[65536];
-    for (int i = 0; i < coverSize.n; i++) {
+    for (int i = coverSize.from; i < coverSize.n; i++) {
         if (atomic_load(&coverSize.cancel)) break;
         int w = 0, h = 0, ok = 0;
         FILE *f = fopen(coverSize.path[i], "rb");
@@ -359,16 +359,16 @@ static void *CoverSizeThread(void *arg)
     return NULL;
 }
 
-static void CoverSize_Start(void)
+static void CoverSize_Probe(int s)
 {
-    for (int s = 0; s < SYSTEM_COUNT; s++) {
-        const GameEntry *games = systems[s].games;
-        int count = systems[s].gameCount ? *systems[s].gameCount : 0;
-        if (count > MAX_GAMES) count = MAX_GAMES;
-        for (int i = 0; games && i < count; i++) {
-            const char *rel = games[i].boxartPath;
-            if (rel && rel[0]) CoverSize_Find(GetDataPath(rel), 1);
-        }
+    const GameEntry *games = systems[s].games;
+    int count = systems[s].gameCount ? *systems[s].gameCount : 0;
+    if (count > MAX_GAMES) count = MAX_GAMES;
+    if (coverSize.running) { pthread_join(coverSize.thread, NULL); coverSize.running = false; }
+    coverSize.from = coverSize.n;
+    for (int i = 0; games && i < count; i++) {
+        const char *rel = games[i].boxartPath;
+        if (rel && rel[0]) CoverSize_Find(GetDataPath(rel), 1);
     }
     atomic_store(&coverSize.cancel, false);
     coverSize.running = pthread_create(&coverSize.thread, NULL, CoverSizeThread, NULL) == 0;
@@ -1333,7 +1333,7 @@ static void WikiLive_CoverDest(WikiLive *w, const SysListGame *g, char *dst, siz
     snprintf(dst, n, "assets/images/systems/%s/%s.png", w->id ? w->id : "snes", slug);
 }
 
-static void Version_InstallAll(void);
+static void Version_Install(int sys);
 static void Version_Refresh(int sys);
 
 /* Display-only mosaic row: cover exists, no ROM / pipeline. */
@@ -1394,6 +1394,38 @@ static void WikiLive_LoadScrapedCovers(WikiLive *w)
     free(list);
 }
 
+/* The system-card art: each PNG decodes on its own thread (CPU only), the textures upload here (GL). */
+typedef struct { char path[2112]; Image img; } CardArt;
+
+static void *CardArt_Decode(void *arg)
+{
+    CardArt *a = arg;
+    a->img = LoadImage(a->path);
+    return NULL;
+}
+
+static void PlatformArts_Load(void)
+{
+    CardArt art[SYSTEM_COUNT] = {};
+    pthread_t th[SYSTEM_COUNT];
+    bool threaded[SYSTEM_COUNT] = {}, wanted[SYSTEM_COUNT] = {};
+    for (int i = 0; i < SYSTEM_COUNT; i++) {
+        const PlatformEntry *p = systems[i].platform;
+        if (!p || !p->imagePath || p->texture.id) continue;
+        snprintf(art[i].path, sizeof(art[i].path), "%s", GetDataPath(p->imagePath));
+        if (!FileExists(art[i].path)) continue;   /* art is not shipped: no file, the name is drawn */
+        wanted[i] = true;
+        threaded[i] = pthread_create(&th[i], NULL, CardArt_Decode, &art[i]) == 0;
+        if (!threaded[i]) CardArt_Decode(&art[i]);
+    }
+    for (int i = 0; i < SYSTEM_COUNT; i++) {
+        if (threaded[i]) pthread_join(th[i], NULL);
+        if (wanted[i]) Nso_PlatformUpload(systems[i].platform, art[i].img);
+    }
+}
+
+/* Boot: only what the systems menu draws. A system's games (wiki covers, ROM versions, order, sort) wait
+ * for System_Prepare, the first time the system is opened. */
 static void InitSystems(void) {
     WikiLive_Setup(&wikiSnes, "snes", "assets/data/snes-titles.txt",
                    snes_games, &snes_game_count);
@@ -1401,13 +1433,7 @@ static void InitSystems(void) {
                    gamecube_games, &gamecube_game_count);
     WikiLive_Setup(&wikiMd, "megadrive", "assets/data/megadrive-titles.txt",
                    megadrive_games, &megadrive_game_count);
-    for (int i = 0; i < SYSTEM_COUNT; i++) {
-        Nso_PlatformInit(systems[i].platform);
-    }
-    WikiLive_LoadScrapedCovers(&wikiSnes);
-    WikiLive_LoadScrapedCovers(&wikiGc);
-    WikiLive_LoadScrapedCovers(&wikiMd);
-    Version_InstallAll();
+    PlatformArts_Load();
 }
 
 static void UnloadSystems(void) {
@@ -2165,10 +2191,11 @@ static bool UpdateMosaicItemScales(int gameCount, float dt, bool growSelected) {
 
 /* ---- transitions ---- */
 static float introOpacity = 1.0f;
+#define INTRO_FRAMES (FPS / 2)   /* the app-open black fade: half a second */
 static int introFrames = 0;
 
-/* System splash: reuses the app-open fade (introFrames/introOpacity, one
- * second), then holds the full-bright art before sliding to the grid. */
+/* System splash: reuses the app-open fade (introFrames/introOpacity, half
+ * a second), then holds the full-bright art before sliding to the grid. */
 /* The splash is the loading screen: covers decode on a worker thread and
  * upload on the main thread (CoverLoader_*). It slides away once
  * loading is done AND the fade finished, after a short minimum hold. */
@@ -5120,9 +5147,12 @@ static void Repo_Poll(void) {
 static struct { int repo; RepoNote note; double until; } repoNotice = { -1, REPO_NOTE_NONE, 0.0 };
 
 /* Grid title of the game this repo builds (same system + dir), else its name. */
+static void System_Prepare(int s);
+
 static const char *Repo_Title(int i) {
     for (int s = 0; s < SYSTEM_COUNT; s++) {
         if (strcmp(systems[s].platform->id, nso_repos[i].system) != 0) continue;
+        System_Prepare(s);   /* the grid's titles, not the raw catalog's */
         for (int g = 0; g < *systems[s].gameCount; g++) {
             const GameEntry *e = &systems[s].games[g];
             if (e->dir && e->title && strcmp(e->dir, nso_repos[i].dir) == 0) return e->title;
@@ -6969,29 +6999,27 @@ static void Cover_Replace(int gameIdx)
     }
 }
 
-static void Order_LoadAll(void) {
-    for (int s = 0; s < SYSTEM_COUNT; s++) {
-        GameEntry *games = systems[s].games;
-        int count = *systems[s].gameCount;
-        char path[2112];
-        if (count <= 1 || count > MAX_GAMES) continue;
-        Order_Path(s, path, sizeof(path));
-        if (!FileExists(path)) continue;
-        char *text = LoadFileText(path);
-        if (!text) continue;
-        const char *titles[MAX_GAMES];
-        int perm[MAX_GAMES];
-        GameEntry tmp[MAX_GAMES];
-        static char rewritten[MAX_GAMES * 256];
-        const char *orderText = text;
-        Version_RewriteOrder(s, text, rewritten, sizeof(rewritten));
-        if (rewritten[0]) orderText = rewritten;
-        for (int i = 0; i < count; i++) titles[i] = games[i].title;
-        Order_Perm(orderText, titles, count, perm);
-        UnloadFileText(text);
-        for (int k = 0; k < count; k++) tmp[k] = games[perm[k]];
-        memcpy(games, tmp, sizeof(GameEntry) * (size_t)count);
-    }
+static void Order_Load(int s) {
+    GameEntry *games = systems[s].games;
+    int count = *systems[s].gameCount;
+    char path[2112];
+    if (count <= 1 || count > MAX_GAMES) return;
+    Order_Path(s, path, sizeof(path));
+    if (!FileExists(path)) return;
+    char *text = LoadFileText(path);
+    if (!text) return;
+    const char *titles[MAX_GAMES];
+    int perm[MAX_GAMES];
+    GameEntry tmp[MAX_GAMES];
+    static char rewritten[MAX_GAMES * 256];
+    const char *orderText = text;
+    Version_RewriteOrder(s, text, rewritten, sizeof(rewritten));
+    if (rewritten[0]) orderText = rewritten;
+    for (int i = 0; i < count; i++) titles[i] = games[i].title;
+    Order_Perm(orderText, titles, count, perm);
+    UnloadFileText(text);
+    for (int k = 0; k < count; k++) tmp[k] = games[perm[k]];
+    memcpy(games, tmp, sizeof(GameEntry) * (size_t)count);
 }
 
 static void Order_SaveActive(void) {
@@ -8140,14 +8168,10 @@ static bool frontendArtsParked = false;
 static int frontendKeepCover = -1;
 static bool menuArtsParked = false;
 
-/* System-card textures only. InitSystems() also resets WikiLive and re-walks
- * every scraped cover, then Version_Rebuild, for all systems; after the first
- * boot Version_Refresh is live, so that blocks the main thread (Mega Drive
- * is the largest). Platform unload did not drop that catalog state. */
+/* System-card textures only: a system's games (System_Prepare) are built once and stay. */
 static void FrontendArts_ReloadPlatforms(void)
 {
-    for (int i = 0; i < SYSTEM_COUNT; i++)
-        Nso_PlatformInit(systems[i].platform);
+    PlatformArts_Load();
 }
 
 static void FrontendArts_Unload(int keepIdx)
@@ -8425,8 +8449,28 @@ static void BeginMosaicEnterIntro(void) {
     InfoBar_Reset(); /* mosaic bar opens after grow */
 }
 
+/* Everything a system's grid needs, built once, the first time the system is opened (A on its tile, or a
+ * return into its grid): wiki covers, ROM versions, custom order, cover sizes, sort and filters. A system
+ * nobody opens costs nothing at boot. */
+static bool sysPrepared[sizeof(systems) / sizeof(systems[0])];
+
+static void System_Prepare(int s)
+{
+    if (s < 0 || s >= SYSTEM_COUNT || sysPrepared[s]) return;
+    sysPrepared[s] = true;
+    WikiLive_LoadScrapedCovers(WikiLive_ById(systems[s].platform->id));
+    Version_Install(s);
+    Order_Load(s);
+    CoverSize_Probe(s);
+    SortPanel_Prepare(s);
+}
+
+static void EnterFonts_Load(void);
+
 static void StartEnterMosaic(void) {
     if (screenSliding || scrapeBusy) { homeEnterGame = -1; return; }
+
+    System_Prepare(currentSystem);
 
     Hide_Resync(false);   /* games installed since the last visit */
     if (ActiveGameTotal() <= 0) { homeEnterGame = -1; return; }   /* nothing playable still opens the (empty) grid */
@@ -8470,6 +8514,7 @@ static void StartEnterMosaic(void) {
     if (ctlOpen) Ctl_Close();
     if (updOpen) Upd_Close();
     /* Splash first: the enter transition over the menu, then the system's own art. */
+    EnterFonts_Load();
     currentState = SPLASH;
     splashTimer = 0.0f;
     enterT = 0.0f;   /* the A press: enteranim.h runs from here */
@@ -9212,6 +9257,7 @@ static void Home_SaveReturn(void)
 static void Home_PrepareGrid(int sys, int game, float viewY)
 {
     if (sys >= 0 && sys < SYSTEM_COUNT) currentSystem = sys;
+    System_Prepare(currentSystem);
     Hide_Resync(false);
     int n = ActiveGameCount();
     GameIdx = (game >= 0 && game < n) ? game : 0;
@@ -9388,7 +9434,7 @@ static void Home_GoToMainMenu(void)
     if (ctlOpen) Ctl_Close();
     if (updOpen) Upd_Close();
     introOpacity = 0.0f;
-    introFrames = FPS;
+    introFrames = INTRO_FRAMES;
     mosaicIntroPhase = MOSAIC_INTRO_NONE;
     mosaicExitPhase = MOSAIC_EXIT_NONE;
     homeXFade = HOME_XFADE_IN;
@@ -9560,6 +9606,177 @@ static void RewindMenuHandoff(bool menuUp, bool zl)
     prev = now;
 }
 
+/* A font file read from disk once; every glyph set of it is cut from this buffer (LoadFontFromMemory). */
+#define FONT_NOTO "assets/fonts/NotoSansCJKkr-Regular.otf"
+#define FONT_NERD "assets/fonts/SymbolsNerdFont-Regular.ttf"
+typedef struct { unsigned char *data; int size; const char *ext; } FontFile;
+
+static FontFile FontFile_Open(const char *rel)
+{
+    FontFile f = { 0 };
+    f.data = LoadFileData(GetDataPath(rel), &f.size);
+    f.ext = strrchr(rel, '.');
+    return f;
+}
+
+static Font FontFile_Load(const FontFile *f, int size, const int *codepoints, int count)
+{
+    return f->data ? LoadFontFromMemory(f->ext, f->data, f->size, size, codepoints, count) : (Font){ 0 };
+}
+
+static void FontFile_Close(FontFile *f)
+{
+    UnloadFileData(f->data);
+    f->data = NULL;
+}
+
+/* The Nerd Font glyph sets of the hints, favorites, rewind star, status bar and dock; font = the main text font. */
+static void Fonts_LoadNerd(Font font)
+{
+    FontFile nerd = FontFile_Open(FONT_NERD);
+    hintNerdLoaded = false;
+    hintYNerdLoaded = false;
+    hintXNerdLoaded = false;
+    hintCNerdLoaded = false;
+    hintNerdFont = (Font){ 0 };
+    hintLetterFont = (Font){ 0 };
+    if (nerd.data) {
+        int nerdCps[2] = { HINT_NERD_CUP, HINT_NERD_CDOWN };
+        hintNerdFont = FontFile_Load(&nerd, 36, nerdCps, 2);
+        hintNerdLoaded = (hintNerdFont.texture.id != 0 && hintNerdFont.glyphCount >= 2);
+        if (hintNerdLoaded) {
+            SetTextureFilter(hintNerdFont.texture, TEXTURE_FILTER_BILINEAR);
+        } else if (hintNerdFont.texture.id) {
+            UnloadFont(hintNerdFont);
+            hintNerdFont = (Font){ 0 };
+        }
+        /* 🅐/🅑 are baked at 36 and drawn at baseSize (1:1). X/Y ink is
+         * taller at the same font size, so load them at the size that
+         * matches 🅐's ink height and draw 1:1 with the same filter. */
+        {
+            int letterCps[4] = { HINT_NERD_Y_CIRCLE, HINT_NERD_X_CIRCLE, HINT_NERD_CUP, HINT_NERD_CDOWN };
+            int letterSize = 36;
+            int aGi = GetGlyphIndex(font, 0x1F150);
+            Font probe = FontFile_Load(&nerd, 36, letterCps, 2);
+            if (probe.texture.id && probe.glyphCount >= 2 && aGi >= 0
+                && font.recs != NULL && probe.recs != NULL
+                && font.recs[aGi].height > 1.0f && probe.recs[0].height > 1.0f) {
+                letterSize = (int)lroundf((float)font.baseSize
+                    * font.recs[aGi].height / probe.recs[0].height);
+                if (letterSize < 8) letterSize = 36;
+            }
+            if (probe.texture.id) UnloadFont(probe);
+            hintLetterFont = FontFile_Load(&nerd, letterSize, letterCps, 4);
+            if (hintLetterFont.texture.id != 0 && hintLetterFont.glyphCount >= 2) {
+                int gi = GetGlyphIndex(hintLetterFont, HINT_NERD_Y_CIRCLE);
+                hintYNerdLoaded = (gi >= 0 && hintLetterFont.glyphs[gi].value == HINT_NERD_Y_CIRCLE
+                                   && hintLetterFont.recs[gi].width > 1.0f);
+                gi = GetGlyphIndex(hintLetterFont, HINT_NERD_X_CIRCLE);
+                hintXNerdLoaded = (gi >= 0 && hintLetterFont.glyphs[gi].value == HINT_NERD_X_CIRCLE
+                                   && hintLetterFont.recs[gi].width > 1.0f);
+                int cu = GetGlyphIndex(hintLetterFont, HINT_NERD_CUP), cd = GetGlyphIndex(hintLetterFont, HINT_NERD_CDOWN);
+                hintCNerdLoaded = cu >= 0 && cd >= 0 && hintLetterFont.glyphs[cu].value == HINT_NERD_CUP
+                                  && hintLetterFont.glyphs[cd].value == HINT_NERD_CDOWN
+                                  && hintLetterFont.recs[cu].width > 1.0f && hintLetterFont.recs[cd].width > 1.0f;
+                SetTextureFilter(hintLetterFont.texture, TEXTURE_FILTER_BILINEAR);
+            } else if (hintLetterFont.texture.id) {
+                UnloadFont(hintLetterFont);
+                hintLetterFont = (Font){ 0 };
+            }
+        }
+    }
+    favNerdLoaded = false;
+    favNerdFont = (Font){ 0 };
+    if (nerd.data) {
+        int favCps[3] = { FAV_HEART, FAV_HEART_O, HIDE_BLOCK };
+        favNerdFont = FontFile_Load(&nerd, 64, favCps, 3);
+        int starCp = 0xF005;   /* nf-fa-star: the N64 rewind captions' Star button */
+        if (rwStarGlyphFont.texture.id) UnloadFont(rwStarGlyphFont);
+        rwStarGlyphFont = FontFile_Load(&nerd, 48, &starCp, 1);
+        if (rwStarGlyphFont.texture.id) SetTextureFilter(rwStarGlyphFont.texture, TEXTURE_FILTER_BILINEAR);
+        Rewind_SetStarFont(rwStarGlyphFont);
+        favNerdLoaded = (favNerdFont.texture.id != 0 && favNerdFont.glyphCount >= 2
+                         && favNerdFont.recs[0].width > 1.0f && favNerdFont.recs[1].width > 1.0f);
+        hideNerdLoaded = false;
+        if (favNerdLoaded) {
+            int gi = GetGlyphIndex(favNerdFont, HIDE_BLOCK);
+            hideNerdLoaded = (gi >= 0 && favNerdFont.glyphs[gi].value == HIDE_BLOCK
+                              && favNerdFont.recs[gi].width > 1.0f);
+            SetTextureFilter(favNerdFont.texture, TEXTURE_FILTER_BILINEAR);
+        } else if (favNerdFont.texture.id) {
+            UnloadFont(favNerdFont);
+            favNerdFont = (Font){ 0 };
+        }
+    }
+    statusNerdLoaded = false;
+    statusNerdFont = (Font){ 0 };
+    if (nerd.data) {
+        int statusCps[] = {
+            STATUS_NERD_WIFI, STATUS_NERD_WIFI_OFF, STATUS_NERD_WIFI_DISC,
+            STATUS_NERD_BAT_FULL, STATUS_NERD_BAT_75, STATUS_NERD_BAT_50,
+            STATUS_NERD_BAT_25, STATUS_NERD_BAT_0, STATUS_NERD_BOLT,
+            STATUS_NERD_CIRCLE_PLUS
+        };
+        statusNerdFont = FontFile_Load(&nerd, 48, statusCps,
+                                    (int)(sizeof(statusCps) / sizeof(statusCps[0])));
+        statusNerdLoaded = (statusNerdFont.texture.id != 0
+                            && statusNerdFont.glyphCount >= 1);
+        if (statusNerdLoaded) {
+            SetTextureFilter(statusNerdFont.texture, TEXTURE_FILTER_BILINEAR);
+        } else if (statusNerdFont.texture.id) {
+            UnloadFont(statusNerdFont);
+            statusNerdFont = (Font){ 0 };
+        }
+    }
+    menuBarFontLoaded = false;
+    menuBarFont = (Font){ 0 };
+    if (nerd.data) {
+        int barCps[MENU_BAR_ICON_COUNT] = { MENU_BAR_DOWNLOAD, MENU_BAR_CONTROLLERS, MENU_BAR_POWER };
+        menuBarFont = FontFile_Load(&nerd, 128, barCps, MENU_BAR_ICON_COUNT);
+        menuBarFontLoaded = (menuBarFont.texture.id != 0 && menuBarFont.glyphCount >= MENU_BAR_ICON_COUNT);
+        for (int g = 0; menuBarFontLoaded && g < MENU_BAR_ICON_COUNT; g++)   /* a glyph the font lacks is blank */
+            if (menuBarFont.recs[g].width < 1.0f) {
+                TraceLog(LOG_WARNING, "NSO: %s has no glyph U+%X", FONT_NERD, barCps[g]);
+                menuBarFontLoaded = false;
+            }
+        if (menuBarFontLoaded) {
+            SetTextureFilter(menuBarFont.texture, TEXTURE_FILTER_BILINEAR);
+        } else if (menuBarFont.texture.id) {
+            UnloadFont(menuBarFont);
+            menuBarFont = (Font){ 0 };
+        }
+    }
+    FontFile_Close(&nerd);
+}
+
+/* Enter transition: the wordmark glyph (256 px) and the letters of "PC Ports" (160 px), large for a clean
+ * downscale. Loaded the first time a system is opened, not at boot. */
+static void EnterFonts_Load(void)
+{
+    static bool done;
+    if (done) return;
+    done = true;
+    FontFile nerd = FontFile_Open(FONT_NERD), noto = FontFile_Open(FONT_NOTO);
+    enterLogoOk = false;
+    if (nerd.data) {
+        int cps[1] = { ENTER_LOGO_CP };
+        enterLogoFont = FontFile_Load(&nerd, 256, cps, 1);
+        enterLogoOk = enterLogoFont.texture.id != 0 && enterLogoFont.glyphCount >= 1
+                      && enterLogoFont.recs[0].width > 1.0f;
+        if (enterLogoOk) SetTextureFilter(enterLogoFont.texture, TEXTURE_FILTER_BILINEAR);
+    }
+    int tcps[64], ntc = 0, cp;
+    for (cp = 'A'; cp <= 'Z'; cp++) tcps[ntc++] = cp;
+    for (cp = 'a'; cp <= 'z'; cp++) tcps[ntc++] = cp;
+    for (cp = '0'; cp <= '9'; cp++) tcps[ntc++] = cp;
+    tcps[ntc++] = ' ';
+    enterTextFont = FontFile_Load(&noto, 160, tcps, ntc);
+    enterTextOk = enterTextFont.texture.id != 0;
+    if (enterTextOk) SetTextureFilter(enterTextFont.texture, TEXTURE_FILTER_BILINEAR);
+    FontFile_Close(&nerd);
+    FontFile_Close(&noto);
+}
+
 int main(int argc, char **argv) {
     nsoArgv = argv;
 #ifndef _WIN32
@@ -9612,9 +9829,6 @@ int main(int argc, char **argv) {
     NsoEnsureShaderFile();
     PortGet_MoveOld();   /* ports/<System>/<id> or ports/<id> -> systems/<system>/<id> */
     Mk64_CopyOldSaves();   /* saves/n64/mk64 -> saves/n64/spaghettikart (a copy) */
-    /* CRT Geometry for the games NSO draws itself (embedded, rewind): built once here, so no hitch later */
-    if (!CrtGeom_Load(GetDataPath("shaders/crtgeom.glsl"))) fprintf(stderr, "NSO: CRT Geometry shader unavailable\n");
-
     InitSystems();
     {
         char cfg[2112];
@@ -9623,17 +9837,13 @@ int main(int argc, char **argv) {
     }
     SysSettings_LoadAll();
     Pad_LoadMaps();
-    Order_LoadAll();
     CoverReveal_LoadAll();
-    CoverSize_Start();
     SortPanel_LoadAll();
-    Sfx_Init();
     Update_Start();
 
 
     int Count = 0;
-    char FontPath[2048];   /* base-dir relative, so ./nso works from any cwd */
-    snprintf(FontPath, sizeof(FontPath), "%s", GetDataPath("assets/fonts/NotoSansCJKkr-Regular.otf"));
+    FontFile noto = FontFile_Open(FONT_NOTO);
     int *Codepoints = LoadCodepoints(
         "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
         "abcdefghijklmnopqrstuvwxyz"
@@ -9646,150 +9856,14 @@ int main(int argc, char **argv) {
         &Count
     );
 
-    Font font = LoadFontEx(FontPath, 36, Codepoints, Count);
+    Font font = noto.data ? FontFile_Load(&noto, 36, Codepoints, Count) : GetFontDefault();
+    FontFile_Close(&noto);
     if (Codepoints) UnloadCodepoints(Codepoints);
 
     SetTextureFilter(font.texture, TEXTURE_FILTER_BILINEAR);
     slotFont = font;
 
-    {
-        char nerdPath[2048];
-        snprintf(nerdPath, sizeof(nerdPath), "%s",
-                 GetDataPath("assets/fonts/SymbolsNerdFont-Regular.ttf"));
-        hintNerdLoaded = false;
-        hintYNerdLoaded = false;
-        hintXNerdLoaded = false;
-        hintCNerdLoaded = false;
-        hintNerdFont = (Font){ 0 };
-        hintLetterFont = (Font){ 0 };
-        if (FileExists(nerdPath)) {
-            int nerdCps[2] = { HINT_NERD_CUP, HINT_NERD_CDOWN };
-            hintNerdFont = LoadFontEx(nerdPath, 36, nerdCps, 2);
-            hintNerdLoaded = (hintNerdFont.texture.id != 0 && hintNerdFont.glyphCount >= 2);
-            if (hintNerdLoaded) {
-                SetTextureFilter(hintNerdFont.texture, TEXTURE_FILTER_BILINEAR);
-            } else if (hintNerdFont.texture.id) {
-                UnloadFont(hintNerdFont);
-                hintNerdFont = (Font){ 0 };
-            }
-            /* 🅐/🅑 are baked at 36 and drawn at baseSize (1:1). X/Y ink is
-             * taller at the same font size, so load them at the size that
-             * matches 🅐's ink height and draw 1:1 with the same filter. */
-            {
-                int letterCps[4] = { HINT_NERD_Y_CIRCLE, HINT_NERD_X_CIRCLE, HINT_NERD_CUP, HINT_NERD_CDOWN };
-                int letterSize = 36;
-                int aGi = GetGlyphIndex(font, 0x1F150);
-                Font probe = LoadFontEx(nerdPath, 36, letterCps, 2);
-                if (probe.texture.id && probe.glyphCount >= 2 && aGi >= 0
-                    && font.recs != NULL && probe.recs != NULL
-                    && font.recs[aGi].height > 1.0f && probe.recs[0].height > 1.0f) {
-                    letterSize = (int)lroundf((float)font.baseSize
-                        * font.recs[aGi].height / probe.recs[0].height);
-                    if (letterSize < 8) letterSize = 36;
-                }
-                if (probe.texture.id) UnloadFont(probe);
-                hintLetterFont = LoadFontEx(nerdPath, letterSize, letterCps, 4);
-                if (hintLetterFont.texture.id != 0 && hintLetterFont.glyphCount >= 2) {
-                    int gi = GetGlyphIndex(hintLetterFont, HINT_NERD_Y_CIRCLE);
-                    hintYNerdLoaded = (gi >= 0 && hintLetterFont.glyphs[gi].value == HINT_NERD_Y_CIRCLE
-                                       && hintLetterFont.recs[gi].width > 1.0f);
-                    gi = GetGlyphIndex(hintLetterFont, HINT_NERD_X_CIRCLE);
-                    hintXNerdLoaded = (gi >= 0 && hintLetterFont.glyphs[gi].value == HINT_NERD_X_CIRCLE
-                                       && hintLetterFont.recs[gi].width > 1.0f);
-                    int cu = GetGlyphIndex(hintLetterFont, HINT_NERD_CUP), cd = GetGlyphIndex(hintLetterFont, HINT_NERD_CDOWN);
-                    hintCNerdLoaded = cu >= 0 && cd >= 0 && hintLetterFont.glyphs[cu].value == HINT_NERD_CUP
-                                      && hintLetterFont.glyphs[cd].value == HINT_NERD_CDOWN
-                                      && hintLetterFont.recs[cu].width > 1.0f && hintLetterFont.recs[cd].width > 1.0f;
-                    SetTextureFilter(hintLetterFont.texture, TEXTURE_FILTER_BILINEAR);
-                } else if (hintLetterFont.texture.id) {
-                    UnloadFont(hintLetterFont);
-                    hintLetterFont = (Font){ 0 };
-                }
-            }
-        }
-        favNerdLoaded = false;
-        favNerdFont = (Font){ 0 };
-        if (FileExists(nerdPath)) {
-            int favCps[3] = { FAV_HEART, FAV_HEART_O, HIDE_BLOCK };
-            favNerdFont = LoadFontEx(nerdPath, 64, favCps, 3);
-            int starCp = 0xF005;   /* nf-fa-star: the N64 rewind captions' Star button */
-            if (rwStarGlyphFont.texture.id) UnloadFont(rwStarGlyphFont);
-            rwStarGlyphFont = LoadFontEx(nerdPath, 48, &starCp, 1);
-            if (rwStarGlyphFont.texture.id) SetTextureFilter(rwStarGlyphFont.texture, TEXTURE_FILTER_BILINEAR);
-            Rewind_SetStarFont(rwStarGlyphFont);
-            favNerdLoaded = (favNerdFont.texture.id != 0 && favNerdFont.glyphCount >= 2
-                             && favNerdFont.recs[0].width > 1.0f && favNerdFont.recs[1].width > 1.0f);
-            hideNerdLoaded = false;
-            if (favNerdLoaded) {
-                int gi = GetGlyphIndex(favNerdFont, HIDE_BLOCK);
-                hideNerdLoaded = (gi >= 0 && favNerdFont.glyphs[gi].value == HIDE_BLOCK
-                                  && favNerdFont.recs[gi].width > 1.0f);
-                SetTextureFilter(favNerdFont.texture, TEXTURE_FILTER_BILINEAR);
-            } else if (favNerdFont.texture.id) {
-                UnloadFont(favNerdFont);
-                favNerdFont = (Font){ 0 };
-            }
-        }
-        statusNerdLoaded = false;
-        statusNerdFont = (Font){ 0 };
-        if (FileExists(nerdPath)) {
-            int statusCps[] = {
-                STATUS_NERD_WIFI, STATUS_NERD_WIFI_OFF, STATUS_NERD_WIFI_DISC,
-                STATUS_NERD_BAT_FULL, STATUS_NERD_BAT_75, STATUS_NERD_BAT_50,
-                STATUS_NERD_BAT_25, STATUS_NERD_BAT_0, STATUS_NERD_BOLT,
-                STATUS_NERD_CIRCLE_PLUS
-            };
-            statusNerdFont = LoadFontEx(nerdPath, 48, statusCps,
-                                        (int)(sizeof(statusCps) / sizeof(statusCps[0])));
-            statusNerdLoaded = (statusNerdFont.texture.id != 0
-                                && statusNerdFont.glyphCount >= 1);
-            if (statusNerdLoaded) {
-                SetTextureFilter(statusNerdFont.texture, TEXTURE_FILTER_BILINEAR);
-            } else if (statusNerdFont.texture.id) {
-                UnloadFont(statusNerdFont);
-                statusNerdFont = (Font){ 0 };
-            }
-        }
-        menuBarFontLoaded = false;
-        menuBarFont = (Font){ 0 };
-        if (FileExists(nerdPath)) {
-            int barCps[MENU_BAR_ICON_COUNT] = { MENU_BAR_DOWNLOAD, MENU_BAR_CONTROLLERS, MENU_BAR_POWER };
-            menuBarFont = LoadFontEx(nerdPath, 128, barCps, MENU_BAR_ICON_COUNT);
-            menuBarFontLoaded = (menuBarFont.texture.id != 0 && menuBarFont.glyphCount >= MENU_BAR_ICON_COUNT);
-            for (int g = 0; menuBarFontLoaded && g < MENU_BAR_ICON_COUNT; g++)   /* a glyph the font lacks is blank */
-                if (menuBarFont.recs[g].width < 1.0f) {
-                    TraceLog(LOG_WARNING, "NSO: %s has no glyph U+%X", nerdPath, barCps[g]);
-                    menuBarFontLoaded = false;
-                }
-            if (menuBarFontLoaded) {
-                SetTextureFilter(menuBarFont.texture, TEXTURE_FILTER_BILINEAR);
-            } else if (menuBarFont.texture.id) {
-                UnloadFont(menuBarFont);
-                menuBarFont = (Font){ 0 };
-            }
-        }
-    }
-
-    {   /* enter transition: just the wordmark glyph and the letters of "PC Ports", large for a clean downscale */
-        char nerdPath[2048];
-        snprintf(nerdPath, sizeof(nerdPath), "%s", GetDataPath("assets/fonts/SymbolsNerdFont-Regular.ttf"));
-        enterLogoOk = false;
-        if (FileExists(nerdPath)) {
-            int cps[1] = { ENTER_LOGO_CP };
-            enterLogoFont = LoadFontEx(nerdPath, 256, cps, 1);
-            enterLogoOk = enterLogoFont.texture.id != 0 && enterLogoFont.glyphCount >= 1
-                          && enterLogoFont.recs[0].width > 1.0f;
-            if (enterLogoOk) SetTextureFilter(enterLogoFont.texture, TEXTURE_FILTER_BILINEAR);
-        }
-        int tcps[64], ntc = 0, cp;
-        for (cp = 'A'; cp <= 'Z'; cp++) tcps[ntc++] = cp;
-        for (cp = 'a'; cp <= 'z'; cp++) tcps[ntc++] = cp;
-        for (cp = '0'; cp <= '9'; cp++) tcps[ntc++] = cp;
-        tcps[ntc++] = ' ';
-        enterTextFont = LoadFontEx(FontPath, 160, tcps, ntc);
-        enterTextOk = enterTextFont.texture.id != 0;
-        if (enterTextOk) SetTextureFilter(enterTextFont.texture, TEXTURE_FILTER_BILINEAR);
-    }
+    Fonts_LoadNerd(font);
 
     for (int i = 0; i < MAX_GAMES; i++) {
         gameBoxarts[i] = (Texture2D){0};
@@ -9799,6 +9873,7 @@ int main(int argc, char **argv) {
     Color Mosaicbg = GetColor(0x303030FF);
 
     bool externalResumeAfterFrame = false;
+    bool lateInitDone = false;   /* what only games need waits for the first frame */
     int winFixFrames = 120;   /* a window manager may move the window right after it maps */
     while (!WindowShouldClose() && !nsoQuit && !nsoQuitSignal) {
         if (winFixFrames > 0 && (--winFixFrames % 10) == 0) Window_EnsureOnScreen();
@@ -9887,8 +9962,8 @@ int main(int argc, char **argv) {
         bool canNavigate = !OverlayActive() && !isLaunching && !Live_Busy()
             && !screenSliding && !gridHold && !GameExitActive() && !GameEnterActive();
 
-        if (introFrames < FPS) {
-            introOpacity = 1.0f - ((float)introFrames / (float)FPS);
+        if (introFrames < INTRO_FRAMES) {
+            introOpacity = 1.0f - ((float)introFrames / (float)INTRO_FRAMES);
             introFrames++;
         } else {
             introOpacity = 0.0f;
@@ -9897,13 +9972,13 @@ int main(int argc, char **argv) {
         /* Debug: NSO_SCREENSHOT=<path> focuses the dock (download icon) after
          * the intro fade; the capture itself happens just before EndDrawing. */
         if (getenv("NSO_SCREENSHOT") && getenv("NSO_SCREENSHOT")[0]
-            && currentState == SYSTEMS && introFrames >= FPS && menuBarFocus < 0 && !getenv("NSO_HOME_FOCUS")) {
+            && currentState == SYSTEMS && introFrames >= INTRO_FRAMES && menuBarFocus < 0 && !getenv("NSO_HOME_FOCUS")) {
             menuBarFocus = 0;
         }
         {   /* Debug: NSO_HOME_FOCUS=<n> focuses system tile n, bar:<i> dock icon i, after the intro (home captures) */
             static bool homeAuto = false;
             const char *hf = getenv("NSO_HOME_FOCUS");
-            if (hf && hf[0] && !homeAuto && currentState == SYSTEMS && introFrames >= FPS) {
+            if (hf && hf[0] && !homeAuto && currentState == SYSTEMS && introFrames >= INTRO_FRAMES) {
                 homeAuto = true;
                 if (strncmp(hf, "bar:", 4) == 0) {
                     int b = atoi(hf + 4);
@@ -9918,7 +9993,7 @@ int main(int argc, char **argv) {
              * 1 / grip / search / map / teach open the Controllers screen (on that view) */
             static bool ctlAuto = false;
             const char *oc = getenv("NSO_OPEN_CONTROLLERS");
-            if (oc && oc[0] && !ctlAuto && currentState == SYSTEMS && introFrames >= FPS) {
+            if (oc && oc[0] && !ctlAuto && currentState == SYSTEMS && introFrames >= INTRO_FRAMES) {
                 ctlAuto = true;
                 menuBarFocus = MENU_BAR_CTL;
                 if (strcmp(oc, "bar") != 0) {
@@ -9937,7 +10012,7 @@ int main(int argc, char **argv) {
         {   /* Debug: NSO_OPEN_UPDATES=bar focuses the dock's download icon after the intro; 1 opens the Updates screen */
             static bool updAuto = false;
             const char *ou = getenv("NSO_OPEN_UPDATES");
-            if (ou && ou[0] && !updAuto && currentState == SYSTEMS && introFrames >= FPS) {
+            if (ou && ou[0] && !updAuto && currentState == SYSTEMS && introFrames >= INTRO_FRAMES) {
                 updAuto = true;
                 menuBarFocus = MENU_BAR_DL;
                 if (strcmp(ou, "bar") != 0) Upd_Open();
@@ -10648,7 +10723,7 @@ int main(int argc, char **argv) {
 
         {
             const char *shot = getenv("NSO_SCREENSHOT");
-            if (shot && shot[0] && currentState == SYSTEMS && introFrames >= FPS
+            if (shot && shot[0] && currentState == SYSTEMS && introFrames >= INTRO_FRAMES
                 && (menuBarFocus == 0 || getenv("NSO_HOME_FOCUS")
                     || (getenv("NSO_OPEN_CONTROLLERS") && menuBarFocus == MENU_BAR_CTL))) {
                 static int shotFrames = 0;
@@ -10668,6 +10743,13 @@ int main(int argc, char **argv) {
         }
 
         EndDrawing();
+
+        if (!lateInitDone) {
+            lateInitDone = true;
+            /* CRT Geometry for the games NSO draws itself (embedded, rewind): built once, before any game */
+            if (!CrtGeom_Load(GetDataPath("shaders/crtgeom.glsl"))) fprintf(stderr, "NSO: CRT Geometry shader unavailable\n");
+            Sfx_Init();   /* silent until now: Sfx_Play ignores sounds that are not loaded */
+        }
 
         /* After a fully black host frame has been swapped, drop the X overlay
          * and start shrinking the GL black rectangle into the cover. */

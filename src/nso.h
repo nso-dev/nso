@@ -61,6 +61,7 @@ typedef struct {
 } GameEntry;
 
 void Nso_PlatformInit(PlatformEntry *p);
+void Nso_PlatformUpload(PlatformEntry *p, Image img);   /* the decoded art (decode may run on any thread); takes the image */
 void Nso_PlatformUnload(PlatformEntry *p);
 
 /* Resolve per-game orient (game overrides platform when not INHERIT). */
@@ -442,7 +443,11 @@ void Nso_PlatformInit(PlatformEntry *p)
     if (!FileExists(GetDataPath(p->imagePath))) {
         return;
     }
-    Image img = LoadImage(GetDataPath(p->imagePath));
+    Nso_PlatformUpload(p, LoadImage(GetDataPath(p->imagePath)));
+}
+
+void Nso_PlatformUpload(PlatformEntry *p, Image img)
+{
     if (!img.data) {
         return;
     }

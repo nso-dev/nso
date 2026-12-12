@@ -1,5 +1,5 @@
 /* version_ui.h - one grid tile per loose ROM or per-game folder; included by
- * main.c after GameIsLaunchable and before sortpanel.h / Order_LoadAll. */
+ * main.c after GameIsLaunchable and before sortpanel.h / Order_Load. */
 #ifndef NSO_VERSION_UI_H
 #define NSO_VERSION_UI_H
 
@@ -1158,11 +1158,6 @@ static void Version_Install(int sys)
     systems[sys].games = verLive[sys];
     systems[sys].gameCount = &verCount[sys];
     verReady[sys] = true;
-}
-
-static void Version_InstallAll(void)
-{
-    for (int s = 0; s < SYSTEM_COUNT; s++) Version_Install(s);
 }
 
 static void Version_Refresh(int sys)

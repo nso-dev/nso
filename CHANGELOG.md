@@ -4,6 +4,12 @@ All notable changes to NSO. Newest first. Versions follow the Git tags.
 
 ## [Unreleased]
 
+- **Faster start.** The systems menu is drawn about 0.45 s after launch instead of about 3.6 s (dev
+  build, software GL). A system's wiki covers, ROM versions, custom order, cover sizes and sort / filters
+  are built the first time you open it, not at boot; the five system-card PNGs decode in parallel; each
+  font file is read once and the large enter-transition fonts load on the first system you open; the CRT
+  shader and the sound effects load right after the first frame. The black fade at launch is half a
+  second (was one).
 - **Updates and Controllers screens: more room around the row separators.** The gap between rows grew
   from 22 to 48 px (at 1080p), so the horizontal lines no longer crowd the rows or the focus ring.
 - **Updates screen: no more '?' in What's New.** The numbered items of the release notes ("#1", "#2")
