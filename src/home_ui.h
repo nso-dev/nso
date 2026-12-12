@@ -37,7 +37,7 @@ static bool Home_AtMainMenu(void)
 {
     if (currentState != SYSTEMS) return false;
     if (Home_InGame() || GameExitActive() || GameEnterActive() || isLaunching) return false;
-    if (screenSliding || homeResumePending) return false;
+    if (trans.sliding || home.resumePending) return false;
     return true;
 }
 
@@ -81,37 +81,37 @@ static void Home_DismissOverlays(void)
 static void Home_RememberGrid(void)
 {
     if (currentState == MOSAIC || currentState == LAUNCHING || currentState == EMBED || Home_InGame()) {
-        homeRetSys = currentSystem;
-        homeRetGame = (Home_InGame() && launchingGameIdx >= 0) ? launchingGameIdx : GameIdx;
-        homeRetViewY = viewportY;
+        home.retSys = currentSystem;
+        home.retGame = (Home_InGame() && launchingGameIdx >= 0) ? launchingGameIdx : GameIdx;
+        home.retViewY = viewportY;
     }
 }
 
 static void Home_SaveReturn(void)
 {
-    if (homeReturn != HOME_RET_NONE) return;
+    if (home.returnTo != HOME_RET_NONE) return;
     Home_RememberGrid();
     if (Home_InGame()) {
-        homeReturn = HOME_RET_GAME;
+        home.returnTo = HOME_RET_GAME;
         return;
     }
-    if (currentState == SYSTEMS) { homeReturn = HOME_RET_SYSTEMS; return; }
-    if (detailsOpen) { homeReturn = HOME_RET_DETAILS; return; }
-    if (statusOpen) { homeReturn = HOME_RET_STATUS; return; }
-    if (SortPanel_Active()) { homeReturn = HOME_RET_SORT; return; }
-    if (gridLifted) { homeReturn = HOME_RET_LIFT; return; }
+    if (currentState == SYSTEMS) { home.returnTo = HOME_RET_SYSTEMS; return; }
+    if (detailsOpen) { home.returnTo = HOME_RET_DETAILS; return; }
+    if (statusOpen) { home.returnTo = HOME_RET_STATUS; return; }
+    if (SortPanel_Active()) { home.returnTo = HOME_RET_SORT; return; }
+    if (gridLifted) { home.returnTo = HOME_RET_LIFT; return; }
     if (sidebarOpen || sidebarExpandPending || sidebarClosing || sidebarPanelFocus
         || padOpen || gsOpen || GameSel_Busy() || scrapeBusy) {
-        homeReturn = HOME_RET_SIDEBAR;
-        homeRetSidebarItem = sidebarItem;
-        homeRetSetRow = sidebarSetRow;
-        homeRetPanelFocus = sidebarPanelFocus;
-        homeRetPad = padOpen;
-        homeRetGameSel = gsOpen || GameSel_Busy();
+        home.returnTo = HOME_RET_SIDEBAR;
+        home.retSidebarItem = sidebarItem;
+        home.retSetRow = sidebarSetRow;
+        home.retPanelFocus = sidebarPanelFocus;
+        home.retPad = padOpen;
+        home.retGameSel = gsOpen || GameSel_Busy();
         return;
     }
     if (currentState == MOSAIC)
-        homeReturn = HOME_RET_MOSAIC;
+        home.returnTo = HOME_RET_MOSAIC;
 }
 
 static void Home_PrepareGrid(int sys, int game, float viewY)
@@ -131,8 +131,8 @@ static void Home_PrepareGrid(int sys, int game, float viewY)
 
 static void Home_UnloadGfx(void)
 {
-    if (homeUnderlay.id) { UnloadTexture(homeUnderlay); homeUnderlay = (Texture2D){ 0 }; }
-    if (homeMenuRt.id) { UnloadRenderTexture(homeMenuRt); homeMenuRt = (RenderTexture2D){ 0 }; }
+    if (home.underlay.id) { UnloadTexture(home.underlay); home.underlay = (Texture2D){ 0 }; }
+    if (home.menuRt.id) { UnloadRenderTexture(home.menuRt); home.menuRt = (RenderTexture2D){ 0 }; }
 }
 
 static void Home_CaptureUnderlay(void)
@@ -189,9 +189,9 @@ static void Home_CaptureUnderlay(void)
     if (!img.data) img = LoadImageFromScreen();
     Home_UnloadGfx();
     if (img.data) {
-        homeUnderlay = LoadTextureFromImage(img);
-        if (homeUnderlay.id)
-            SetTextureFilter(homeUnderlay, TEXTURE_FILTER_BILINEAR);
+        home.underlay = LoadTextureFromImage(img);
+        if (home.underlay.id)
+            SetTextureFilter(home.underlay, TEXTURE_FILTER_BILINEAR);
         UnloadImage(img);
     }
 }
@@ -200,22 +200,22 @@ static void Home_EnsureMenuRt(void)
 {
     int sw = GetScreenWidth(), sh = GetScreenHeight();
     /* twice the screen (supersampled: MSAA does not reach a texture), or the screen size when that fails */
-    if (homeMenuRt.id && !(homeMenuRt.texture.width == sw * 2 && homeMenuRt.texture.height == sh * 2) &&
-        !(homeMenuRt.texture.width == sw && homeMenuRt.texture.height == sh)) {
-        UnloadRenderTexture(homeMenuRt);
-        homeMenuRt = (RenderTexture2D){ 0 };
+    if (home.menuRt.id && !(home.menuRt.texture.width == sw * 2 && home.menuRt.texture.height == sh * 2) &&
+        !(home.menuRt.texture.width == sw && home.menuRt.texture.height == sh)) {
+        UnloadRenderTexture(home.menuRt);
+        home.menuRt = (RenderTexture2D){ 0 };
     }
-    if (!homeMenuRt.id) homeMenuRt = LoadRenderTexture(sw * 2, sh * 2);
-    if (!homeMenuRt.id) homeMenuRt = LoadRenderTexture(sw, sh);
-    if (homeMenuRt.id) SetTextureFilter(homeMenuRt.texture, TEXTURE_FILTER_BILINEAR);
+    if (!home.menuRt.id) home.menuRt = LoadRenderTexture(sw * 2, sh * 2);
+    if (!home.menuRt.id) home.menuRt = LoadRenderTexture(sw, sh);
+    if (home.menuRt.id) SetTextureFilter(home.menuRt.texture, TEXTURE_FILTER_BILINEAR);
 }
 
 static void Home_DrawXFade(float menuAlpha)
 {
     int sw = GetScreenWidth(), sh = GetScreenHeight();
-    if (homeUnderlay.id) {
-        DrawTexturePro(homeUnderlay,
-                       (Rectangle){ 0, 0, (float)homeUnderlay.width, (float)homeUnderlay.height },
+    if (home.underlay.id) {
+        DrawTexturePro(home.underlay,
+                       (Rectangle){ 0, 0, (float)home.underlay.width, (float)home.underlay.height },
                        (Rectangle){ 0, 0, (float)sw, (float)sh },
                        (Vector2){ 0, 0 }, 0.0f, WHITE);
     } else {
@@ -223,37 +223,37 @@ static void Home_DrawXFade(float menuAlpha)
     }
     if (menuAlpha <= 0.0f) return;
     Home_EnsureMenuRt();
-    if (!homeMenuRt.id) {
+    if (!home.menuRt.id) {
         DrawSystemMenu(0.0f);
         return;
     }
-    BeginTextureMode(homeMenuRt);
+    BeginTextureMode(home.menuRt);
     rlPushMatrix();
-    rlScalef((float)homeMenuRt.texture.width / (float)sw, (float)homeMenuRt.texture.height / (float)sh, 1.0f);
+    rlScalef((float)home.menuRt.texture.width / (float)sw, (float)home.menuRt.texture.height / (float)sh, 1.0f);
     uiInRt = true;
     DrawSystemMenu(0.0f);
     uiInRt = false;
     rlPopMatrix();
     EndTextureMode();
-    DrawTexturePro(homeMenuRt.texture,
-                   (Rectangle){ 0, 0, (float)homeMenuRt.texture.width, -(float)homeMenuRt.texture.height },
+    DrawTexturePro(home.menuRt.texture,
+                   (Rectangle){ 0, 0, (float)home.menuRt.texture.width, -(float)home.menuRt.texture.height },
                    (Rectangle){ 0, 0, (float)sw, (float)sh },
                    (Vector2){ 0, 0 }, 0.0f, Fade(WHITE, menuAlpha));
 }
 
-static bool Home_XFadeActive(void) { return homeXFade != HOME_XFADE_NONE; }
+static bool Home_XFadeActive(void) { return home.xFade != HOME_XFADE_NONE; }
 
 static float Home_MenuAlpha(void)
 {
-    if (homeXFade == HOME_XFADE_IN) return homeXFadeT;
-    if (homeXFade == HOME_XFADE_OUT) return 1.0f - homeXFadeT;
+    if (home.xFade == HOME_XFADE_IN) return home.xFadeT;
+    if (home.xFade == HOME_XFADE_OUT) return 1.0f - home.xFadeT;
     return 1.0f;
 }
 
 static void Home_ParkAfterFrame(void)
 {
-    if (!homeUnmapAfterFrame) return;
-    homeUnmapAfterFrame = false;
+    if (!home.unmapAfterFrame) return;
+    home.unmapAfterFrame = false;
 #ifndef _WIN32
     /* SIGUSR2 tells the launcher to stop the game only. SIGUSR1 is the
      * End key: pause and signal NSO to open the End menu. */
@@ -286,7 +286,7 @@ static void Home_GoToMainMenu(void)
     MosaicBlur_HoldEnd();
     if (Home_InGame()) {
         Live_BeginPark();
-        homeUnmapAfterFrame = true; /* unmap only after the snapshot is on screen */
+        home.unmapAfterFrame = true; /* unmap only after the snapshot is on screen */
     }
     currentState = SYSTEMS;
     menuBarFocus = -1;
@@ -297,14 +297,14 @@ static void Home_GoToMainMenu(void)
     introFrames = INTRO_FRAMES;
     mosaicIntroPhase = MOSAIC_INTRO_NONE;
     mosaicExitPhase = MOSAIC_EXIT_NONE;
-    homeXFade = HOME_XFADE_IN;
-    homeXFadeT = 0.0f;
+    home.xFade = HOME_XFADE_IN;
+    home.xFadeT = 0.0f;
 }
 
 static void Home_ApplyReturn(void)
 {
-    HomeReturn dest = homeReturn;
-    homeReturn = HOME_RET_NONE;
+    HomeReturn dest = home.returnTo;
+    home.returnTo = HOME_RET_NONE;
     switch (dest) {
     case HOME_RET_SYSTEMS:
         break;
@@ -314,21 +314,21 @@ static void Home_ApplyReturn(void)
     case HOME_RET_SORT:
     case HOME_RET_LIFT:
     case HOME_RET_SIDEBAR:
-        Home_PrepareGrid(homeRetSys, homeRetGame, homeRetViewY);
+        Home_PrepareGrid(home.retSys, home.retGame, home.retViewY);
         if (frontendArtsParked) FrontendArts_Reload();
         MenuArts_Unload();
         mosaicIntroPhase = MOSAIC_INTRO_NONE;
         mosaicRevealWait = false;
         MosaicBlur_HoldEnd();
         currentState = MOSAIC;
-        if (dest != HOME_RET_MOSAIC) homeReturn = dest;
+        if (dest != HOME_RET_MOSAIC) home.returnTo = dest;
         break;
     case HOME_RET_GAME:
         if (!live.parked) break;
-        Home_PrepareGrid(live.sys, live.game, homeRetViewY);
+        Home_PrepareGrid(live.sys, live.game, home.retViewY);
         /* Resume behind the still-visible snapshot; no enter veil. */
         Live_Resume();
-        homeResumeAfterFrame = true;
+        home.resumeAfterFrame = true;
         break;
     default:
         break;
@@ -337,44 +337,44 @@ static void Home_ApplyReturn(void)
 
 static void Home_XFadeBeginOut(void)
 {
-    homeXFade = HOME_XFADE_OUT;
-    homeXFadeT = 0.0f;
+    home.xFade = HOME_XFADE_OUT;
+    home.xFadeT = 0.0f;
 }
 
 static void Home_XFadeStep(float dt)
 {
-    if (homeXFade == HOME_XFADE_IN) {
-        homeXFadeT += dt / HOME_XFADE_SEC;
-        if (homeXFadeT >= 1.0f) {
-            homeXFadeT = 1.0f;
-            homeXFade = HOME_XFADE_NONE;
+    if (home.xFade == HOME_XFADE_IN) {
+        home.xFadeT += dt / HOME_XFADE_SEC;
+        if (home.xFadeT >= 1.0f) {
+            home.xFadeT = 1.0f;
+            home.xFade = HOME_XFADE_NONE;
             /* Keep the underlay: a later Home fades back to it. */
-            if (homeMenuRt.id) {
-                UnloadRenderTexture(homeMenuRt);
-                homeMenuRt = (RenderTexture2D){ 0 };
+            if (home.menuRt.id) {
+                UnloadRenderTexture(home.menuRt);
+                home.menuRt = (RenderTexture2D){ 0 };
             }
         }
-    } else if (homeXFade == HOME_XFADE_OUT) {
-        homeXFadeT += dt / HOME_XFADE_SEC;
-        if (homeXFadeT >= 1.0f) {
-            homeXFadeT = 1.0f;
-            homeXFade = HOME_XFADE_NONE;
+    } else if (home.xFade == HOME_XFADE_OUT) {
+        home.xFadeT += dt / HOME_XFADE_SEC;
+        if (home.xFadeT >= 1.0f) {
+            home.xFadeT = 1.0f;
+            home.xFade = HOME_XFADE_NONE;
             /* Apply after this frame's snapshot has been swapped, so the
              * grid or the enter veil cannot flash over it. */
-            homeApplyAfterFrame = true;
+            home.applyAfterFrame = true;
         }
     }
 }
 
 static void Home_ApplyDeferredOverlay(void)
 {
-    HomeReturn dest = homeReturn;
+    HomeReturn dest = home.returnTo;
     if (dest != HOME_RET_DETAILS && dest != HOME_RET_STATUS && dest != HOME_RET_SORT
         && dest != HOME_RET_LIFT && dest != HOME_RET_SIDEBAR) return;
-    if (currentState != MOSAIC || screenSliding || mosaicRevealWait) return;
+    if (currentState != MOSAIC || trans.sliding || mosaicRevealWait) return;
     if (mosaicIntroPhase != MOSAIC_INTRO_NONE) return;
     if (Home_XFadeActive()) return;
-    homeReturn = HOME_RET_NONE;
+    home.returnTo = HOME_RET_NONE;
     switch (dest) {
     case HOME_RET_DETAILS: Details_Open(); break;
     case HOME_RET_STATUS: Status_Open(); break;
@@ -386,12 +386,12 @@ static void Home_ApplyDeferredOverlay(void)
         break;
     case HOME_RET_SIDEBAR:
         ExpandSidebarMenu();
-        sidebarItem = homeRetSidebarItem;
-        sidebarSetRow = homeRetSetRow;
-        sidebarPanelFocus = homeRetPanelFocus;
-        if (homeRetPad)
+        sidebarItem = home.retSidebarItem;
+        sidebarSetRow = home.retSetRow;
+        sidebarPanelFocus = home.retPanelFocus;
+        if (home.retPad)
             PadUi_Open(PadUi_KindOf(currentSystem));
-        if (homeRetGameSel) GameSel_Open();
+        if (home.retGameSel) GameSel_Open();
         break;
     default: break;
     }
@@ -399,15 +399,15 @@ static void Home_ApplyDeferredOverlay(void)
 
 static void Home_Poll(void)
 {
-    if (Home_XFadeActive() || homeUnmapAfterFrame || homeResumeAfterFrame
-        || homeApplyAfterFrame) return;
+    if (Home_XFadeActive() || home.unmapAfterFrame || home.resumeAfterFrame
+        || home.applyAfterFrame) return;
     if (!Home_KeyPressed()) return;
-    if (GameExitActive() || GameEnterActive() || isLaunching || screenSliding) return;
+    if (GameExitActive() || GameEnterActive() || isLaunching || trans.sliding) return;
     if (currentState == SPLASH) return;
     if (currentState != SYSTEMS && mosaicExitPhase != MOSAIC_EXIT_NONE) return;
     /* Home only with a game: in-game → systems menu; on the systems menu
      * with a game parked by Home → toggle back. Otherwise do nothing. */
-    if (homeReturn == HOME_RET_GAME && Home_AtMainMenu() && live.parked) {
+    if (home.returnTo == HOME_RET_GAME && Home_AtMainMenu() && live.parked) {
         Sfx_Play(SFX_CLICK);
         Home_XFadeBeginOut();
     } else if (Home_InGame()) {

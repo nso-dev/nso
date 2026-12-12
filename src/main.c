@@ -1149,29 +1149,31 @@ typedef enum {
     HOME_RET_GAME,
     HOME_RET_MOSAIC,
 } HomeReturn;
-static HomeReturn homeReturn = HOME_RET_NONE;
-static int homeRetSidebarItem = 0, homeRetSetRow = 0;
-static bool homeRetPanelFocus = false, homeRetPad = false, homeRetGameSel = false;
-static int homeRetSys = 0, homeRetGame = 0;
-static float homeRetViewY = 0.0f;
-static bool homeResumePending = false;
-static int homeEnterGame = -1;
-static float homeEnterViewY = 0.0f;
 /* Home only: fade the system menu over a snapshot of the previous screen
  * (the game, or mosaic/manage). Other transitions are unchanged. */
 #define HOME_XFADE_SEC 0.15f
 typedef enum { HOME_XFADE_NONE = 0, HOME_XFADE_IN, HOME_XFADE_OUT } HomeXFadePhase;
-static HomeXFadePhase homeXFade = HOME_XFADE_NONE;
-static float homeXFadeT = 0.0f;
-static Texture2D homeUnderlay;
-static RenderTexture2D homeMenuRt;
-static bool homeUnmapAfterFrame = false;
-static bool homeResumeAfterFrame = false;
-static bool homeApplyAfterFrame = false;
+/* Home trips (home_ui.h): the overlay / grid to restore, the system-menu cross-fade and the work
+ * deferred until after a swapped frame. */
+static struct {
+    HomeReturn returnTo;
+    int retSidebarItem, retSetRow;
+    bool retPanelFocus, retPad, retGameSel;
+    int retSys, retGame;
+    float retViewY;
+    bool resumePending;
+    int enterGame;
+    float enterViewY;
+    HomeXFadePhase xFade;   /* Home only: fade the system menu over a snapshot of the previous screen */
+    float xFadeT;
+    Texture2D underlay;
+    RenderTexture2D menuRt;
+    bool unmapAfterFrame, resumeAfterFrame, applyAfterFrame;
+} home = { .returnTo = HOME_RET_NONE, .enterGame = -1, .xFade = HOME_XFADE_NONE };
 
 static void Live_Clear(void)
 {
-    if (homeReturn == HOME_RET_GAME) homeReturn = HOME_RET_NONE;
+    if (home.returnTo == HOME_RET_GAME) home.returnTo = HOME_RET_NONE;
     live.parked = false;
     live.embedded = false;
     live.external = false;
@@ -1620,16 +1622,19 @@ static bool enterJinglePending = false;
 static int splashJingle = -1;   /* the select jingle started for this entry, -1 if none */
 
 
-static bool screenSliding = false;
-static float slideOffset = 0.0f;
-static int slideDirection = 0; /* -1 enter mosaic, +1 back to systems */
-/* Leaving a system's menu (slideDirection > 0): seconds into the gray fade-through (enteranim.h)
- * and whether the main menu has already replaced the games grid behind the layer. */
-static float leaveT = 0.0f;
-static bool leaveSwitched = false;
-/* Fade-in clock of the leave-to-main-menu veil; -1 while fading out or holding
- * black until the system-card textures are loaded. */
-static float leaveFadeInT = -1.0f;
+/* The slide between the systems menu and a system's games (transitions.h). */
+static struct {
+    bool sliding;
+    float offset;
+    int direction;        /* -1 enter mosaic, +1 back to systems */
+    /* Leaving a system's menu (direction > 0): seconds into the gray fade-through (enteranim.h)
+     * and whether the main menu has already replaced the games grid behind the layer. */
+    float leaveT;
+    bool leaveSwitched;
+    /* Fade-in clock of the leave-to-main-menu veil; -1 while fading out or holding
+     * black until the system-card textures are loaded. */
+    float leaveFadeInT;
+} trans = { .leaveFadeInT = -1.0f };
 /* Fade-to-black of that leave, in the spirit of SIDEBAR_WIDTH_LERP 0.44f
  * (snappy settle). Fade-in keeps ENTER_FADE_SEC. */
 static const float LEAVE_FADE_OUT_SEC = 0.12f;
@@ -2320,9 +2325,9 @@ static void UpdateSidebarWidth(void) {
     }
 
     if ((currentState == MOSAIC || currentState == LAUNCHING ||
-                (screenSliding && slideDirection < 0)) && !sidebarOpen
+                (trans.sliding && trans.direction < 0)) && !sidebarOpen
                && !sidebarClosing) {
-        if (screenSliding && slideDirection > 0) {
+        if (trans.sliding && trans.direction > 0) {
             /* Leave mosaic: collapse strip to 0 (shrink through 1px). */
             targetSidebarWidth = 0.0f;
         } else {
@@ -3354,10 +3359,10 @@ static void HandleMosaicInput(const NavInput *in, bool canNavigate, bool overlay
 /* The current screen, between BeginDrawing and the notices drawn over it. */
 static void DrawScreen(Font font, Color Mosaicbg, bool gridHold, bool gameOwnsScreen, bool externalResumeAfterFrame)
 {
-    if (screenSliding) {
+    if (trans.sliding) {
         SlideEffect(Mosaicbg, font);
     } else if (currentState == SYSTEMS) {
-        if (Home_XFadeActive() || homeApplyAfterFrame || homeResumeAfterFrame) {
+        if (Home_XFadeActive() || home.applyAfterFrame || home.resumeAfterFrame) {
             Home_DrawXFade(Home_XFadeActive() ? Home_MenuAlpha() : 0.0f);
         } else {
             DrawSystemMenu(0.0f);
@@ -3388,7 +3393,7 @@ static void DrawScreen(Font font, Color Mosaicbg, bool gridHold, bool gameOwnsSc
             DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), Fade(BLACK, a));
         }
     } else if (currentState == MOSAIC || currentState == LAUNCHING) {
-        if (homeResumeAfterFrame && homeUnderlay.id) {
+        if (home.resumeAfterFrame && home.underlay.id) {
             Home_DrawXFade(0.0f);
         } else
         /* A child already owns the screen: skip the grid (the black cover
@@ -3477,17 +3482,17 @@ static void AfterFrame_Handoffs(void)
     }
 
     Home_ParkAfterFrame();
-    if (homeApplyAfterFrame) {
-        homeApplyAfterFrame = false;
+    if (home.applyAfterFrame) {
+        home.applyAfterFrame = false;
         Home_ApplyReturn();
         if (liveShowAfterFrame) {
             Embed_ShowExternalWindow(live.window);
             liveShowAfterFrame = false;
         }
-        if (!homeResumeAfterFrame) Home_UnloadGfx();
+        if (!home.resumeAfterFrame) Home_UnloadGfx();
     }
-    if (homeResumeAfterFrame) {
-        homeResumeAfterFrame = false;
+    if (home.resumeAfterFrame) {
+        home.resumeAfterFrame = false;
         if (liveShowAfterFrame) {
             Embed_ShowExternalWindow(live.window);
             liveShowAfterFrame = false;
@@ -3725,7 +3730,7 @@ int main(int argc, char **argv) {
         }
         bool gridHold = mosaicRevealWait && !CoverLoader_VisibleReady();
         bool canNavigate = !OverlayActive() && !isLaunching && !Live_Busy()
-            && !screenSliding && !gridHold && !GameExitActive() && !GameEnterActive();
+            && !trans.sliding && !gridHold && !GameExitActive() && !GameEnterActive();
 
         if (introFrames < INTRO_FRAMES) {
             introOpacity = 1.0f - ((float)introFrames / (float)INTRO_FRAMES);
@@ -3887,7 +3892,7 @@ int main(int argc, char **argv) {
             }
         }
 
-        bool layoutLocked = screenSliding;
+        bool layoutLocked = trans.sliding;
 
         if (currentState == MOSAIC && !Live_Busy() && !layoutLocked) {
             if (mosaicExitPhase == MOSAIC_EXIT_INFO) {
@@ -4040,7 +4045,7 @@ int main(int argc, char **argv) {
         /* A on an install notice builds that game (one press). Not while a
          * game, Details, a scrape or a slide owns input. */
         bool noticeTookInput = false;
-        if (Repo_NoticeActionable() && !screenSliding && !isLaunching && !Live_Busy()
+        if (Repo_NoticeActionable() && !trans.sliding && !isLaunching && !Live_Busy()
             && !detailsOpen && detailsT <= 0.0f && !scrapeBusy && !OverlayActive()
             && currentState != LAUNCHING && currentState != SPLASH && currentState != EMBED
             && (IsKeyPressed(KEY_A) || gpConfirm)) {
@@ -4049,7 +4054,7 @@ int main(int argc, char **argv) {
             noticeTookInput = true;
         }
 
-        if (!screenSliding && !noticeTookInput) {
+        if (!trans.sliding && !noticeTookInput) {
             NavInput nav = { gp, gpLeft, gpRight, gpUp, gpDown, gpConfirm, gpBack };
             if (currentState == SYSTEMS) HandleSystemsInput(&nav, canNavigate, overlayConsumedConfirm);
             else if (currentState == MOSAIC) HandleMosaicInput(&nav, canNavigate, overlayConsumedConfirm, gameCount, &grid);
@@ -4058,7 +4063,7 @@ int main(int argc, char **argv) {
 
         SortPanel_Play(Live_Busy() || currentState == EMBED);
 
-        if (!screenSliding) UpdateSplash(dt);
+        if (!trans.sliding) UpdateSplash(dt);
 
         /* While a child (Mednafen / reparented port) owns the screen, do not keep
          * redrawing the 4x-MSAA 1920x1080 grid under it. Poll End / exit only. */
@@ -4070,8 +4075,8 @@ int main(int argc, char **argv) {
         bool gameOwnsScreen = Live_Busy() && currentState != EMBED
             && !GameExitActive() && !GameEnterActive() && !externalResumeAfterFrame && !externalQuitting
             && !isLaunching
-            && !Home_XFadeActive() && !homeUnmapAfterFrame && !homeResumeAfterFrame
-            && !homeApplyAfterFrame;
+            && !Home_XFadeActive() && !home.unmapAfterFrame && !home.resumeAfterFrame
+            && !home.applyAfterFrame;
         bool frontendIdle = gameOwnsScreen && !Rewind_NeedsDraw();
 #ifndef _WIN32
         if (frontendIdle) {

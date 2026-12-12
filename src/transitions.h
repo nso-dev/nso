@@ -244,22 +244,22 @@ static void System_Prepare(int s)
 
 
 static void StartEnterMosaic(void) {
-    if (screenSliding || scrapeBusy) { homeEnterGame = -1; return; }
+    if (trans.sliding || scrapeBusy) { home.enterGame = -1; return; }
 
     System_Prepare(currentSystem);
 
     Hide_Resync(false);   /* games installed since the last visit */
-    if (ActiveGameTotal() <= 0) { homeEnterGame = -1; return; }   /* nothing playable still opens the (empty) grid */
+    if (ActiveGameTotal() <= 0) { home.enterGame = -1; return; }   /* nothing playable still opens the (empty) grid */
 
-    if (homeEnterGame >= 0 && homeEnterGame < ActiveGameCount()) {
-        GameIdx = homeEnterGame;
+    if (home.enterGame >= 0 && home.enterGame < ActiveGameCount()) {
+        GameIdx = home.enterGame;
         GridLayout enterGrid = GetGridLayout();
-        viewportY = GridClampViewportY(&enterGrid, homeEnterViewY, ActiveGameCount());
-        homeEnterGame = -1;
+        viewportY = GridClampViewportY(&enterGrid, home.enterViewY, ActiveGameCount());
+        home.enterGame = -1;
     } else {
         GameIdx = 0;
         viewportY = 0.0f;
-        homeEnterGame = -1;
+        home.enterGame = -1;
     }
     targetViewportY = viewportY;
     viewportSlideFromY = viewportY;
@@ -684,9 +684,9 @@ static void UpdateSplash(float dt) {
     splashTimer += dt;
     if (EnterAnim_SlideReady(loaded, splashTimer, splashJingle >= 0,
                              splashJingle >= 0 && Sfx_Playing((SfxId)splashJingle))) {
-        screenSliding = true;
-        slideDirection = -1;
-        slideOffset = 0.0f;
+        trans.sliding = true;
+        trans.direction = -1;
+        trans.offset = 0.0f;
     }
 }
 
@@ -808,7 +808,7 @@ static void DrawMosaic(Color background, Font font) {
 
 static void SlideEffect(Color mosaicBg, Font font)
 {
-    if (slideDirection > 0) {
+    if (trans.direction > 0) {
         /* Leaving: a (17,17,17) layer fades over the games grid (faster than
          * the enter dim), holds fully opaque until every main-menu system card
          * is loaded, then fades out over ENTER_FADE_SEC along the same curve. */
@@ -817,17 +817,17 @@ static void SlideEffect(Color mosaicBg, Font font)
         if (fixed && atof(fixed) > 0.0) step = (float)atof(fixed);
         Color layer = { ENTER_COVER_R, ENTER_COVER_G, ENTER_COVER_B, 255 };
         float cover;
-        leaveT += step;
-        if (leaveFadeInT < 0.0f) {
-            float u = leaveT / LEAVE_FADE_OUT_SEC;
+        trans.leaveT += step;
+        if (trans.leaveFadeInT < 0.0f) {
+            float u = trans.leaveT / LEAVE_FADE_OUT_SEC;
             if (u < 1.0f) {
                 if (u < 0.0f) u = 0.0f;
                 /* Same dim curve as the original exit, compressed into the shorter fade-out. */
                 cover = EnterAnim_ExitCover(u * ENTER_FADE_SEC);
             } else {
                 cover = 1.0f;
-                if (!leaveSwitched) {
-                    leaveSwitched = true;
+                if (!trans.leaveSwitched) {
+                    trans.leaveSwitched = true;
                     currentState = SYSTEMS;
                     menuBarFocus = -1;
                     powerDialogOpen = false;
@@ -847,34 +847,34 @@ static void SlideEffect(Color mosaicBg, Font font)
                 } else {
                     /* One full-black frame first, then load so a hitch stays hidden. */
                     MenuArts_Reload();
-                    if (MenuArts_Ready()) leaveFadeInT = 0.0f;
+                    if (MenuArts_Ready()) trans.leaveFadeInT = 0.0f;
                 }
             }
         }
-        if (leaveFadeInT >= 0.0f) {
-            cover = EnterAnim_ExitCover(ENTER_FADE_SEC + leaveFadeInT);
-            leaveFadeInT += step;
+        if (trans.leaveFadeInT >= 0.0f) {
+            cover = EnterAnim_ExitCover(ENTER_FADE_SEC + trans.leaveFadeInT);
+            trans.leaveFadeInT += step;
         }
-        if (leaveSwitched && MenuArts_Ready()) DrawSystemMenu(0.0f);
-        else if (!leaveSwitched) DrawMosaic(mosaicBg, font);
+        if (trans.leaveSwitched && MenuArts_Ready()) DrawSystemMenu(0.0f);
+        else if (!trans.leaveSwitched) DrawMosaic(mosaicBg, font);
         else ClearBackground(layer);
         DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), Fade(layer, cover));
-        if (leaveFadeInT >= ENTER_FADE_SEC) {
-            screenSliding = false;
-            slideOffset = 0.0f;
+        if (trans.leaveFadeInT >= ENTER_FADE_SEC) {
+            trans.sliding = false;
+            trans.offset = 0.0f;
         }
         return;
     }
 
     /* Mosaic underneath: entering slides the splash art away. */
     DrawMosaic(mosaicBg, font);
-    DrawSystemArt(slideOffset);
+    DrawSystemArt(trans.offset);
 
-    slideOffset += SLIDE_SPEED * (float)slideDirection;
+    trans.offset += SLIDE_SPEED * (float)trans.direction;
 
-    if (slideOffset <= -(float)GetScreenWidth()) {
-        slideOffset = -(float)GetScreenWidth();
-        screenSliding = false;
+    if (trans.offset <= -(float)GetScreenWidth()) {
+        trans.offset = -(float)GetScreenWidth();
+        trans.sliding = false;
         currentState = MOSAIC;
         BeginMosaicEnterIntro();
     }
@@ -896,18 +896,18 @@ static void BeginLeaveMosaicSlide(void) {
         animScales[i] = 1.0f;
     }
 
-    screenSliding = true;
-    slideDirection = 1;
-    slideOffset = -(float)GetScreenWidth();
-    leaveT = 0.0f;
-    leaveSwitched = false;
-    leaveFadeInT = -1.0f;
+    trans.sliding = true;
+    trans.direction = 1;
+    trans.offset = -(float)GetScreenWidth();
+    trans.leaveT = 0.0f;
+    trans.leaveSwitched = false;
+    trans.leaveFadeInT = -1.0f;
 }
 
 /* Reverse of enter post-slide: info fade out → shrink → slide (no delay). */
 static void RequestLeaveMosaic(void) {
     HideFlip_Finish();
-    if (screenSliding || mosaicExitPhase != MOSAIC_EXIT_NONE) {
+    if (trans.sliding || mosaicExitPhase != MOSAIC_EXIT_NONE) {
         return;
     }
     if (sidebarOpen || sidebarExpandPending || sidebarClosing
