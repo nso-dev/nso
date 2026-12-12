@@ -157,6 +157,24 @@ static inline void RewindAnim_Step(RewindAnim *a, bool rewinding, float dt)
     }
 }
 
+/* Rewind <-> Suspend Menu handoff: the game stays paused (and so silent) the whole way, in both directions.
+ * Pausing is wanted while the screen is open, while it closes with A / B (holdPause), while it leaves for
+ * the Suspend Menu (menuPend) and until that menu has really taken over (menuSent), and from the moment the
+ * Suspend Menu asks for the screen (openPend) until it is open. */
+#define REWIND_HANDOFF_MAX_SEC 1.5f   /* a game that never pauses: the menu opens anyway */
+typedef enum { REWIND_HANDOFF_WAIT = 0, REWIND_HANDOFF_GO, REWIND_HANDOFF_TIMEOUT } RewindHandoff;
+static inline bool RewindHandoff_WantPause(bool open, int run, bool holdPause, bool menuPend, bool menuSent, bool openPend)
+{
+    return (open && run == 0) || holdPause || menuPend || menuSent || openPend;
+}
+/* ZR asked for the Suspend Menu: go once the screen has left (anim not active), the pause key is up and the
+ * game really is paused (a build that cannot report its pause has nothing to wait for). */
+static inline RewindHandoff RewindHandoff_MenuStep(bool canPause, bool paused, bool injPause, bool animActive, float waited)
+{
+    if (!animActive && !injPause && (paused || !canPause)) return REWIND_HANDOFF_GO;
+    return waited > REWIND_HANDOFF_MAX_SEC ? REWIND_HANDOFF_TIMEOUT : REWIND_HANDOFF_WAIT;
+}
+
 /* Thumbnail strip, in seconds: the chosen point sits at cx and the strip's slots are one second (`stride`
  * frames) apart, REWIND_STRIP_SIDE of them on each side: the past ones to the left, the ones ahead to the
  * right. Slot j (j > 0 before, j < 0 ahead) shows the thumbnail nearest to the frame chosen - j * stride

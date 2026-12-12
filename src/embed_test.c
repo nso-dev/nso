@@ -214,6 +214,15 @@ int main(void)
         CHECK(!Embed_LusHostSize(NULL, 0, 0, &w, &h) && w == -1 && h == -1);
         CHECK(Embed_LusHostSize(FakeLusSize, 0, 0, NULL, NULL));
     }
+    {   /* Suspend Menu -> Rewind: top level only */
+        CHECK(Embed_RewindHandoffOk(true, false, false, false, false, false));
+        CHECK(!Embed_RewindHandoffOk(false, false, false, false, false, false));   /* menu not open */
+        CHECK(!Embed_RewindHandoffOk(true, true, false, false, false, false));     /* save slots */
+        CHECK(!Embed_RewindHandoffOk(true, false, true, false, false, false));     /* CRT Geometry / port settings */
+        CHECK(!Embed_RewindHandoffOk(true, false, false, true, false, false));     /* closing / quitting */
+        CHECK(!Embed_RewindHandoffOk(true, false, false, false, true, false));     /* a slot was chosen */
+        CHECK(!Embed_RewindHandoffOk(true, false, false, false, false, true));     /* loading */
+    }
     puts("embed_test: ok");
     return 0;
 }

@@ -38,8 +38,12 @@ void Rewind_Reset(void);
  * keyboard's B applies, like A. */
 /* left / right: the pad's D-pad or left stick (the keyboard's arrows are read here). */
 void Rewind_Frame(float dt, bool inGame, bool zl, bool zr, bool a, bool b, bool left, bool right);
-/* True once after a press of ZR: open the Suspend Menu. */
+/* True once after a press of ZR: open the Suspend Menu. The game is paused first and stays paused until the
+ * menu has opened, so no game sound plays in between. */
 bool Rewind_MenuTap(void);
+/* The Suspend Menu asks for the rewind screen (ZL / Backspace / Star there): false when it cannot open (no
+ * pause support). The game is held paused; once the menu has closed the screen opens at once. */
+bool Rewind_RequestOpen(void);
 bool Rewind_Session(void);
 /* True when the rewind panel, live frame or start-of-game caption must be drawn. */
 bool Rewind_NeedsDraw(void);
@@ -164,8 +168,12 @@ static struct {
     int repDir;      /* Left / Right held: 1 back, 2 forward */
     float repT;
     bool prevOpenIn, prevZr;   /* the opening button / ZR last frame (a press is an edge) */
-    bool menuPend;   /* ZR asked for the Suspend Menu from the screen: once the game is unpaused again */
+    bool menuPend;   /* ZR asked for the Suspend Menu: once the screen has left and the game is paused */
     float menuT;
+    bool menuSent;   /* the menu was requested: the game stays paused until it has taken over (inGame false) */
+    float menuSentT;
+    bool openPend;   /* the Suspend Menu asked for this screen: it opens as soon as the game is back on screen */
+    float openT;
     bool jumping;    /* A: Mednafen goes to jump_to */
     bool prevL, prevR;
 } rw;
@@ -219,6 +227,7 @@ static void Rewind_KeysUp(void)
     Rewind_Key(RW_KC_FF, &rw.injIns, false);
     Rewind_Key(RW_KC_PAUSE, &rw.injPause, false);
     rw.menuPend = false;
+    rw.menuSent = false;
     rw.run = 0;
     rw.applyState = 0;
     rw.off = 0;
@@ -447,8 +456,15 @@ void Rewind_Frame(float dt, bool inGame, bool zl, bool zr, bool padA, bool padB,
         if (rw.shm) rw.shm->jump_to = 0;
         if (rw.anim.phase) RewindAnim_Init(&rw.anim);
         Rewind_SetHidden(false);
+        if (rw.openPend) {   /* asked from the Suspend Menu: the game must not run while that closes */
+            rw.openT += dt;
+            if (rw.openT > 3.0f) rw.openPend = false;
+            else if (rw.local) Rewind_Pause(true, dt);   /* (Mednafen was paused before the menu stopped it) */
+        }
         return;
     }
+    if (rw.openPend && (rw.openT += dt) > 3.0f) rw.openPend = false;
+    if (rw.menuSent && (rw.menuSentT += dt) > 3.0f) rw.menuSent = false;
     if (rw.child || rw.local) rw.startT += dt;   /* the game's window exists: the start caption's clock */
     if (!rw.local && (!rw.map || !rw.dpy || !rw.child)) {
         rw.retry -= dt;
@@ -469,7 +485,9 @@ void Rewind_Frame(float dt, bool inGame, bool zl, bool zr, bool padA, bool padB,
     bool zrPress = zr && !rw.prevZr;
     rw.prevZr = zr;
     if (!rw.open) {
-        if (opener && !rw.prevOpenIn && !rw.holdPause && !zr && Rewind_CanPause() && rw.shm->enabled) {
+        const bool canOpen = Rewind_CanPause() && rw.shm->enabled;
+        if ((opener && !rw.prevOpenIn && !rw.holdPause && !zr && canOpen) || (rw.openPend && canOpen)) {
+            rw.openPend = false;
             rw.open = true;
             Sfx_Play(SFX_REWIND_OPEN);
             rw.run = 0;
@@ -483,10 +501,16 @@ void Rewind_Frame(float dt, bool inGame, bool zl, bool zr, bool padA, bool padB,
             rw.prevCancel = cancel;
             rw.repDir = L != R ? (L ? 1 : 2) : 0;   /* a direction already held waits for its repeat */
             rw.repT = RW_REPEAT_FIRST;
-        } else if (zrPress && !rw.menuPend) rw.menuTap = true;
+        } else if (zrPress && !rw.menuPend && !rw.menuSent) {
+            if (!rw.local && Rewind_CanPause()) {   /* Mednafen: pause first, the menu then stops it already silent */
+                rw.menuPend = true;
+                rw.menuT = 0.0f;
+            } else {
+                rw.menuTap = true;
+            }
+        }
     } else if (zrPress && !rw.applyState) {   /* ZR: leave the screen as it was and open the Suspend Menu */
         Rewind_Close();
-        rw.holdPause = false;   /* the game resumes before the menu takes it */
         rw.idx = rw.entN - 1;
         rw.sel = rw.ent[rw.idx];
         rw.snap = false;
@@ -497,8 +521,14 @@ void Rewind_Frame(float dt, bool inGame, bool zl, bool zr, bool padA, bool padB,
     if (rw.menuPend) {
         rw.menuT += dt;
         /* the screen has finished leaving (the game back at full size) before the menu takes the game over */
-        if (rw.shm && !rw.shm->paused && !rw.injPause && !RewindAnim_Active(&rw.anim)) { rw.menuPend = false; rw.menuTap = true; }
-        else if (rw.menuT > 1.5f) rw.menuPend = false;
+        RewindHandoff h = RewindHandoff_MenuStep(Rewind_CanPause(), rw.shm && rw.shm->paused, rw.injPause,
+                                                  RewindAnim_Active(&rw.anim), rw.menuT);
+        if (h != REWIND_HANDOFF_WAIT) {   /* the game is paused all the way: the menu takes it over silently */
+            rw.menuPend = false;
+            rw.menuTap = true;
+            rw.menuSent = true;
+            rw.menuSentT = 0.0f;
+        }
     }
     if (rw.open) {
 
@@ -559,7 +589,7 @@ void Rewind_Frame(float dt, bool inGame, bool zl, bool zr, bool padA, bool padB,
     if (rw.holdPause && !back && !cancel && !closer) rw.holdPause = false;
     /* rewind / fast-forward key before unpausing, and pausing before letting go of it, so no frame
      * plays forward in between */
-    bool wantPause = (rw.open && rw.run == 0) || rw.holdPause;
+    bool wantPause = RewindHandoff_WantPause(rw.open, rw.run, rw.holdPause, rw.menuPend, rw.menuSent, rw.openPend);
     if (wantPause) Rewind_Pause(true, dt);
     Rewind_Key(RW_KC_REWIND, &rw.injBack, rw.open && rw.run == 3);
     Rewind_Key(RW_KC_FF, &rw.injIns, rw.open && (rw.run == 3 || rw.run == 4));
@@ -638,6 +668,15 @@ bool Rewind_MenuTap(void)
     bool t = rw.menuTap;
     rw.menuTap = false;
     return t;
+}
+
+bool Rewind_RequestOpen(void)
+{
+    if (!rw.session || rw.open || !Rewind_CanPause() || !rw.shm->enabled) return false;
+    rw.openPend = true;
+    rw.openT = 0.0f;
+    if (rw.local) Rewind_Pause(true, 0.0f);   /* at once: the menu's exit must not let a frame through */
+    return true;
 }
 
 /* ---- local mode (in-process games) ---- */
@@ -968,6 +1007,7 @@ void Rewind_Reset(void) {}
 void Rewind_End(void) {}
 void Rewind_Frame(float dt, bool a, bool b, bool c, bool d, bool e, bool l, bool r) { (void)dt; (void)a; (void)b; (void)c; (void)d; (void)e; (void)l; (void)r; }
 bool Rewind_MenuTap(void) { return false; }
+bool Rewind_RequestOpen(void) { return false; }
 bool Rewind_Session(void) { return false; }
 bool Rewind_NeedsDraw(void) { return false; }
 bool Rewind_LiveFrame(Texture2D *t, Rectangle *r) { (void)t; (void)r; return false; }

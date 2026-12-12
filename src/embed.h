@@ -283,6 +283,15 @@ static inline float Embed_LoadBlack(float t)
     return t > 0.0f ? 1.0f : 0.0f;
 }
 
+/* Suspend Menu -> Rewind (ZL / Backspace / Star): only from the top level of the menu, never from a
+ * sub-screen (slots, CRT Geometry, port settings), while it is closing for something else, or while a
+ * suspend point is loading, so no half-open state is left behind. */
+static inline bool Embed_RewindHandoffOk(bool menuOpen, bool slotsFocus, bool subScreen, bool leaving,
+                                         bool loadChosen, bool loading)
+{
+    return menuOpen && !slotsFocus && !subScreen && !leaving && !loadChosen && !loading;
+}
+
 /* p = 0: card, 1: game rect. */
 static inline Rectangle Embed_ZoomRect(Rectangle card, Rectangle game, float p)
 {
@@ -333,6 +342,11 @@ void Embed_FrameSize(int *w, int *h);
 double Embed_Fps(void);
 /* Opens the Suspend Menu (ZR, rewind.h). */
 void Embed_OpenMenu(void);
+/* The Suspend Menu is open at its top level: the rewind screen may take over (ZL). Embed_CloseMenuForRewind
+ * closes the menu like Continue, but keeps the game's sound flushed and silent until the rewind screen
+ * (which the caller asked for with Rewind_RequestOpen) is open. */
+bool Embed_RewindHandoffReady(void);
+void Embed_CloseMenuForRewind(void);
 bool Embed_NeedsFastExit(void);
 bool Embed_IsParked(void);
 bool Embed_IsExternal(void);
@@ -445,6 +459,8 @@ bool Embed_CanRewind(void) { return false; }
 void Embed_FrameSize(int *w, int *h) { *w = *h = 0; }
 double Embed_Fps(void) { return 0.0; }
 void Embed_OpenMenu(void) {}
+bool Embed_RewindHandoffReady(void) { return false; }
+void Embed_CloseMenuForRewind(void) {}
 bool Embed_NeedsFastExit(void) { return false; }
 bool Embed_IsParked(void) { return false; }
 bool Embed_IsExternal(void) { return false; }
@@ -567,6 +583,7 @@ static struct {
     bool slotsFocus;
     int slotSel, loadSlot;                 /* loadSlot: 1..EMBED_SLOTS once the menu exit ends */
     float blackT;                          /* Embed_LoadBlack countdown */
+    bool rewindHandoff;                    /* closing for the rewind screen: the game's sound is flushed, not resumed */
     float loadWaitT;                       /* seconds the load thread has run (the "Restoring" text shows only for a slow one) */
     long slotTime[EMBED_SLOTS];            /* .sav mtime, 0 = empty */
     char statusText[96];
@@ -873,6 +890,23 @@ double Embed_Fps(void) { return embed.active ? embed.fps : 0.0; }
 void Embed_OpenMenu(void)
 {
     if (embed.active && !embed.menuOpen && !embed.loadThreadStarted) Embed_SetMenu(true);
+}
+
+bool Embed_RewindHandoffReady(void)
+{
+    return embed.active && !embed.parked
+        && Embed_RewindHandoffOk(embed.menuOpen, embed.slotsFocus, embed.crtOpen || embed.crtT > 0.0f
+                                 || embed.portsetOpen || embed.portsetT > 0.0f,
+                                 embed.quitting || embed.closing || embed.externalRestartRequested,
+                                 embed.loadSlot != 0, embed.loadThreadStarted || embed.blackT > 0.0f);
+}
+
+void Embed_CloseMenuForRewind(void)
+{
+    if (!Embed_RewindHandoffReady()) return;
+    embed.rewindHandoff = true;
+    if (embed.external) embed.externalResumeRequested = true;   /* like Continue: the child is shown again (still paused) */
+    Embed_SetMenu(false);
 }
 
 /* The game's sound made while rewinding or fast-forwarding is dropped. */
@@ -1944,6 +1978,7 @@ static void Embed_SetMenu(bool open)
 {
     embed.menuOpen = open;
     if (!open) return;
+    embed.rewindHandoff = false;
     embed.menuSel = EMBED_MENU_CONTINUE;
     embed.crtOpen = false;
     embed.crtT = 0.0f;
@@ -2348,8 +2383,14 @@ bool Embed_Update(float dt)
             }
         }
         if (embed.menuT <= 0.0f && (embed.quitting || embed.closing)) return false;
-        if (embed.menuT <= 0.0f && embed.audio && embed.blackT <= 0.0f && !embed.loadThreadStarted)
-            ResumeAudioStream(embed.stream);
+        if (embed.menuT <= 0.0f && embed.audio && embed.blackT <= 0.0f && !embed.loadThreadStarted) {
+            if (embed.rewindHandoff) {   /* the rewind screen follows: nothing the menu paused may play out */
+                StopAudioStream(embed.stream);
+                PlayAudioStream(embed.stream);
+                embed.pendN = 0;
+            } else ResumeAudioStream(embed.stream);
+        }
+        if (embed.menuT <= 0.0f) embed.rewindHandoff = false;
         return true;
     }
     if (embed.blackT > 0.0f) {   /* suspend point loading: still paused */

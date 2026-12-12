@@ -9487,6 +9487,19 @@ static int Window_EnsureOnScreen(void)
     return 1;
 }
 
+/* The Suspend Menu -> Rewind half of the handoff: ZL / Backspace / the N64 Star button, pressed on the top
+ * level of the open menu (never from CRT Geometry, port settings or the save slots), closes the menu like
+ * Continue and opens the rewind screen, with the game paused and silent all the way. A press that was
+ * already held when the menu opened waits for its release. */
+static void RewindMenuHandoff(bool menuUp, bool zl)
+{
+    static bool prev = true;
+    bool now = zl || IsKeyDown(KEY_BACKSPACE);
+    if (!menuUp) { prev = true; return; }
+    if (now && !prev && Embed_RewindHandoffReady() && Rewind_RequestOpen()) Embed_CloseMenuForRewind();
+    prev = now;
+}
+
 int main(int argc, char **argv) {
     nsoArgv = argv;
 #ifndef _WIN32
@@ -10006,9 +10019,11 @@ int main(int argc, char **argv) {
                 bool pad = IsGamepadAvailable(nsoNavPad);
                 bool zl = pad && IsGamepadButtonDown(nsoNavPad, GAMEPAD_BUTTON_LEFT_TRIGGER_2);
                 bool zr = pad && IsGamepadButtonDown(nsoNavPad, GAMEPAD_BUTTON_RIGHT_TRIGGER_2);
+                bool menuUp = currentState == EMBED && !Embed_IsParked() && !Embed_IsLeaving()
+                              && Embed_RewindHandoffReady();
                 if (rewindN64) {   /* N64: Z (ZL) is the game's; the Star button taught in Button Mapping rewinds */
                     zl = false;
-                    if (inGame) {
+                    if (inGame || menuUp) {
                         rewindJsT -= dt;
                         if (rewindJsT <= 0.0f) { rewindJsT = 2.0f; JsPad_Open(); }   /* plugged in later too */
                         JsPad_Update();
@@ -10018,6 +10033,7 @@ int main(int argc, char **argv) {
                 Rewind_Frame(dt, inGame, zl, zr, pad && IsGamepadButtonDown(nsoNavPad, NSO_BTN_A),
                              pad && IsGamepadButtonDown(nsoNavPad, NSO_BTN_B), RewindPadDir(pad, -1), RewindPadDir(pad, 1));
                 if (Rewind_MenuTap() && inGame) Embed_OpenMenu();
+                RewindMenuHandoff(menuUp, zl);
             }
         } else if (Rewind_Session()) {
             if (!waitingForGame) {
@@ -10026,12 +10042,15 @@ int main(int argc, char **argv) {
                 bool inGame = currentState != EMBED && !GameExitActive() && !externalResumeAfterFrame
                               && !externalQuitting && !isLaunching && !live.parked;
                 bool pad = IsGamepadAvailable(nsoNavPad);
+                bool zlMed = pad && IsGamepadButtonDown(nsoNavPad, GAMEPAD_BUTTON_LEFT_TRIGGER_2);
                 Rewind_Frame(dt, inGame,
-                             pad && IsGamepadButtonDown(nsoNavPad, GAMEPAD_BUTTON_LEFT_TRIGGER_2),
+                             zlMed,
                              pad && IsGamepadButtonDown(nsoNavPad, GAMEPAD_BUTTON_RIGHT_TRIGGER_2),
                              pad && IsGamepadButtonDown(nsoNavPad, NSO_BTN_A),
                              pad && IsGamepadButtonDown(nsoNavPad, NSO_BTN_B), RewindPadDir(pad, -1), RewindPadDir(pad, 1));
                 if (Rewind_MenuTap() && inGame && NsoProcOk(gamePid)) kill(gamePid, SIGUSR1);
+                RewindMenuHandoff(currentState == EMBED && Embed_IsExternal() && !Embed_IsLeaving()
+                                  && Embed_RewindHandoffReady(), zlMed);
             }
         }
 #endif

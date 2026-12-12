@@ -137,6 +137,29 @@ int main(void)
     near("snap eased early", RewindStrip_SnapFrame(120, 60, REWIND_SNAP_SEC * 0.25f), 120.0f - 60.0f * 0.0625f, 0.001f);
     near("snap done", RewindStrip_SnapFrame(120, 60, 1.0f), 60.0f, 0.001f);
 
+    /* Rewind <-> Suspend Menu handoff: the game is never unpaused on the way */
+    {
+        bool w;
+        w = RewindHandoff_WantPause(true, 0, false, false, false, false);
+        if (!w) { fprintf(stderr, "FAIL pause while the screen is open\n"); fails++; }
+        w = RewindHandoff_WantPause(true, 1, false, false, false, false);
+        if (w) { fprintf(stderr, "FAIL rewinding is not paused\n"); fails++; }
+        w = RewindHandoff_WantPause(false, 0, false, true, false, false);
+        if (!w) { fprintf(stderr, "FAIL ZR: paused while the screen leaves\n"); fails++; }
+        w = RewindHandoff_WantPause(false, 0, false, false, true, false);
+        if (!w) { fprintf(stderr, "FAIL ZR: paused until the menu took over\n"); fails++; }
+        w = RewindHandoff_WantPause(false, 0, false, false, false, true);
+        if (!w) { fprintf(stderr, "FAIL ZL: paused until the screen opens\n"); fails++; }
+        w = RewindHandoff_WantPause(false, 0, false, false, false, false);
+        if (w) { fprintf(stderr, "FAIL nothing pending: the game runs\n"); fails++; }
+        if (RewindHandoff_MenuStep(true, true, false, true, 0.1f) != REWIND_HANDOFF_WAIT) { fprintf(stderr, "FAIL waits for the screen to leave\n"); fails++; }
+        if (RewindHandoff_MenuStep(true, false, false, false, 0.1f) != REWIND_HANDOFF_WAIT) { fprintf(stderr, "FAIL waits for the pause\n"); fails++; }
+        if (RewindHandoff_MenuStep(true, true, true, false, 0.1f) != REWIND_HANDOFF_WAIT) { fprintf(stderr, "FAIL waits for the pause key up\n"); fails++; }
+        if (RewindHandoff_MenuStep(true, true, false, false, 0.1f) != REWIND_HANDOFF_GO) { fprintf(stderr, "FAIL goes when paused and left\n"); fails++; }
+        if (RewindHandoff_MenuStep(false, false, false, false, 0.0f) != REWIND_HANDOFF_GO) { fprintf(stderr, "FAIL no pause support: go\n"); fails++; }
+        if (RewindHandoff_MenuStep(true, false, false, false, REWIND_HANDOFF_MAX_SEC + 0.1f) != REWIND_HANDOFF_TIMEOUT) { fprintf(stderr, "FAIL stuck pause times out\n"); fails++; }
+    }
+
     if (fails) { fprintf(stderr, "%d failures\n", fails); return 1; }
     puts("rewindanim_test: ok");
     return 0;
