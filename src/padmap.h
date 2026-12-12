@@ -308,86 +308,98 @@ static inline bool PadMap_JsParse(const char *s, int *kind, int *idx)
     return true;
 }
 
-/* Config text -> mapping; a missing or unreadable key keeps its default. */
-static inline void PadMap_Load(const PadSys *sys, PadSysMap *m, const char *text)
+/* Config text -> mapping; a missing or unreadable key keeps its default. prefix: the keys' prefix
+ * (NULL = sys->id, the system's map; "nes.game.<slug>" = one game's own map). */
+static inline void PadMap_LoadAs(const PadSys *sys, const char *prefix, PadSysMap *m, const char *text)
 {
-    char key[64], v[64];
+    char key[256], v[64];
+    const char *id = prefix ? prefix : sys->id;
     PadMap_Defaults(sys, m);
     for (int i = 0; text && i < sys->count; i++) {
         PadBind *b = &m->b[i];
-        snprintf(key, sizeof(key), "%s.map.%s.key", sys->id, sys->names[i]);
+        snprintf(key, sizeof(key), "%s.map.%s.key", id, sys->names[i]);
         if (Cfg_Get(text, key, v, sizeof(v))) {
             int k = PadMap_KeyByName(v);
             m->custom = true;
             if (!v[0] || !strcmp(v, "none")) b->key = 0;
             else if (k) b->key = k;
         }
-        snprintf(key, sizeof(key), "%s.map.%s.pad", sys->id, sys->names[i]);
+        snprintf(key, sizeof(key), "%s.map.%s.pad", id, sys->names[i]);
         if (Cfg_Get(text, key, v, sizeof(v))) {
             int p = PadMap_PadByName(v);
             m->custom = true;
             if (!v[0] || !strcmp(v, "none")) b->pad = -1;
             else if (p >= 0) b->pad = p;
         }
-        snprintf(key, sizeof(key), "%s.map.%s.js", sys->id, sys->names[i]);
+        snprintf(key, sizeof(key), "%s.map.%s.js", id, sys->names[i]);
         if (Cfg_Get(text, key, v, sizeof(v))) {
             int kind, idx;
             m->custom = true;
             if (PadMap_JsParse(v, &kind, &idx)) { b->jsKind = kind; b->jsIdx = idx; }
         }
     }
-    snprintf(key, sizeof(key), "%s.map.joydev", sys->id);
+    snprintf(key, sizeof(key), "%s.map.joydev", id);
     if (text && Cfg_Get(text, key, v, sizeof(v)) && strlen(v) == 32) memcpy(m->joyId, v, 33);
+}
+
+static inline void PadMap_Load(const PadSys *sys, PadSysMap *m, const char *text) { PadMap_LoadAs(sys, NULL, m, text); }
+
+/* A game's map: its own override (prefix keys) when it has one, else the system's map (global). */
+static inline bool PadMap_LoadGame(const PadSys *sys, const char *prefix, const PadSysMap *global, PadSysMap *m, const char *text)
+{
+    PadMap_LoadAs(sys, prefix, m, text);
+    if (m->custom) return true;
+    *m = *global;
+    return false;
 }
 
 static inline void PadMap_NesLoad(NesPadMap *m, const char *text) { PadMap_Load(&PADSYS_NES, m, text); }
 
-static inline bool PadMap_Save(const PadSys *sys, const PadSysMap *m, const char *cfgPath)
+static inline bool PadMap_SaveAs(const PadSys *sys, const char *prefix, const PadSysMap *m, const char *cfgPath)
 {
-    char key[64], v[64];
+    char key[256], v[64];
+    const char *id = prefix ? prefix : sys->id;
     bool ok = true;
     for (int i = 0; i < sys->count; i++) {
         const PadBind *b = &m->b[i];
         const PadKeyInfo *ki = PadMap_KeyInfo(b->key);
         const PadBtnInfo *pi = PadMap_PadInfo(b->pad);
-        snprintf(key, sizeof(key), "%s.map.%s.key", sys->id, sys->names[i]);
+        snprintf(key, sizeof(key), "%s.map.%s.key", id, sys->names[i]);
         ok &= Cfg_SaveKey(cfgPath, key, ki ? ki->name : "none");
-        snprintf(key, sizeof(key), "%s.map.%s.pad", sys->id, sys->names[i]);
+        snprintf(key, sizeof(key), "%s.map.%s.pad", id, sys->names[i]);
         ok &= Cfg_SaveKey(cfgPath, key, pi ? pi->sdl : "none");
-        snprintf(key, sizeof(key), "%s.map.%s.js", sys->id, sys->names[i]);
+        snprintf(key, sizeof(key), "%s.map.%s.js", id, sys->names[i]);
         PadMap_JsText(b, v, sizeof(v));
         ok &= Cfg_SaveKey(cfgPath, key, v);
     }
-    snprintf(key, sizeof(key), "%s.map.joydev", sys->id);
+    snprintf(key, sizeof(key), "%s.map.joydev", id);
     ok &= Cfg_SaveKey(cfgPath, key, m->joyId);
     return ok;
 }
 
+static inline bool PadMap_Save(const PadSys *sys, const PadSysMap *m, const char *cfgPath) { return PadMap_SaveAs(sys, NULL, m, cfgPath); }
+
 static inline bool PadMap_NesSave(const NesPadMap *m, const char *cfgPath) { return PadMap_Save(&PADSYS_NES, m, cfgPath); }
 
-/* Back to the default: every <id>.map.* key leaves the config. */
-static inline bool PadMap_Clear(const PadSys *sys, const char *cfgPath)
+/* Back to the default: every <prefix>.map.* key leaves the config (the whole file: no size limit). */
+static inline bool PadMap_ClearAs(const PadSys *sys, const char *prefix, const char *cfgPath)
 {
-    static char a[16384], b[16384];
-    char key[64];
-    size_t n = 0;
-    FILE *f = fopen(cfgPath, "r");
-    bool ok = true;
-    if (!f) return true;
-    n = fread(a, 1, sizeof(a) - 1, f);
-    fclose(f);
-    a[n] = '\0';
-    for (int i = 0; i < sys->count * 3 + 1; i++) {
-        if (i == sys->count * 3) snprintf(key, sizeof(key), "%s.map.joydev", sys->id);
-        else snprintf(key, sizeof(key), "%s.map.%s.%s", sys->id, sys->names[i / 3], i % 3 == 0 ? "key" : i % 3 == 1 ? "pad" : "js");
-        if (!Cfg_Remove(a, key, b, sizeof(b))) return false;
-        memcpy(a, b, strlen(b) + 1);
+    char key[256];
+    const char *id = prefix ? prefix : sys->id;
+    char *text = Cfg_ReadAll(cfgPath);
+    bool ok = text != NULL;
+    if (ok && !text[0]) { free(text); return true; }   /* missing or empty: nothing to clear */
+    for (int i = 0; ok && i < sys->count * 3 + 1; i++) {
+        if (i == sys->count * 3) snprintf(key, sizeof(key), "%s.map.joydev", id);
+        else snprintf(key, sizeof(key), "%s.map.%s.%s", id, sys->names[i / 3], i % 3 == 0 ? "key" : i % 3 == 1 ? "pad" : "js");
+        ok = Cfg_SetKey(&text, key, NULL);
     }
-    f = fopen(cfgPath, "w");
-    if (!f) return false;
-    ok = fputs(a, f) >= 0;
-    return (fclose(f) == 0) && ok;
+    ok = ok && Cfg_WriteAll(cfgPath, text);
+    free(text);
+    return ok;
 }
+
+static inline bool PadMap_Clear(const PadSys *sys, const char *cfgPath) { return PadMap_ClearAs(sys, NULL, cfgPath); }
 
 static inline bool PadMap_NesClear(const char *cfgPath) { return PadMap_Clear(&PADSYS_NES, cfgPath); }
 

@@ -102,6 +102,35 @@ int main(void)
         PadMap_NesLoad(&r, text);
         CHECK(!r.custom && r.b[NES_BTN_A].key == KEY_X);
         CHECK(PadMap_NesClear("/nonexistent/nso.cfg"));
+        {   /* one game's own map (Suspend Menu): over the system's, which stays; cleared, it inherits again */
+            NesPadMap global, game;
+            PadMap_NesDefaults(&global);
+            global.b[NES_BTN_A].key = KEY_K;
+            global.custom = true;
+            CHECK(!PadMap_LoadGame(&PADSYS_NES, "nes.game.super-mario-bros", &global, &game, "language=pt\n"));
+            CHECK(game.b[NES_BTN_A].key == KEY_K);   /* no override: the system's map */
+            CHECK(!PadMap_LoadGame(&PADSYS_NES, "nes.game.super-mario-bros", &global, &game, NULL));
+            CHECK(PadMap_SaveAs(&PADSYS_NES, "nes.game.super-mario-bros", &m, path));
+            CHECK(PadMap_NesSave(&global, path));
+            f = fopen(path, "r");
+            n = fread(text, 1, sizeof(text) - 1, f);
+            fclose(f);
+            text[n] = '\0';
+            CHECK(strstr(text, "nes.game.super-mario-bros.map.a.key==\n") && strstr(text, "nes.map.a.key=K\n"));
+            CHECK(PadMap_LoadGame(&PADSYS_NES, "nes.game.super-mario-bros", &global, &game, text));
+            CHECK(game.custom && !memcmp(game.b, m.b, sizeof(m.b)) && !strcmp(game.joyId, m.joyId));
+            CHECK(!PadMap_LoadGame(&PADSYS_NES, "nes.game.zelda", &global, &game, text));   /* other games: global */
+            CHECK(game.b[NES_BTN_A].key == KEY_K);
+            CHECK(PadMap_ClearAs(&PADSYS_NES, "nes.game.super-mario-bros", path));
+            f = fopen(path, "r");
+            n = fread(text, 1, sizeof(text) - 1, f);
+            fclose(f);
+            text[n] = '\0';
+            CHECK(!strstr(text, "nes.game.") && strstr(text, "nes.map.a.key=K\n") && strstr(text, "language=pt\n"));
+            CHECK(!PadMap_LoadGame(&PADSYS_NES, "nes.game.super-mario-bros", &global, &game, text));
+            CHECK(game.b[NES_BTN_A].key == KEY_K);
+            CHECK(PadMap_NesClear(path));
+        }
         unlink(path);
         rmdir(dir);
     }

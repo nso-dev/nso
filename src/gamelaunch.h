@@ -73,22 +73,42 @@ static void CrtSessionEnd(void) {
 /* rawFrames: the hosted port draws the frame NSO captures unfiltered, so NSO applies the look to its frozen frame.
  * live: a change of the switch shows at once (in-process games), else on the next launch. Returns whether the
  * effect is on for the game. */
-static bool CrtSessionBegin(const GameEntry *game, const char *runPath, bool rawFrames, bool live, bool perGame) {
-    char slug[128], gamePath[2048], defPath[2048], cfg[2112], effectKey[160];
-    const char *sys = systems[currentSystem].platform->id;
+/* A game's key in config names: its title in lower case, runs of other characters as one '-' ("game" if empty). */
+static const char *GameSlug(const GameEntry *game, char *slug, size_t cap) {
     size_t n = 0;
-    for (const char *t = game->title; *t && n + 1 < sizeof(slug); t++) {
+    for (const char *t = game->title ? game->title : ""; *t && n + 1 < cap; t++) {
         unsigned char c = (unsigned char)*t;
         if (isalnum(c)) slug[n++] = (char)tolower(c);
         else if (n && slug[n - 1] != '-') slug[n++] = '-';
     }
     while (n && slug[n - 1] == '-') n--;
     slug[n] = '\0';
-    snprintf(gamePath, sizeof(gamePath), "%s", GetDataPath(TextFormat("config/crtgeom/%s/%s.cfg", sys, n ? slug : "game")));
+    if (!n) snprintf(slug, cap, "game");
+    return slug;
+}
+
+/* The NES map the game plays with (padui.h gamePad): its own (Suspend Menu > Controller, nso.cfg
+ * nes.game.<slug>.map.*) over the system's. Mednafen NES games and SMBR; none for the others. */
+static void Pad_GameBegin(const GameEntry *game) {
+    char slug[128], cfg[2112];
+    gamePadPrefix[0] = '\0';
+    if (!SysIsNes(currentSystem) || !GameHasPadOverride(game)) return;
+    snprintf(gamePadPrefix, sizeof(gamePadPrefix), "nes.game.%s", GameSlug(game, slug, sizeof(slug)));
+    Lang_ConfigPath(cfg, sizeof(cfg));
+    char *text = Cfg_ReadAll(cfg);
+    PadMap_LoadGame(&PADSYS_NES, gamePadPrefix, &nesPad, &gamePad, text);
+    free(text);
+}
+
+static bool CrtSessionBegin(const GameEntry *game, const char *runPath, bool rawFrames, bool live, bool perGame) {
+    char slug[128], gamePath[2048], defPath[2048], cfg[2112], effectKey[160];
+    const char *sys = systems[currentSystem].platform->id;
+    GameSlug(game, slug, sizeof(slug));
+    snprintf(gamePath, sizeof(gamePath), "%s", GetDataPath(TextFormat("config/crtgeom/%s/%s.cfg", sys, slug)));
     snprintf(defPath, sizeof(defPath), "%s", GetDataPath(TextFormat("config/crtgeom/%s/_default.cfg", sys)));
     CrtSession_Begin(gamePath, defPath, runPath);
     Lang_ConfigPath(cfg, sizeof(cfg));
-    snprintf(effectKey, sizeof(effectKey), "crteffect.%s.%s", sys, n ? slug : "game");
+    snprintf(effectKey, sizeof(effectKey), "crteffect.%s.%s", sys, slug);
     CrtSession_SetEffect(cfg, effectKey, sysSettings[currentSystem].crtgeom, live, perGame);
     crtSession.rawFrames = rawFrames;
     CrtGeom_SetParams(crtSession.val, crtSession.angleSet);
@@ -301,7 +321,7 @@ static bool LaunchEnv_Mednafen(const GameEntry *game, const char *menuDir, const
         /* Bound to each player's pad connected now (ctl_ui.h). The saved joydev is only the layout
          * the map was recorded in: bus (USB vs Bluetooth) and axis count differ. */
         bool nes = strcmp(game->mednafen, "nes") == 0;
-        padCount = Ctl_MednafenWords(nes ? &PADSYS_NES : &PADSYS_SNES, nes ? &nesPad : &snesPad,
+        padCount = Ctl_MednafenWords(nes ? &PADSYS_NES : &PADSYS_SNES, nes ? Pad_GameMap() : &snesPad,
                                      padArgs, sizeof(padArgs), padWords, (int)(sizeof(padWords) / sizeof(padWords[0])));
     }
     /* CRT Effect: Mednafen's own OpenGL path runs shaders/crtgeom.glsl ("nsocrt" shader of the patched
@@ -320,7 +340,8 @@ static bool LaunchEnv_Mednafen(const GameEntry *game, const char *menuDir, const
     NsoSetEnv("NSO_CRTGEOM_PARAMS", crt ? crtRun : NULL);
     NsoSetEnv("NSO_CRTGEOM_SCAN", sysSettings[currentSystem].scanlines ? "1" : "0");
     *mednafenArgc = NsoMednafenArgvEx(game->mednafen, sysSettings[currentSystem].pixel,
-                                     sysSettings[currentSystem].scanlines, crt, mednafenRom,
+                                     sysSettings[currentSystem].scanlines, crt,
+                                     strcmp(game->mednafen, "nes") == 0 ? sysSettings[currentSystem].scale : 0, mednafenRom,
                                      GetScreenWidth(), GetScreenHeight(), mednafenArgs, sizeof(mednafenArgs), mednafenArgv,
                                      argvCap, padWords, padCount);
     if (!*mednafenArgc) {
@@ -333,7 +354,7 @@ static bool LaunchEnv_Mednafen(const GameEntry *game, const char *menuDir, const
     snprintf(rewindShm, sizeof(rewindShm), "%s/nso-rewind.shm", mednafenHome);
 #if !defined(_WIN32)
     remove(rewindShm);   /* a new file, so nothing maps the last run's */
-    Rewind_Begin(rewindShm, menuDir, sysSettings[currentSystem].pixel,
+    Rewind_Begin(rewindShm, menuDir, sysSettings[currentSystem].pixel || ActiveEmbedScreen().scale > 0,
                  sysSettings[currentSystem].scanlines, crt, showBar);
 #endif
     NsoSetEnv("NSO_REWIND_SHM", rewindShm);
@@ -448,6 +469,7 @@ NsoProc LaunchGame(const GameEntry *game) {
         use = Version_LaunchRom(currentSystem, game, use, romRel, sizeof(romRel));
         snprintf(mednafenRom, sizeof(mednafenRom), "%s", GetDataPath(use));
     }
+    Pad_GameBegin(game);
     if (game->mednafen && game->rom
         && !LaunchEnv_Mednafen(game, menuDir, mednafenRom, mednafenHome, sizeof(mednafenHome), mednafenArgv,
                                (int)(sizeof(mednafenArgv) / sizeof(mednafenArgv[0])), &mednafenArgc))
@@ -566,6 +588,7 @@ static bool StartEmbeddedGame(const GameEntry *game) {
     bool crtSwitch = GameHasCrtSwitch(game);
     if (CrtGeom_Ready() && (crtSwitch || sysSettings[currentSystem].crtgeom)) CrtSessionBegin(game, NULL, false, true, crtSwitch);
     else CrtSessionEnd();
+    Pad_GameBegin(game);
     Embed_UseMenuPadMap();
     /* Rumble: NSO plays the module's motor (n64pad.h); AeroGauge drives its own pad. */
     N64Pad_SetEnabled(sysSettings[currentSystem].rumble);
@@ -573,13 +596,14 @@ static bool StartEmbeddedGame(const GameEntry *game) {
     Embed_SetRewindTap(true);   /* every in-process game: a snapshot a second, the rewind screen jumps to one */
     bool ok = Embed_Start(module, dataPath, game->stateDir ? GetDataPath(game->stateDir) : NULL, stateLoadPath);
     stateLoadPath[0] = '\0';
+    Embed_SetPadItem(ok && gamePadPrefix[0]);
 #ifndef _WIN32
     /* Rewind / fast forward (rewind.h local mode): the screen Mednafen games have */
     if (ok && Embed_CanRewind()) {
         float sw = (float)GetScreenWidth(), sh = (float)GetScreenHeight();
         int fw, fh;
         Embed_FrameSize(&fw, &fh);
-        Rewind_BeginLocal(sysSettings[currentSystem].pixel, sysSettings[currentSystem].scanlines,
+        Rewind_BeginLocal(sysSettings[currentSystem].pixel || ActiveEmbedScreen().scale > 0, sysSettings[currentSystem].scanlines,
                           crtSession.shown && CrtGeom_Ready(), sysSettings[currentSystem].showControls,
                           Embed_Dest(ActiveEmbedScreen(), sw, sh, fw, fh), fw, fh);
         Rewind_SetLocalFps(Embed_Fps());   /* one thumbnail per second of the game (SM64: 30 frames) */

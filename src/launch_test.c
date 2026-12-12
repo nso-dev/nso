@@ -179,13 +179,13 @@ int main(void)
         EXPECT(NsoMednafenArgv("nes", false, false, "a.nes", 1920, 1080, buf, sizeof(buf), w, 5) == 0);
         /* CRT Effect: the nsocrt shader replaces Mednafen's own scanlines (the shader draws the beam lines);
          * the word count stays the same, and scale/aspect are unchanged. */
-        n = NsoMednafenArgvEx("nes", true, true, true, "a.nes", 1920, 1080, buf, sizeof(buf), w, 40, NULL, 0);
+        n = NsoMednafenArgvEx("nes", true, true, true, 0, "a.nes", 1920, 1080, buf, sizeof(buf), w, 40, NULL, 0);
         EXPECT(n == 33 + soundArgs && strcmp(w[10], "-nes.shader") == 0 && strcmp(w[11], "nsocrt") == 0);
         EXPECT(strcmp(w[14], "-nes.scanlines") == 0 && strcmp(w[15], "0") == 0);
         EXPECT(atof(w[5]) == 4.0 && strcmp(w[13], "0") == 0);
         {   /* extra words (the controller bindings) go right before the ROM */
             char *extra[2] = { (char *)"-nes.input.port1.gamepad.a", (char *)"keyboard 0x0 4 || joystick 0x0 button_1" };
-            n = NsoMednafenArgvEx("nes", true, true, false, "a.nes", 1920, 1080, buf, sizeof(buf), w, 40, extra, 2);
+            n = NsoMednafenArgvEx("nes", true, true, false, 0, "a.nes", 1920, 1080, buf, sizeof(buf), w, 40, extra, 2);
             EXPECT(n == 35 + soundArgs && strcmp(w[19], "1800") == 0);
             EXPECT(strcmp(w[28 + soundArgs], "-osd.message_display_time") == 0
                    && strcmp(w[29 + soundArgs], "0") == 0);
@@ -194,8 +194,22 @@ int main(void)
             EXPECT(strcmp(w[32 + soundArgs], "-nes.input.port1.gamepad.a") == 0
                    && strncmp(w[33 + soundArgs], "keyboard 0x0 4 ||", 17) == 0);
             EXPECT(strcmp(w[34 + soundArgs], "a.nes") == 0);
-            EXPECT(NsoMednafenArgvEx("nes", true, true, false, "a.nes", 1920, 1080, buf, sizeof(buf), w, 22, extra, 2) == 0);
+            EXPECT(NsoMednafenArgvEx("nes", true, true, false, 0, "a.nes", 1920, 1080, buf, sizeof(buf), w, 22, extra, 2) == 0);
         }
+        /* NES Integer Scaling: Original / 2x / 4x over Pixel Perfect (videoip 0), 4x clamped to the window */
+        EXPECT(NsoScaleParse("1") == 1 && NsoScaleParse("2") == 2 && NsoScaleParse("4") == 4);
+        EXPECT(NsoScaleParse("3") == 0 && NsoScaleParse("x") == 0 && NsoScaleParse(NULL) == 0);
+        EXPECT(NsoScaleNext(0) == 1 && NsoScaleNext(1) == 2 && NsoScaleNext(2) == 4 && NsoScaleNext(4) == 0);
+        EXPECT(NsoScaleFit(4, 3) == 3 && NsoScaleFit(2, 4) == 2 && NsoScaleFit(1, 0) == 1);
+        n = NsoMednafenArgvEx("nes", false, true, false, 1, "a.nes", 1920, 1080, buf, sizeof(buf), w, 40, NULL, 0);
+        EXPECT(n == 33 + soundArgs && atof(w[5]) == 1.0 && atof(w[7]) == 1.0 && strcmp(w[13], "0") == 0);
+        EXPECT(strcmp(w[15], "90") == 0);   /* scanlines unchanged */
+        n = NsoMednafenArgvEx("nes", false, false, false, 2, "a.nes", 1920, 1080, buf, sizeof(buf), w, 40, NULL, 0);
+        EXPECT(atof(w[5]) == 2.0 && atof(w[7]) == 2.0 && strcmp(w[13], "0") == 0);
+        n = NsoMednafenArgvEx("nes", true, false, true, 4, "a.nes", 1920, 1080, buf, sizeof(buf), w, 40, NULL, 0);
+        EXPECT(atof(w[5]) == 4.0 && strcmp(w[11], "nsocrt") == 0);
+        n = NsoMednafenArgvEx("nes", true, false, false, 4, "a.nes", 1366, 768, buf, sizeof(buf), w, 40, NULL, 0);
+        EXPECT(atof(w[5]) == 3.0 && atof(w[7]) == 3.0);
         /* All modules: OSD times 0 so "-srwautoenable 1" does not show
          * "State rewind functionality enabled" on a first-run cfg. */
         n = NsoMednafenArgv("md", true, false, "a.md", 1920, 1080, buf, sizeof(buf), w, 40);

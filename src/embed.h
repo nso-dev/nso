@@ -29,9 +29,10 @@
 /* Legacy "<system>.screen" values for N64/GameCube embeds (not shown in Settings).
  * NES/SNES use EmbedScreen (Pixel Perfect + Scanlines toggles) instead. */
 enum { EMBED_SCREEN_43 = 0, EMBED_SCREEN_PIXEL = 1, EMBED_SCREEN_CRT = 2 };
-typedef struct { bool pixel; bool scanlines; bool fill43; bool crtgeom; } EmbedScreen;   /* crtgeom: shaders/crtgeom.glsl */
+/* crtgeom: shaders/crtgeom.glsl; scale: NES Integer Scaling, 0 = off (pixel decides), 1 = Original, 2 = 2x, 4 = 4x */
+typedef struct { bool pixel; bool scanlines; bool fill43; bool crtgeom; int scale; } EmbedScreen;
 enum { EMBED_MENU_CONTINUE = 0, EMBED_MENU_LOAD, EMBED_MENU_SAVE, EMBED_MENU_RESTART, EMBED_MENU_CRT,
-       EMBED_MENU_PORTSET, EMBED_MENU_QUIT, EMBED_MENU_CLOSE, EMBED_MENU_COUNT };
+       EMBED_MENU_PORTSET, EMBED_MENU_PAD, EMBED_MENU_QUIT, EMBED_MENU_CLOSE, EMBED_MENU_COUNT };
 /* Embed_Draw texts: the items, then the slot label ("%d"), empty slot, date (strftime), loading, and the
  * CRT Effect sub-screen's twelve slider labels (crtparams.h order), its reset row, and the switch's On / Off
  * values and "next launch" note. */
@@ -81,8 +82,19 @@ static inline Rectangle Embed_DestRectFit(bool pixel, float sw, float sh, int fw
     return (Rectangle){ floorf((sw - w) * 0.5f), floorf((sh - h) * 0.5f), w, h };
 }
 
+/* NES Integer Scaling: the chosen whole-number scale of the fw x fh picture, at most the largest that fits
+ * (never below 1x). Centred, whole pixels. */
+static inline Rectangle Embed_DestRectScale(int scale, float sw, float sh, int fw, int fh)
+{
+    int fit = (int)fminf(sw / (float)fw, sh / (float)fh), s = scale < fit ? scale : fit;
+    if (s < 1) s = 1;
+    float w = (float)(fw * s), h = (float)(fh * s);
+    return (Rectangle){ floorf((sw - w) * 0.5f), floorf((sh - h) * 0.5f), w, h };
+}
+
 static inline Rectangle Embed_DestForScreen(EmbedScreen sc, float sw, float sh, int fw, int fh)
 {
+    if (sc.scale > 0) return Embed_DestRectScale(sc.scale, sw, sh, fw, fh);
     if (sc.fill43) return Embed_DestRect(EMBED_SCREEN_43, sw, sh, fw, fh);
     return Embed_DestRectFit(sc.pixel, sw, sh, fw, fh);
 }
@@ -325,6 +337,11 @@ float Embed_MenuOpacity(void);
 bool Embed_CrtOpen(void);
 /* The per-port settings sub-screen (below CRT Effect; same legend). */
 bool Embed_PortSetOpen(void);
+/* The Suspend Menu's Controller item (NES games with their own map: Mednafen, SMBR). main.c opens padui.h's
+ * screen while Embed_PadOpen and calls Embed_PadDone when it closes (back to the Suspend Menu). */
+void Embed_SetPadItem(bool on);
+bool Embed_PadOpen(void);
+void Embed_PadDone(void);
 /* The port-settings menu row's StrId ("Starship settings", "SpaghettiKart settings"). */
 int Embed_PortsetTitle(void);
 void Embed_Stop(void);
@@ -468,6 +485,9 @@ void Embed_DrawExternalResumeFrame(EmbedScreen screen) { (void)screen; }
 float Embed_MenuOpacity(void) { return 0.0f; }
 bool Embed_CrtOpen(void) { return false; }
 bool Embed_PortSetOpen(void) { return false; }
+void Embed_SetPadItem(bool on) { (void)on; }
+bool Embed_PadOpen(void) { return false; }
+void Embed_PadDone(void) {}
 int Embed_PortsetTitle(void) { return S_EMB_PORTSET; }
 void Embed_Stop(void) {}
 void Embed_Unload(void) {}
@@ -586,6 +606,8 @@ static struct {
     bool texFlip;                          /* ... stored bottom-up (its flip_y) */
     RenderTexture2D holdRt;                /* the last picture while a restart recreates the module's texture */
     bool portsetOpen, portsetWait;
+    bool padItem, padOpen;                 /* the Controller item is offered / its screen (padui.h) is open */
+    float padT;
     float portsetT, portsetRepT, portsetHold;
     int portsetSel, portsetScroll, portsetRepDir;
     bool portsetHoldDone;
@@ -889,6 +911,8 @@ static void Embed_AdoptFrameSize(int w, int h, int aspX, int aspY)
 
 Rectangle Embed_Dest(EmbedScreen screen, float sw, float sh, int fw, int fh)
 {
+    if (screen.scale > 0 && embed.nativeW > 0 && embed.nativeH > 0)   /* SMBR: whole multiples of its native frame */
+        return Embed_DestRectScale(screen.scale, sw, sh, embed.nativeW, embed.nativeH);
     if (embed.fillWindow)
         return Embed_DestRectWindow(sw, sh, fw, fh, embed.nativeW, embed.nativeH, embed.aspX, embed.aspY);
     return Embed_DestForScreen(screen, sw, sh, fw, fh);
@@ -914,7 +938,8 @@ bool Embed_RewindHandoffReady(void)
 {
     return embed.active && !embed.parked
         && Embed_RewindHandoffOk(embed.menuOpen, embed.slotsFocus, embed.crtOpen || embed.crtT > 0.0f
-                                 || embed.portsetOpen || embed.portsetT > 0.0f,
+                                 || embed.portsetOpen || embed.portsetT > 0.0f
+                                 || embed.padOpen || embed.padT > 0.0f,
                                  embed.quitting || embed.closing || embed.externalRestartRequested,
                                  embed.loadSlot != 0, embed.loadThreadStarted || embed.blackT > 0.0f);
 }
@@ -1116,6 +1141,8 @@ void Embed_Park(void)
     embed.crtT = 0.0f;
     embed.portsetOpen = false;
     embed.portsetT = 0.0f;
+    embed.padOpen = false;
+    embed.padT = 0.0f;
     embed.quitting = false;
     embed.closing = false;
     embed.externalResumeRequested = false;
@@ -2002,6 +2029,8 @@ static void Embed_SetMenu(bool open)
     embed.crtT = 0.0f;
     embed.portsetOpen = false;
     embed.portsetT = 0.0f;
+    embed.padOpen = false;
+    embed.padT = 0.0f;
     embed.slotsFocus = false;
     embed.blurReady = false;
     if (!embed.external || embed.externalSlots)
@@ -2014,6 +2043,7 @@ static bool Embed_MenuItemAvailable(int item)
 {
     if (item == EMBED_MENU_CRT) return crtSession.active;   /* the game can run CRT Effect (on or off: the switch is inside) */
     if (item == EMBED_MENU_PORTSET) return embed.cvar && Portset_TableForPath(embed.data);
+    if (item == EMBED_MENU_PAD) return embed.padItem;
     if (item != EMBED_MENU_LOAD && item != EMBED_MENU_SAVE) return true;
     if (!embed.external) return embed.stateDir[0] != 0;   /* no suspend points (no state_save): no Load / Save */
     return embed.externalSlots;
@@ -2359,6 +2389,10 @@ static void Embed_PortsetInput(float dt, bool gp, bool end)
 
 bool Embed_PortSetOpen(void) { return embed.active && embed.portsetOpen; }
 
+void Embed_SetPadItem(bool on) { embed.padItem = on; }
+bool Embed_PadOpen(void) { return embed.active && embed.padOpen; }
+void Embed_PadDone(void) { embed.padOpen = false; }
+
 
 /* The rewind screen shows the frame just played (zero-copy: read back from the GPU). */
 static void Embed_RewindShow(NsomodFrame *f)
@@ -2544,6 +2578,7 @@ static bool Embed_MenuInput(float dt, bool gp, bool toggle)
     embed.acc = 0.0; embed.dtPend = 0.0;
     if (embed.crtOpen) { Embed_CrtInput(dt, gp, toggle); return true; }
     if (embed.portsetOpen) { Embed_PortsetInput(dt, gp, toggle); return true; }
+    if (embed.padOpen) return true;   /* main.c runs the controller screen */
     if (toggle) {
         if (embed.external) embed.externalResumeRequested = true;
         Embed_SetMenu(false);
@@ -2570,6 +2605,9 @@ static bool Embed_MenuInput(float dt, bool gp, bool toggle)
         Embed_CrtOpenScreen();
     } else if (embed.menuSel == EMBED_MENU_PORTSET && (ok || right)) {
         Embed_PortsetOpenScreen();
+    } else if (embed.menuSel == EMBED_MENU_PAD && (ok || right)) {
+        embed.padOpen = true;
+        Sfx_Play(SFX_MENU_ENTER);
     } else if (slots && Embed_MenuItemAvailable(embed.menuSel) && (ok || right)) {
         if (embed.stateDir[0]) { embed.slotsFocus = true; embed.slotSel = 0; Sfx_Play(SFX_MENU_ENTER); }
     } else if (ok) {
@@ -2640,6 +2678,7 @@ bool Embed_Update(float dt)
     float st = dt / EMBED_MENU_ANIM_SEC;
     embed.crtT = embed.crtOpen ? fminf(1.0f, embed.crtT + st) : fmaxf(0.0f, embed.crtT - st);
     embed.portsetT = embed.portsetOpen ? fminf(1.0f, embed.portsetT + st) : fmaxf(0.0f, embed.portsetT - st);
+    embed.padT = embed.padOpen ? fminf(1.0f, embed.padT + st) : fmaxf(0.0f, embed.padT - st);
     if (embed.menuOpen) embed.menuT = fminf(1.0f, embed.menuT + st);
     else if (embed.menuT > 0.0f) return Embed_MenuExit(st);   /* exit animation: still paused */
     if (embed.blackT > 0.0f) return Embed_BlackHold(dt);   /* suspend point loading: still paused */
@@ -3019,7 +3058,7 @@ void Embed_Draw(Font font, EmbedScreen screen, const char *const text[EMBED_TXT_
     DrawRectangleRec((Rectangle){ divX, roundf(40.0f * k), fmaxf(1.0f, roundf(2.0f * k)), roundf(1000.0f * k) },
                      Fade(panel, a));
     int visibleRow = 0;
-    const float ce = Embed_MenuEase(fmaxf(embed.crtT, embed.portsetT)), aMain = a * (1.0f - ce);   /* the main list gives way to the sub-screen */
+    const float ce = Embed_MenuEase(fmaxf(fmaxf(embed.crtT, embed.portsetT), embed.padT)), aMain = a * (1.0f - ce);   /* the main list gives way to the sub-screen */
     for (int i = 0; i < EMBED_MENU_COUNT && aMain > 0.0f; i++) {
         if (!Embed_MenuItemAvailable(i)) continue;
         float cy = roundf((300.0f + 92.0f * visibleRow++) * k);

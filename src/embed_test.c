@@ -59,8 +59,16 @@ int main(void)
     CHECK(RectIs(Embed_DestRectFit(false, 100, 100, 256, 240), -78, -70, 256, 240));
     CHECK(RectIs(Embed_DestRectFit(true, 1920, 1080, 256, 224), 448, 92, 1024, 896));
     CHECK(RectIs(Embed_DestRectFit(false, 1920, 1080, 256, 224), 343, 0, 1234, 1080));
-    CHECK(RectIs(Embed_DestForScreen((EmbedScreen){ false, true, true, false }, 1920, 1080, 256, 240), 240, 0, 1440, 1080));
-    CHECK(RectIs(Embed_DestForScreen((EmbedScreen){ true, true, false, false }, 1920, 1080, 256, 240), 448, 60, 1024, 960));
+    CHECK(RectIs(Embed_DestForScreen((EmbedScreen){ false, true, true, false, 0 }, 1920, 1080, 256, 240), 240, 0, 1440, 1080));
+    CHECK(RectIs(Embed_DestForScreen((EmbedScreen){ true, true, false, false, 0 }, 1920, 1080, 256, 240), 448, 60, 1024, 960));
+    /* NES Integer Scaling: Original / 2x / 4x centred; 4x clamps to the largest whole scale that fits. */
+    CHECK(RectIs(Embed_DestRectScale(1, 1920, 1080, 256, 240), 832, 420, 256, 240));
+    CHECK(RectIs(Embed_DestRectScale(2, 1920, 1080, 256, 240), 704, 300, 512, 480));
+    CHECK(RectIs(Embed_DestRectScale(4, 1920, 1080, 256, 240), 448, 60, 1024, 960));
+    CHECK(RectIs(Embed_DestRectScale(4, 1366, 768, 256, 240), 299, 24, 768, 720));
+    CHECK(RectIs(Embed_DestRectScale(2, 200, 200, 256, 240), -28, -20, 256, 240));   /* never below 1x */
+    CHECK(RectIs(Embed_DestForScreen((EmbedScreen){ false, true, false, false, 2 }, 1920, 1080, 256, 240), 704, 300, 512, 480));
+    CHECK(RectIs(Embed_DestForScreen((EmbedScreen){ false, true, true, false, 1 }, 1920, 1080, 256, 240), 832, 420, 256, 240));
 
     /* PC ports (docs/PORT_CONTRACT.md). Args: window, frame, native frame, reported aspect.
      * Native 4:3 N64 320x240: the largest whole-number scale, 4x = 1280x960 centred in 1080p. */

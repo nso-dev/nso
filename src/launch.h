@@ -429,7 +429,24 @@ static inline int NsoSplitWords(char *buf, char **words, int max)
  * none, or nsocrt (shaders/crtgeom.glsl, the "CRT Effect" toggle; Mednafen's
  * own scanlines are then 0: the shader draws its beam lines, see NSO_CRTGEOM_SCAN). Rewinding (Backspace; rewind.h) is on with 600 frames of history. One save-state file name lets NSO address slots, then the
  * ROM (NsoMednafenArgvEx puts extra words, e.g. the controller bindings of padmap.h, just before it). argv[0..] point into buf; returns the word count, 0 if it did not fit. */
-static inline int NsoMednafenArgvEx(const char *module, bool pixel, bool scanlines, bool crtgeom,
+/* NES Integer Scaling (Settings > Game Screen, nes.scale): 0 = off (Pixel Perfect decides), 1 = Original (native
+ * size), 2 = 2x, 4 = 4x. Next value for the row's A press, and the scale used: the chosen one, at most the largest
+ * that fits (fit), never below 1x. */
+static inline int NsoScaleParse(const char *v)
+{
+    int s = v ? atoi(v) : 0;
+    return s == 1 || s == 2 || s == 4 ? s : 0;
+}
+static inline int NsoScaleNext(int s) { return s == 0 ? 1 : s == 1 ? 2 : s == 2 ? 4 : 0; }
+static inline int NsoScaleFit(int want, int fit)
+{
+    int s = want < fit ? want : fit;
+    return s < 1 ? 1 : s;
+}
+
+/* scale: NES Integer Scaling (NsoScaleParse), over Pixel Perfect when not 0: that whole-number scale (square
+ * pixels, videoip 0), clamped to the host window. */
+static inline int NsoMednafenArgvEx(const char *module, bool pixel, bool scanlines, bool crtgeom, int scale,
                                     const char *rom, int host_w, int host_h,
                                     char *buf, size_t cap, char **argv, int max,
                                     char *const *extra, int extra_count)
@@ -440,7 +457,10 @@ static inline int NsoMednafenArgvEx(const char *module, bool pixel, bool scanlin
     int n = 0, i;
     size_t used = 0;
     if (!module || !rom || !buf || !argv || host_w < 256 || host_h < 224) return 0;
-    if (pixel) {
+    if (scale > 0) {
+        int w = host_w / 256, h = (int)((float)host_h / lines);
+        xs = ys = (float)NsoScaleFit(scale, w < h ? w : h);
+    } else if (pixel) {
         int w = host_w / 256, h = (int)((float)host_h / lines);
         xs = ys = (float)(w < h ? w : h);
         if (xs < 1.0f) xs = ys = 1.0f;
@@ -460,7 +480,7 @@ static inline int NsoMednafenArgvEx(const char *module, bool pixel, bool scanlin
     const char *words[] = { "-video.fs", "0", "-filesys.fname_state", "state.%X",
                             opt[0], xscale, opt[1], yscale, opt[2], "0",
                             opt[3], crtgeom ? "nsocrt" : "none",
-                            opt[4], pixel ? "0" : "1",
+                            opt[4], pixel || scale > 0 ? "0" : "1",
                             opt[5], scanlines && !crtgeom ? "90" : "0",
                             "-srwautoenable", "1", "-srwframes", "1800",
                             /* rewind, fast forward and pause on F13 / F14 / F15 (SDL scancodes 104-106), keys no
@@ -517,7 +537,7 @@ static inline int NsoMednafenArgv(const char *module, bool pixel, bool scanlines
                                   const char *rom, int host_w, int host_h,
                                   char *buf, size_t cap, char **argv, int max)
 {
-    return NsoMednafenArgvEx(module, pixel, scanlines, false, rom, host_w, host_h, buf, cap, argv, max, NULL, 0);
+    return NsoMednafenArgvEx(module, pixel, scanlines, false, 0, rom, host_w, host_h, buf, cap, argv, max, NULL, 0);
 }
 
 #endif /* NSO_LAUNCH_H */

@@ -1865,7 +1865,33 @@ static void Embed_UseMenuPadMap(void)
     const PadSysMap *own;
     const PadSys *ps = MenuPad_System(currentSystem, &own);
     int kind = SysIsGamecube(currentSystem) ? 3 : SysIsN64(currentSystem) ? 2 : SysIsSnes(currentSystem) ? 1 : 0;
+    if (own == &nesPad) own = Pad_GameMap();   /* the running NES game's own map, when it has one */
     Embed_SetPadMap(ps && own ? Ctl_GameMap(ps, own) : NULL, kind);
+}
+
+/* Suspend Menu > Controller (NES games with their own map): padui.h's screen edits the game's map; holding B
+ * goes back to the Suspend Menu. In-process games (SMBR) play with the new map at once; Mednafen gets it on the
+ * next launch (its bindings are command-line words). */
+static void EmbedPad_Tick(void)
+{
+    if (!Embed_PadOpen()) return;
+    if (!padOpen) { PadUi_OpenGame(); return; }   /* just chosen in the Suspend Menu */
+    PadUi_Input(false, false, false, false, false);
+    if (padOpen) return;
+    Embed_PadDone();
+    Embed_UseMenuPadMap();
+}
+
+/* The controller page, moved from its place below the Settings page to the right of the Suspend Menu. */
+static void EmbedPad_Draw(Font font)
+{
+    if (!padOpen || !Embed_PadOpen()) return;
+    float sw = (float)GetScreenWidth(), sh = (float)GetScreenHeight();
+    PadUi_Prepare();
+    rlPushMatrix();
+    rlTranslatef(sw * 0.08f, -sh * PADUI_PAGE_Y, 0.0f);
+    PadUi_Draw(font, BLACK);
+    rlPopMatrix();
 }
 
 /* Settings panel; scrolls down only to the controller mapping page. */
@@ -1874,7 +1900,7 @@ static void SidebarPanels_DrawContent(Font font, Color red) {
     rlPushMatrix();
     rlTranslatef(0.0f, -sbPanelShift, 0.0f);
     SidebarPanel_Draw(font, red);
-    if (SysHasPad(currentSystem) && sbPanelShift > sh * 1.0f) PadUi_Draw(font, red);
+    if (SysPadInSidebar(currentSystem) && sbPanelShift > sh * 1.0f) PadUi_Draw(font, red);
     rlPopMatrix();
 }
 
@@ -1884,7 +1910,7 @@ static void SidebarPanels_Draw(Font font, Color red, float a) {
     float target = padOpen ? sh * PADUI_PAGE_Y : 0.0f;
     sbPanelShift += (target - sbPanelShift) * fminf(1.0f, GetFrameTime() * 16.0f);
     if (fabsf(sbPanelShift - target) < 0.5f) sbPanelShift = target;
-    if (SysHasPad(currentSystem) && sbPanelShift > sh * 1.0f) PadUi_Prepare();   /* its texture, outside the translation */
+    if (SysPadInSidebar(currentSystem) && sbPanelShift > sh * 1.0f) PadUi_Prepare();   /* its texture, outside the translation */
     if (a >= 1.0f) { SidebarPanels_DrawContent(font, red); return; }
 
     int w = GetScreenWidth(), h = GetScreenHeight();
@@ -2372,18 +2398,10 @@ static void Sidebar_HandleInput(bool gpUp, bool gpDown, bool gpLeft, bool gpRigh
     }
     if (sidebar.panelFocus) {
         if (back || IsKeyPressed(KEY_LEFT) || gpLeft) { sidebar.panelFocus = false; Sfx_Play(SFX_SIDE_BACK); Hide_Resync(true); return; }
-        /* the CRT Effect row of N64/GameCube does not exist for NES/SNES (theirs sits under Scanlines) */
-        int skipRow = SysIsRetro(currentSystem) ? SB_SET_CRTGEOM : -1;
-        if (up && sidebar.setRow > 0) {
-            sidebar.setRow--;
-            if (sidebar.setRow == skipRow) sidebar.setRow--;
-            Sfx_Play(SB_SFX_MOVE);
-        }
-        if (down && sidebar.setRow < SetRowLast()) {
-            sidebar.setRow++;
-            if (sidebar.setRow == skipRow) sidebar.setRow++;
-            Sfx_Play(SB_SFX_MOVE);
-        }
+        int rows[8], nRows = SetRows(rows), at = 0;
+        for (int i = 0; i < nRows; i++) if (rows[i] == sidebar.setRow) at = i;
+        if (up && at > 0) { sidebar.setRow = rows[at - 1]; Sfx_Play(SB_SFX_MOVE); }
+        if (down && at < nRows - 1) { sidebar.setRow = rows[at + 1]; Sfx_Play(SB_SFX_MOVE); }
         if (ok) {
             Sfx_Play(SFX_CLICK);
             SysSettings *st = &sysSettings[currentSystem];
@@ -2391,7 +2409,8 @@ static void Sidebar_HandleInput(bool gpUp, bool gpDown, bool gpLeft, bool gpRigh
                 PadUi_Open(PadUi_KindOf(currentSystem));
                 return;
             }
-            if (SysIsRetro(currentSystem) && sidebar.setRow == SB_RETRO_PIXEL) st->pixel = !st->pixel;
+            if (sidebar.setRow == SB_RETRO_SCALE) st->scale = NsoScaleNext(st->scale);
+            else if (SysIsRetro(currentSystem) && sidebar.setRow == SB_RETRO_PIXEL) st->pixel = !st->pixel;
             else if (SysIsRetro(currentSystem) && sidebar.setRow == SB_RETRO_SCANLINES) st->scanlines = !st->scanlines;
             else if (SysIsRetro(currentSystem) && sidebar.setRow == SB_RETRO_CRTGEOM) {
                 st->crtgeom = !st->crtgeom;
@@ -3386,7 +3405,7 @@ static void DrawScreen(Font font, Color Mosaicbg, bool gridHold, bool gameOwnsSc
         DrawEnterTransition();
     } else if (currentState == EMBED) {
         const char *const text[EMBED_TXT_COUNT] = { T(S_EMB_CONTINUE), T(S_EMB_LOAD), T(S_EMB_SAVE),
-            T(S_EMB_RESTART), T(S_EMB_CRT), T(Embed_PortsetTitle()), T(S_EMB_QUIT), T(S_EMB_CLOSE), T(S_EMB_SLOT), T(S_EMB_NODATA), T(S_EMB_DATE),
+            T(S_EMB_RESTART), T(S_EMB_CRT), T(Embed_PortsetTitle()), T(S_PC_ENTRY), T(S_EMB_QUIT), T(S_EMB_CLOSE), T(S_EMB_SLOT), T(S_EMB_NODATA), T(S_EMB_DATE),
             T(S_EMB_LOADING),
             T(S_CRT_GAMMA), T(S_CRT_MGAMMA), T(S_CRT_OVERSCAN), T(S_CRT_SAT), T(S_CRT_CURV), T(S_CRT_DIST),
             T(S_CRT_ANGLE), T(S_CRT_ASPECT), T(S_CRT_CORNER), T(S_CRT_CSMOOTH), T(S_CRT_HALATION),
@@ -3394,9 +3413,11 @@ static void DrawScreen(Font font, Color Mosaicbg, bool gridHold, bool gameOwnsSc
         if (Embed_MenuOpacity() > 0.0f) EnsureBlurResources(GetScreenWidth(), GetScreenHeight());
         if (Rewind_IsLocal() && Rewind_HidesGame()) ClearBackground(BLACK);   /* the rewind screen draws it */
         else Embed_Draw(font, ActiveEmbedScreen(), text, blurShaderOk ? blurShader : (Shader){ 0 }, blurDirLoc);
+        EmbedPad_Draw(font);
         if (Rewind_IsLocal() && Embed_MenuOpacity() <= 0.0f)
             Rewind_Draw(font, T(S_RW_SUSPEND), T(S_RW_REWIND), T(S_RW_SELECT), T(S_RW_APPLY), T(S_RW_BACK));
-        DrawInfoBarEx(font, (Embed_CrtOpen() || Embed_PortSetOpen()) ? T(S_EMB_CRT_INFO) : T(S_SIDEBAR_INFO), Embed_MenuOpacity(), 0.0f);
+        DrawInfoBarEx(font, padOpen && Embed_PadOpen() ? PadUi_BarText()
+                      : (Embed_CrtOpen() || Embed_PortSetOpen()) ? T(S_EMB_CRT_INFO) : T(S_SIDEBAR_INFO), Embed_MenuOpacity(), 0.0f);
         if (gameExitPhase == GAME_EXIT_FADE || gameExitPhase == GAME_EXIT_CLOSE)
             DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), Fade(BLACK, gameExitT));
         if (gameEnterPhase == GAME_ENTER_START || gameEnterPhase == GAME_ENTER_FADE) {
@@ -3807,6 +3828,7 @@ int main(int argc, char **argv) {
                         Rewind_Reset();   /* the window must be showing when its frame is captured */
                         Embed_UseMenuPadMap();   /* the hosted game's controller map drives this menu too */
                         if (Embed_StartExternal(menuDir, childWindow, runningGame->externalSlots)) {
+                            Embed_SetPadItem(SysIsNes(currentSystem) && GameHasPadOverride(runningGame));
                             currentState = EMBED;
                             RestoreWindow();
                         }
@@ -3987,6 +4009,7 @@ int main(int argc, char **argv) {
 
         if (Home_XFadeActive()) Home_XFadeStep(dt);
         Home_ApplyDeferredOverlay();
+        if (currentState == EMBED && !GameEnterActive() && !GameExitActive()) EmbedPad_Tick();
         if (GameEnterActive()) {
             GameEnter_Step(dt);
         } else if (GameExitActive()) {

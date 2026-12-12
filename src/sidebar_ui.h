@@ -32,6 +32,7 @@ typedef struct {
     bool pixel;       /* NES/SNES: largest integer scale, square pixels */
     bool scanlines;   /* NES/SNES: scanlines at 90% opacity */
     bool crtgeom;     /* "CRT Effect" (shaders/crtgeom.glsl), off by default */
+    int scale;        /* NES: Integer Scaling ("nes.scale": 0 off, 1 Original, 2 2x, 4 4x; NsoScaleParse) */
 } SysSettings;
 static const char *const SCREEN_MODE_KEYS[3] = { "4:3", "pixel", "crt" };
 static SysSettings sysSettings[sizeof(systems) / sizeof(systems[0])];
@@ -47,7 +48,7 @@ static void SysSettings_LoadAll(void) {
         const char *id = systems[i].platform->id;
         char key[64];
         /* defaults: NA, rumble on, controls shown, Pixel Perfect + Scanlines on */
-        SysSettings s = { 0, true, true, 1, true, true, false };
+        SysSettings s = { 0, true, true, 1, true, true, false, 0 };
         snprintf(key, sizeof(key), "%s.versions", id);
         if (Cfg_Get(text, key, v, sizeof(v))) s.versions = strcmp(v, "na_eu") == 0 ? 1 : 0;
         snprintf(key, sizeof(key), "%s.rumble", id);
@@ -65,6 +66,7 @@ static void SysSettings_LoadAll(void) {
         }
         snprintf(key, sizeof(key), "%s.crtgeom", id);
         if (Cfg_Get(text, key, v, sizeof(v))) s.crtgeom = strcmp(v, "1") == 0;
+        if (strcmp(id, "nes") == 0 && Cfg_Get(text, "nes.scale", v, sizeof(v))) s.scale = NsoScaleParse(v);
         sysSettings[i] = s;
     }
     if (retroReset) {
@@ -105,6 +107,7 @@ static void SysSettings_Save(int sys) {
     }
     snprintf(key, sizeof(key), "%s.crtgeom", id);
     ok &= Cfg_SaveKey(cfg, key, s->crtgeom ? "1" : "0");
+    if (strcmp(id, "nes") == 0) ok &= Cfg_SaveKey(cfg, "nes.scale", TextFormat("%d", s->scale));
     if (!ok) fprintf(stderr, "NSO: cannot save %s\n", cfg);
 }
 
@@ -128,6 +131,10 @@ static bool SysIdIsRetro(const char *id) {
 static bool SysHasPad(int sys) {
     return SysIsNes(sys) || SysIsSnes(sys) || SysIsN64(sys) || SysIsGamecube(sys);
 }
+/* Its Settings entry: NES has it in the Suspend Menu instead (a per-game map over the system's). */
+static bool SysPadInSidebar(int sys) {
+    return SysHasPad(sys) && !SysIsNes(sys);
+}
 static StrId PadEntryLabel(int sys) {
     return SysIsGamecube(sys) ? S_PC_ENTRY_GC : SysIsN64(sys) ? S_PC_ENTRY_N64
          : SysIsSnes(sys) ? S_PC_ENTRY_SNES : S_PC_ENTRY;
@@ -140,11 +147,6 @@ static int PadUi_KindOf(int sys) {
     return 0;
 }
 
-/* The last Settings row of the current system: the controller entry exists for NES, SNES, N64 and GameCube. */
-static int SetRowLast(void) {
-    if (SysHasPad(currentSystem)) return SB_SET_PAD;
-    return SysIdIsRetro(systems[currentSystem].platform->id) ? SB_SET_CONTROLS : SB_SET_CRTGEOM;
-}
 
 /* One-shot icon animation per item; selection changes animate only the new
  * item, while opening or confirming can replay the current item. */
@@ -364,21 +366,40 @@ static void DrawFitText(Font font, const char *text, Vector2 at, float size, flo
 /* ---- NES / SNES Settings panel: "Game Screen" with two independent toggles
  * (Pixel Perfect and Scanlines), a preview of the current combination, then
  * "Control Display". N64 keeps SidebarPanel_Draw as is. ---- */
-enum { SB_RETRO_PIXEL = 0, SB_RETRO_SCANLINES = 1, SB_RETRO_CRTGEOM = 2 };
+enum { SB_RETRO_PIXEL = 0, SB_RETRO_SCANLINES = 1, SB_RETRO_CRTGEOM = 2, SB_RETRO_SCALE = SB_SET_COUNT };
 static bool SysIsRetro(int sys) {
     return SysIdIsRetro(systems[sys].platform->id);
+}
+
+/* The Settings rows of the current system, top to bottom (sidebar.setRow is one of them): NES / SNES /
+ * Mega Drive have the Game Screen toggles (NES adds Integer Scaling under Scanlines) and Control Display;
+ * the others Versions, Rumble, Control Display and CRT Effect. Then the controller entry. */
+static int SetRows(int out[8]) {
+    int n = 0;
+    if (SysIsRetro(currentSystem)) {
+        out[n++] = SB_RETRO_PIXEL;
+        out[n++] = SB_RETRO_SCANLINES;
+        if (SysIsNes(currentSystem)) out[n++] = SB_RETRO_SCALE;
+        out[n++] = SB_RETRO_CRTGEOM;
+        out[n++] = SB_SET_CONTROLS;
+    } else {
+        for (int r = SB_SET_VER_NA; r <= SB_SET_CRTGEOM; r++) out[n++] = r;
+    }
+    if (SysPadInSidebar(currentSystem)) out[n++] = SB_SET_PAD;
+    return n;
 }
 
 static EmbedScreen ActiveEmbedScreen(void) {
     const SysSettings *s = &sysSettings[currentSystem];
     bool crt = crtSession.active ? crtSession.shown : s->crtgeom;   /* the running game's own CRT Effect switch */
     if (SysIsRetro(currentSystem))
-        return (EmbedScreen){ s->pixel, s->scanlines, false, crt };
+        return (EmbedScreen){ s->pixel, s->scanlines, false, crt, SysIsNes(currentSystem) ? s->scale : 0 };
     return (EmbedScreen){
         s->screen == EMBED_SCREEN_PIXEL,
         s->screen == EMBED_SCREEN_CRT || crt,   /* no Scanlines toggle: the CRT look has its beam lines */
         s->screen != EMBED_SCREEN_PIXEL,
-        crt
+        crt,
+        0
     };
 }
 
@@ -498,19 +519,30 @@ static void SidebarPanelRetro_Draw(Font font, Color red) {
     Rectangle thumb = { frame.x + th, frame.y + th, sw * 0.112f, ch - 2.0f * th };
     DrawRetroThumb(thumb, snes, st->scanlines, SysIsNes(currentSystem) || SysIsSnes(currentSystem));
 
-    static const StrId labels[3] = { S_SET_PIXEL, S_SET_SCANLINES, S_SET_CRTGEOM };
+    /* NES: Integer Scaling under Scanlines, a value instead of a checkbox */
+    bool nes = SysIsNes(currentSystem);
+    const int nRows = nes ? 4 : 3;
+    const int ids[4] = { SB_RETRO_PIXEL, SB_RETRO_SCANLINES, nes ? SB_RETRO_SCALE : SB_RETRO_CRTGEOM, SB_RETRO_CRTGEOM };
+    const StrId labels[4] = { S_SET_PIXEL, S_SET_SCANLINES, nes ? S_SET_SCALE : S_SET_CRTGEOM, S_SET_CRTGEOM };
+    const bool on[4] = { st->pixel, st->scanlines, nes ? false : st->crtgeom, st->crtgeom };
     /* Raised to sit under the small thumb without a large gap. */
-    static const float rowY[3] = { 0.36f, 0.48f, 0.60f };
-    bool on[3] = { st->pixel, st->scanlines, st->crtgeom };
+    const float rowStep = nes ? 0.10f : 0.12f;
     float bh = sh * 0.069f;
-    for (int k = 0; k < 3; k++) {
-        float y = sh * rowY[k];
-        bool cur = (k == sidebar.setRow);
+    for (int k = 0; k < nRows; k++) {
+        float y = sh * (0.36f + rowStep * (float)k);
+        bool cur = (ids[k] == sidebar.setRow);
         Rectangle box = { bx, y - bh * 0.5f, bw * 0.99f, bh };
         if (cur) DrawRectangleRec(box, curFill);
         else DrawRectangleLinesEx(box, th * 0.6f, WHITE);
         const char *lab = T(labels[k]);
         DrawFitText(font, lab, (Vector2){ sw * 0.504f, y }, osize, bw - sw * 0.03f, cur ? pink : WHITE);
+        if (ids[k] == SB_RETRO_SCALE) {
+            const char *val = st->scale == 0 ? T(S_SET_SCALE_OFF) : st->scale == 1 ? T(S_SET_SCALE_ORIG)
+                            : TextFormat("%dx", st->scale);
+            Vector2 m = MeasureTextEx(font, val, osize, 1.0f);
+            DrawFitText(font, val, (Vector2){ box.x + box.width - m.x - sw * 0.015f, y }, osize, m.x + 1.0f, cur ? pink : WHITE);
+            continue;
+        }
         Rectangle cb = { cx - r, y - r, r * 2.0f, r * 2.0f };
         if (on[k]) {
             DrawRectangleRec(cb, red);
@@ -537,7 +569,7 @@ static void SidebarPanelRetro_Draw(Font font, Color red) {
         DrawRectangleLinesEx(cb, th * 0.7f, WHITE);
     }
 
-    if (SysHasPad(currentSystem)) {
+    if (SysPadInSidebar(currentSystem)) {
         float phy = sh * 0.900f, py = sh * 0.958f;
         bool pcur = (sidebar.setRow == SB_SET_PAD);
         Rectangle pbox = { bx, py - bh * 0.5f, bw * 0.99f, bh };
@@ -615,7 +647,7 @@ static void SidebarPanel_Draw(Font font, Color red) {
             DrawRectangleLinesEx(cb, th, WHITE);
         }
     }
-    if (SysHasPad(currentSystem)) {
+    if (SysPadInSidebar(currentSystem)) {
         float hy = 0.928f, y = sh * 0.978f, r = sh * 0.016f;
         bool cur = (sidebar.setRow == SB_SET_PAD);
         DrawFitText(font, T(S_PC_HEAD), (Vector2){ hx, sh * hy }, hsize, sw - hx, WHITE);

@@ -62,11 +62,20 @@ typedef struct {
 
 /* The per-game CRT Effect switch in the Suspend Menu: every Mednafen game, and of the PC ports only SMBR
  * (systems/nes/smbr). Other PC ports keep CRT Effect as the system toggle alone, as before. */
+static inline bool GameIsSmbr(const GameEntry *game)
+{
+    return game && game->embeddedModule && game->dir && strcmp(game->dir, "systems/nes/smbr") == 0;
+}
 static inline bool GameHasCrtSwitch(const GameEntry *game)
 {
     if (!game) return false;
     if (game->mednafen && game->mednafen[0]) return true;
-    return game->embeddedModule && game->dir && strcmp(game->dir, "systems/nes/smbr") == 0;
+    return GameIsSmbr(game);
+}
+/* The Suspend Menu's Controller (a per-game NES map over the system's): Mednafen NES games and SMBR. */
+static inline bool GameHasPadOverride(const GameEntry *game)
+{
+    return game && ((game->mednafen && strcmp(game->mednafen, "nes") == 0) || GameIsSmbr(game));
 }
 
 void Nso_PlatformInit(PlatformEntry *p);

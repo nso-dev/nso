@@ -44,6 +44,11 @@
 #define PADUI_HOLD_SEC 0.9         /* every hold on this screen: B back, A remap, ZR reset, skip a prompt */
 
 static NesPadMap nesPad, snesPad, n64Pad, gcPad;    /* the map of each system (padmap.h) */
+/* The running NES game's map (Suspend Menu > Controller): its own nes.game.<slug>.map.* keys, else a copy of
+ * nesPad. gamePadPrefix "" = the running game has none (gamelaunch.h Pad_GameBegin). */
+static PadSysMap gamePad;
+static char gamePadPrefix[192];
+static const char *padPrefix = NULL;   /* the open screen's config prefix: NULL = the system's map */
 static const PadSys *padSys = &PADSYS_NES;   /* the system whose screen is open */
 static PadSysMap *padMapP = &nesPad;
 #define PADCUR (*padMapP)
@@ -86,7 +91,7 @@ static void Pad_SaveMap(void) {
     char cfg[2112];
     Lang_ConfigPath(cfg, sizeof(cfg));
     PADCUR.custom = true;
-    if (!PadMap_Save(padSys, padMapP, cfg)) fprintf(stderr, "NSO: cannot save %s\n", cfg);
+    if (!PadMap_SaveAs(padSys, padPrefix, padMapP, cfg)) fprintf(stderr, "NSO: cannot save %s\n", cfg);
 }
 
 /* Esc must not close NSO while this screen is open: leaving takes a 0.9 second hold of B. */
@@ -131,6 +136,7 @@ static void PadUi_Close(void) {
 static void PadUi_Select(int kind) {   /* the system of a screen: 0 NES, 1 SNES, 2 N64, 3 GameCube */
     padSys = kind == 3 ? &PADSYS_GC : kind == 2 ? &PADSYS_N64 : kind == 1 ? &PADSYS_SNES : &PADSYS_NES;
     padMapP = kind == 3 ? &gcPad : kind == 2 ? &n64Pad : kind == 1 ? &snesPad : &nesPad;
+    padPrefix = NULL;
 }
 
 static void PadUi_Open(int kind) {
@@ -147,6 +153,18 @@ static void PadUi_Open(int kind) {
     padRingZ = 0.0f;
     padListen = false;
     JsPad_Open();
+}
+
+/* The NES map the running game plays with: its own, else the system's. */
+static const PadSysMap *Pad_GameMap(void) { return gamePadPrefix[0] ? &gamePad : &nesPad; }
+
+/* The screen for the running NES game's own map (Suspend Menu): a mapping saves only that game's keys; holding
+ * ZR drops them, so the game follows the system's map again. */
+static void PadUi_OpenGame(void) {
+    PadUi_Open(0);
+    if (!gamePadPrefix[0]) return;
+    padMapP = &gamePad;
+    padPrefix = gamePadPrefix;
 }
 
 /* N64: the analog stick and the C buttons (a Switch-mode pad's buttons or another pad's right stick) are
@@ -374,8 +392,9 @@ static void PadUi_ResetTick(void) {
             char cfg[2112];
             Sfx_Play(SFX_CLICK);
             Lang_ConfigPath(cfg, sizeof(cfg));
-            PadMap_Defaults(padSys, padMapP);
-            if (!PadMap_Clear(padSys, cfg)) fprintf(stderr, "NSO: cannot save %s\n", cfg);
+            if (padPrefix) *padMapP = nesPad;   /* a game's own map: back to the system's */
+            else PadMap_Defaults(padSys, padMapP);
+            if (!PadMap_ClearAs(padSys, padPrefix, cfg)) fprintf(stderr, "NSO: cannot save %s\n", cfg);
             padResetHeld = 0.0f;
             padRingZ = 0.0f;
             padResetWait = true;   /* once per hold: release before it can fire again */
