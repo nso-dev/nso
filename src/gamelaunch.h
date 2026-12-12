@@ -244,6 +244,143 @@ static void PadPort_Apply(const GameEntry *game, const char *gameDir) {
     if (fputs(newText, f) < 0 || fclose(f) != 0) fprintf(stderr, "NSO: cannot write %s\n", path);
 }
 
+/* Save-state and external-menu environment of the next spawn (NSO_STATE_*, NSO_MENU_PARENT_*);
+ * the pending state load is consumed. */
+static void LaunchEnv_Session(const GameEntry *game, bool withMenu, bool withStates)
+{
+    if (withStates) {
+        char stateDir[1100];
+        snprintf(stateDir, sizeof(stateDir), "%s", GetDataPath(game->stateDir));
+        if (!DirectoryExists(stateDir) && MakeDirectory(stateDir) != 0) {
+            fprintf(stderr, "LaunchGame: cannot create %s\n", stateDir);
+        }
+        NsoSetEnv("NSO_STATE_DIR", stateDir);
+        NsoSetEnv("NSO_STATE_LOAD", stateLoadPath[0] ? stateLoadPath : NULL);
+    }
+#if !defined(_WIN32)
+    if (withMenu) {
+        char parentPid[32];
+        snprintf(parentPid, sizeof(parentPid), "%ld", (long)getpid());
+        NsoSetEnv("NSO_MENU_PARENT_PID", parentPid);
+        void *nativeWindow = GetWindowHandle();
+        if (nativeWindow) {
+            char parentWindow[32];
+            snprintf(parentWindow, sizeof(parentWindow), "%lu", *(unsigned long *)nativeWindow);
+            NsoSetEnv("NSO_PARENT_WINDOW_ID", parentWindow);
+        }
+    }
+#endif
+    stateLoadPath[0] = '\0';
+}
+
+/* Mednafen: its home and states folder, the pad map words, CRT Geometry, the rewind buffer and the
+ * argument list (mednafenArgv points into a static buffer). False when the command line does not fit. */
+static bool LaunchEnv_Mednafen(const GameEntry *game, const char *menuDir, const char *mednafenRom, char *mednafenHome,
+                               size_t homeCap, char **mednafenArgv, int argvCap, int *mednafenArgc)
+{
+    char mednafenStates[1240];
+    static char mednafenArgs[16384], padArgs[12288];   /* up to 4 players' maps */
+    char *padWords[8 * PAD_MAX_BTN + 16];
+    int padCount = 0;
+    /* Mednafen keeps its config and saves under saves/<module>/mednafen. */
+    snprintf(mednafenHome, homeCap, "%s", GetDataPath(TextFormat("saves/%s/mednafen", game->mednafen)));
+    snprintf(mednafenStates, sizeof(mednafenStates), "%s/mcs", mednafenHome);
+    EnsureDirectoryTree(mednafenStates);
+    /* "Show controls in game": the caption bar is drawn over the game (rewind.h): at its start and
+     * while rewinding. The window is always full size. */
+    bool showBar = sysSettings[currentSystem].showControls;
+    /* NES / SNES: the controller mapping of Settings > Controller (padmap.h), when the player made one */
+    if (strcmp(game->mednafen, "nes") == 0 || strcmp(game->mednafen, "snes") == 0) {
+        /* Bound to each player's pad connected now (ctl_ui.h). The saved joydev is only the layout
+         * the map was recorded in: bus (USB vs Bluetooth) and axis count differ. */
+        bool nes = strcmp(game->mednafen, "nes") == 0;
+        padCount = Ctl_MednafenWords(nes ? &PADSYS_NES : &PADSYS_SNES, nes ? &nesPad : &snesPad,
+                                     padArgs, sizeof(padArgs), padWords, (int)(sizeof(padWords) / sizeof(padWords[0])));
+    }
+    /* CRT Geometry: Mednafen's own OpenGL path runs shaders/crtgeom.glsl ("nsocrt" shader of the patched
+     * Mednafen). Its beam scanlines follow the Scanlines toggle (NSO_CRTGEOM_SCAN). */
+    char crtShader[1200];
+    bool crt = sysSettings[currentSystem].crtgeom;
+    snprintf(crtShader, sizeof(crtShader), "%s", GetDataPath("shaders/crtgeom.glsl"));
+    if (crt && !FileExists(crtShader)) crt = false;
+    NsoSetEnv("NSO_CRTGEOM_SHADER", crt ? crtShader : NULL);
+    /* the fine settings: a file the patched Mednafen re-reads whenever it changes (the End menu's
+     * CRT Geometry screen rewrites it while the game is paused) */
+    char crtRun[1260];
+    snprintf(crtRun, sizeof(crtRun), "%s/nso-crtgeom.params", mednafenHome);
+    if (crt) CrtSessionBegin(game, crtRun, false);
+    else CrtSessionEnd();
+    NsoSetEnv("NSO_CRTGEOM_PARAMS", crt ? crtRun : NULL);
+    NsoSetEnv("NSO_CRTGEOM_SCAN", sysSettings[currentSystem].scanlines ? "1" : "0");
+    *mednafenArgc = NsoMednafenArgvEx(game->mednafen, sysSettings[currentSystem].pixel,
+                                     sysSettings[currentSystem].scanlines, crt, mednafenRom,
+                                     GetScreenWidth(), GetScreenHeight(), mednafenArgs, sizeof(mednafenArgs), mednafenArgv,
+                                     argvCap, padWords, padCount);
+    if (!*mednafenArgc) {
+        fprintf(stderr, "LaunchGame: Mednafen command line too long\n");
+        return false;
+    }
+    NsoSetEnv("MEDNAFEN_HOME", mednafenHome);
+    NsoSetEnv("NSO_EMU_STATE_DIR", mednafenStates);
+    char rewindShm[1260];
+    snprintf(rewindShm, sizeof(rewindShm), "%s/nso-rewind.shm", mednafenHome);
+#if !defined(_WIN32)
+    remove(rewindShm);   /* a new file, so nothing maps the last run's */
+    Rewind_Begin(rewindShm, menuDir, sysSettings[currentSystem].pixel,
+                 sysSettings[currentSystem].scanlines, crt, showBar);
+#endif
+    NsoSetEnv("NSO_REWIND_SHM", rewindShm);
+    return true;
+}
+
+/* CRT Geometry inside a port built with tools/soh-nsocrt.patch (it runs the shader in its own renderer). */
+static void LaunchEnv_CrtHook(const GameEntry *game, const char *gameDir, const char *menuDir)
+{
+    /* A port built with tools/soh-nsocrt.patch runs the shader in its own renderer; its frame for the
+     * End menu is plain and NSO filters that one (CrtSession.rawFrames). */
+    char hookShader[1200], hookBin[2400], hookRun[1260];
+    snprintf(hookShader, sizeof(hookShader), "%s", GetDataPath("shaders/crtgeom.glsl"));
+    snprintf(hookBin, sizeof(hookBin), "%s/%s", gameDir, game->binary);
+    snprintf(hookRun, sizeof(hookRun), "%s/nso-crtgeom.params", menuDir);
+    if (menuDir[0] && FileExists(hookShader) && CrtHookBuilt(hookBin)) {
+        if (GameUsesMenuLauncher(game)) {
+            /* no bridge of its own: NSO's menu launcher asks the game for plain frames before stopping it */
+            char plainFlag[1260], plainAck[1270];
+            snprintf(plainFlag, sizeof(plainFlag), "%s/nso-crt-plain", menuDir);
+            snprintf(plainAck, sizeof(plainAck), "%s.ack", plainFlag);
+            remove(plainFlag);
+            remove(plainAck);
+            NsoSetEnv("NSO_CRTGEOM_PLAIN", plainFlag);
+        }
+        NsoSetEnv("NSO_CRTGEOM_SHADER", hookShader);
+        NsoSetEnv("NSO_CRTGEOM_SCAN", "1");   /* N64: always with its beam lines (no Scanlines toggle) */
+        NsoSetEnv("NSO_CRTGEOM_PARAMS", hookRun);
+        CrtSessionBegin(game, hookRun, true);
+    }
+}
+
+/* Unset what LaunchGame set for the spawn. */
+static void LaunchEnv_Clear(const GameEntry *game, bool mednafenSet, bool withStates, bool withMenu)
+{
+    if (game->appDir) NsoSetEnv("APP_FOLDER_PATH", NULL);
+    if (mednafenSet) {
+        NsoSetEnv("MEDNAFEN_HOME", NULL);
+        NsoSetEnv("NSO_EMU_STATE_DIR", NULL);
+        NsoSetEnv("NSO_REWIND_SHM", NULL);
+    }
+    if (withStates) {
+        NsoSetEnv("NSO_STATE_DIR", NULL);
+        NsoSetEnv("NSO_STATE_LOAD", NULL);
+    }
+#if !defined(_WIN32)
+    if (withMenu) {
+        NsoSetEnv("NSO_MENU_PARENT_PID", NULL);
+        NsoSetEnv("NSO_PARENT_WINDOW_ID", NULL);
+        NsoSetEnv("NSO_MENU_DIR", NULL);
+    }
+#endif
+}
+
 NsoProc LaunchGame(const GameEntry *game) {
     if (game && game->mednafen && game->mednafen[0])
         NsoMednafenRecheck();
@@ -272,29 +409,7 @@ NsoProc LaunchGame(const GameEntry *game) {
 #endif
         NsoSetEnv("NSO_MENU_DIR", menuDir);
     }
-    if (withStates) {
-        char stateDir[1100];
-        snprintf(stateDir, sizeof(stateDir), "%s", GetDataPath(game->stateDir));
-        if (!DirectoryExists(stateDir) && MakeDirectory(stateDir) != 0) {
-            fprintf(stderr, "LaunchGame: cannot create %s\n", stateDir);
-        }
-        NsoSetEnv("NSO_STATE_DIR", stateDir);
-        NsoSetEnv("NSO_STATE_LOAD", stateLoadPath[0] ? stateLoadPath : NULL);
-    }
-#if !defined(_WIN32)
-    if (withMenu) {
-        char parentPid[32];
-        snprintf(parentPid, sizeof(parentPid), "%ld", (long)getpid());
-        NsoSetEnv("NSO_MENU_PARENT_PID", parentPid);
-        void *nativeWindow = GetWindowHandle();
-        if (nativeWindow) {
-            char parentWindow[32];
-            snprintf(parentWindow, sizeof(parentWindow), "%lu", *(unsigned long *)nativeWindow);
-            NsoSetEnv("NSO_PARENT_WINDOW_ID", parentWindow);
-        }
-    }
-#endif
-    stateLoadPath[0] = '\0';
+    LaunchEnv_Session(game, withMenu, withStates);
 
     /* Copy out of GetDataPath's static buffer before any further use. */
     char gameDir[2048];
@@ -314,12 +429,9 @@ NsoProc LaunchGame(const GameEntry *game) {
     NsoSetEnv("NSO_CRTGEOM_PARAMS", NULL);
     NsoSetEnv("NSO_CRTGEOM_SCAN", NULL);
     NsoSetEnv("NSO_CRTGEOM_PLAIN", NULL);
-    char mednafenHome[1200] = { 0 }, mednafenStates[1240];
-    static char mednafenArgs[16384], padArgs[12288];   /* up to 4 players' maps */
+    char mednafenHome[1200] = { 0 };
     char mednafenRom[1200];
     char *mednafenArgv[256];
-    char *padWords[8 * PAD_MAX_BTN + 16];
-    int padCount = 0;
     int mednafenArgc = 0;
     if (game->mednafen && game->rom) {   /* the ROM (a patched copy for a patch version) */
         char romRel[1200];
@@ -328,79 +440,11 @@ NsoProc LaunchGame(const GameEntry *game) {
         use = Version_LaunchRom(currentSystem, game, use, romRel, sizeof(romRel));
         snprintf(mednafenRom, sizeof(mednafenRom), "%s", GetDataPath(use));
     }
-    if (game->mednafen && game->rom) {
-        /* Mednafen keeps its config and saves under saves/<module>/mednafen. */
-        snprintf(mednafenHome, sizeof(mednafenHome), "%s", GetDataPath(TextFormat("saves/%s/mednafen", game->mednafen)));
-        snprintf(mednafenStates, sizeof(mednafenStates), "%s/mcs", mednafenHome);
-        EnsureDirectoryTree(mednafenStates);
-        /* "Show controls in game": the caption bar is drawn over the game (rewind.h): at its start and
-         * while rewinding. The window is always full size. */
-        bool showBar = sysSettings[currentSystem].showControls;
-        /* NES / SNES: the controller mapping of Settings > Controller (padmap.h), when the player made one */
-        if (strcmp(game->mednafen, "nes") == 0 || strcmp(game->mednafen, "snes") == 0) {
-            /* Bound to each player's pad connected now (ctl_ui.h). The saved joydev is only the layout
-             * the map was recorded in: bus (USB vs Bluetooth) and axis count differ. */
-            bool nes = strcmp(game->mednafen, "nes") == 0;
-            padCount = Ctl_MednafenWords(nes ? &PADSYS_NES : &PADSYS_SNES, nes ? &nesPad : &snesPad,
-                                         padArgs, sizeof(padArgs), padWords, (int)(sizeof(padWords) / sizeof(padWords[0])));
-        }
-        /* CRT Geometry: Mednafen's own OpenGL path runs shaders/crtgeom.glsl ("nsocrt" shader of the patched
-         * Mednafen). Its beam scanlines follow the Scanlines toggle (NSO_CRTGEOM_SCAN). */
-        char crtShader[1200];
-        bool crt = sysSettings[currentSystem].crtgeom;
-        snprintf(crtShader, sizeof(crtShader), "%s", GetDataPath("shaders/crtgeom.glsl"));
-        if (crt && !FileExists(crtShader)) crt = false;
-        NsoSetEnv("NSO_CRTGEOM_SHADER", crt ? crtShader : NULL);
-        /* the fine settings: a file the patched Mednafen re-reads whenever it changes (the End menu's
-         * CRT Geometry screen rewrites it while the game is paused) */
-        char crtRun[1260];
-        snprintf(crtRun, sizeof(crtRun), "%s/nso-crtgeom.params", mednafenHome);
-        if (crt) CrtSessionBegin(game, crtRun, false);
-        else CrtSessionEnd();
-        NsoSetEnv("NSO_CRTGEOM_PARAMS", crt ? crtRun : NULL);
-        NsoSetEnv("NSO_CRTGEOM_SCAN", sysSettings[currentSystem].scanlines ? "1" : "0");
-        mednafenArgc = NsoMednafenArgvEx(game->mednafen, sysSettings[currentSystem].pixel,
-                                         sysSettings[currentSystem].scanlines, crt, mednafenRom,
-                                         GetScreenWidth(), GetScreenHeight(), mednafenArgs, sizeof(mednafenArgs), mednafenArgv,
-                                         (int)(sizeof(mednafenArgv) / sizeof(mednafenArgv[0])), padWords, padCount);
-        if (!mednafenArgc) {
-            fprintf(stderr, "LaunchGame: Mednafen command line too long\n");
-            return NsoProcNone();
-        }
-        NsoSetEnv("MEDNAFEN_HOME", mednafenHome);
-        NsoSetEnv("NSO_EMU_STATE_DIR", mednafenStates);
-        char rewindShm[1260];
-        snprintf(rewindShm, sizeof(rewindShm), "%s/nso-rewind.shm", mednafenHome);
-#if !defined(_WIN32)
-        remove(rewindShm);   /* a new file, so nothing maps the last run's */
-        Rewind_Begin(rewindShm, menuDir, sysSettings[currentSystem].pixel,
-                     sysSettings[currentSystem].scanlines, crt, showBar);
-#endif
-        NsoSetEnv("NSO_REWIND_SHM", rewindShm);
-    }
-    if (game->crtHook && !game->mednafen && sysSettings[currentSystem].crtgeom) {
-        /* A port built with tools/soh-nsocrt.patch runs the shader in its own renderer; its frame for the
-         * End menu is plain and NSO filters that one (CrtSession.rawFrames). */
-        char hookShader[1200], hookBin[2400], hookRun[1260];
-        snprintf(hookShader, sizeof(hookShader), "%s", GetDataPath("shaders/crtgeom.glsl"));
-        snprintf(hookBin, sizeof(hookBin), "%s/%s", gameDir, game->binary);
-        snprintf(hookRun, sizeof(hookRun), "%s/nso-crtgeom.params", menuDir);
-        if (menuDir[0] && FileExists(hookShader) && CrtHookBuilt(hookBin)) {
-            if (GameUsesMenuLauncher(game)) {
-                /* no bridge of its own: NSO's menu launcher asks the game for plain frames before stopping it */
-                char plainFlag[1260], plainAck[1270];
-                snprintf(plainFlag, sizeof(plainFlag), "%s/nso-crt-plain", menuDir);
-                snprintf(plainAck, sizeof(plainAck), "%s.ack", plainFlag);
-                remove(plainFlag);
-                remove(plainAck);
-                NsoSetEnv("NSO_CRTGEOM_PLAIN", plainFlag);
-            }
-            NsoSetEnv("NSO_CRTGEOM_SHADER", hookShader);
-            NsoSetEnv("NSO_CRTGEOM_SCAN", "1");   /* N64: always with its beam lines (no Scanlines toggle) */
-            NsoSetEnv("NSO_CRTGEOM_PARAMS", hookRun);
-            CrtSessionBegin(game, hookRun, true);
-        }
-    }
+    if (game->mednafen && game->rom
+        && !LaunchEnv_Mednafen(game, menuDir, mednafenRom, mednafenHome, sizeof(mednafenHome), mednafenArgv,
+                               (int)(sizeof(mednafenArgv) / sizeof(mednafenArgv[0])), &mednafenArgc))
+        return NsoProcNone();
+    if (game->crtHook && !game->mednafen && sysSettings[currentSystem].crtgeom) LaunchEnv_CrtHook(game, gameDir, menuDir);
     GameEnvSet(game);
 #if !defined(_WIN32)
     /* Rumble off: the game's SDL rumble calls do nothing (src/norumble.c). */
@@ -469,23 +513,7 @@ NsoProc LaunchGame(const GameEntry *game) {
     free(preloadSaved);
 #endif
 
-    if (game->appDir) NsoSetEnv("APP_FOLDER_PATH", NULL);
-    if (mednafenHome[0]) {
-        NsoSetEnv("MEDNAFEN_HOME", NULL);
-        NsoSetEnv("NSO_EMU_STATE_DIR", NULL);
-        NsoSetEnv("NSO_REWIND_SHM", NULL);
-    }
-    if (withStates) {
-        NsoSetEnv("NSO_STATE_DIR", NULL);
-        NsoSetEnv("NSO_STATE_LOAD", NULL);
-    }
-#if !defined(_WIN32)
-    if (withMenu) {
-        NsoSetEnv("NSO_MENU_PARENT_PID", NULL);
-        NsoSetEnv("NSO_PARENT_WINDOW_ID", NULL);
-        NsoSetEnv("NSO_MENU_DIR", NULL);
-    }
-#endif
+    LaunchEnv_Clear(game, mednafenHome[0] != 0, withStates, withMenu);
     return proc;
 }
 
