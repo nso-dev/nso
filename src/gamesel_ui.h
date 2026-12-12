@@ -512,14 +512,14 @@ static void GameSel_DrawInCard(Font font, Rectangle area, Color ink, Color meta,
         if (cur) DrawRectangleRounded(box, 0.3f, 6, fillA);
         else DrawRectangleRoundedLinesEx(box, 0.3f, 6, th, lineA);
         DrawFitText(font, T(fid), (Vector2){ bx + sw * 0.016f, y }, osize, bw - sw * 0.03f,
-                    cur ? (Color){ 255, 255, 255, (unsigned char)(255 * a) } : inkA);
+                    cur ? Fade(WHITE, a) : inkA);
     }
     {
         float y = startY;
         bool cur = gsCursor == GameSel_StartCursor();
         int n = Gs_Checked(gsRows, gsCount);
         Rectangle box = { bx, y - bh * 0.5f, bw, bh };
-        Color tc = cur ? (Color){ 255, 255, 255, (unsigned char)(255 * a) } : inkA;
+        Color tc = cur ? Fade(WHITE, a) : inkA;
         if (cur) DrawRectangleRounded(box, 0.3f, 6, fillA);
         else DrawRectangleRoundedLinesEx(box, 0.3f, 6, th, lineA);
         snprintf(linebuf, sizeof(linebuf), T(gsCoverOnly ? S_EMU_START_COVERS : S_GS_START),
@@ -547,18 +547,18 @@ static void GameSel_DrawInCard(Font font, Rectangle area, Color ink, Color meta,
         float y = top + step * (float)k;
         bool cur = gsCursor == i + GameSel_FirstGame();
         Rectangle box = { bx, y - bh * 0.5f, bw, bh };
-        Color tc = cur ? (Color){ 255, 255, 255, (unsigned char)(255 * a) } : inkA;
+        Color tc = cur ? Fade(WHITE, a) : inkA;
         if (cur) DrawRectangleRounded(box, 0.3f, 6, fillA);
         else DrawRectangleRoundedLinesEx(box, 0.3f, 6, th, lineA);
         Rectangle cb = { cx - r, y - r, r * 2.0f, r * 2.0f };
         if (gsRows[i].on) {
             DrawRectangleRec(cb, Fade(ink, a));
             DrawLineEx((Vector2){ cb.x + r * 0.45f, y + r * 0.05f }, (Vector2){ cx - r * 0.15f, y + r * 0.5f },
-                       th * 1.3f, (Color){ 255, 255, 255, (unsigned char)(255 * a) });
+                       th * 1.3f, Fade(WHITE, a));
             DrawLineEx((Vector2){ cx - r * 0.15f, y + r * 0.5f }, (Vector2){ cb.x + r * 1.6f, y - r * 0.5f },
-                       th * 1.3f, (Color){ 255, 255, 255, (unsigned char)(255 * a) });
+                       th * 1.3f, Fade(WHITE, a));
         } else {
-            DrawRectangleLinesEx(cb, th, cur ? (Color){ 255, 255, 255, (unsigned char)(255 * a) } : lineA);
+            DrawRectangleLinesEx(cb, th, cur ? Fade(WHITE, a) : lineA);
         }
         StrId sid = GameSel_StateStr(i);
         float stW = 0.0f;

@@ -602,7 +602,7 @@ static void PadRoundPolyG(const Vector2 *p, int n, float r, float th, bool fill,
         Vector2 pv = p[(i + n - 1) % n], nx = p[(i + 1) % n], q = p[i];
         float l1 = hypotf(pv.x - q.x, pv.y - q.y), l2 = hypotf(nx.x - q.x, nx.y - q.y);
         Vector2 d1 = { (pv.x - q.x) / l1, (pv.y - q.y) / l1 }, d2 = { (nx.x - q.x) / l2, (nx.y - q.y) / l2 };
-        float half = acosf(fminf(1.0f, fmaxf(-1.0f, d1.x * d2.x + d1.y * d2.y))) * 0.5f;   /* half the corner's angle */
+        float half = acosf(Clamp(d1.x * d2.x + d1.y * d2.y, -1.0f, 1.0f)) * 0.5f;   /* half the corner's angle */
         float tl = r / tanf(half), cd = r / sinf(half);
         Vector2 bis = { d1.x + d2.x, d1.y + d2.y };
         float bl = hypotf(bis.x, bis.y);
@@ -819,7 +819,7 @@ static void PadN64Tri(PadView v, float cx, float cy, float ux, float uy, float a
  * rounded (reference units). Filled between the two lines when lit. */
 static Vector2 PadLerpTo(Vector2 a, Vector2 b, float d) {
     float l = hypotf(b.x - a.x, b.y - a.y), f = l > 0.001f ? fminf(0.45f, d / l) : 0.0f;
-    return (Vector2){ a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f };
+    return Vector2Lerp(a, b, f);
 }
 
 static void PadN64Rim(PadView v, const Vector2 *u, const Vector2 *l, int n, const Vector2 *cap, int nc, bool lit, float th, Color c) {

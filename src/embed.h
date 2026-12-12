@@ -20,6 +20,8 @@
 #include <math.h>
 #include <stdbool.h>
 #include "raylib.h"
+#define RAYMATH_STATIC_INLINE   /* header-only: no libraylib symbol needed */
+#include "raymath.h"
 #include "../systems/nsomod.h"
 #include "padmap.h"
 #include "crtgeom.h"
@@ -259,7 +261,7 @@ static inline Rectangle Embed_GameFpsBox(Rectangle dst, float textW, float textH
 #define EMBED_MENU_ANIM_SEC 0.22f
 static inline float Embed_MenuEase(float t)
 {
-    t = fminf(1.0f, fmaxf(0.0f, t));
+    t = Clamp(t, 0.0f, 1.0f);
     return 1.0f - powf(1.0f - t, 1.6f);
 }
 
@@ -270,7 +272,7 @@ static inline float Embed_MenuEase(float t)
 #define EMBED_BACK_SEC 0.35f
 static inline float Embed_BackEase(float t)
 {
-    t = fminf(1.0f, fmaxf(0.0f, t));
+    t = Clamp(t, 0.0f, 1.0f);
     return 1.0f - powf(1.0f - t, 4.0f);
 }
 
@@ -295,8 +297,8 @@ static inline bool Embed_RewindHandoffOk(bool menuOpen, bool slotsFocus, bool su
 /* p = 0: card, 1: game rect. */
 static inline Rectangle Embed_ZoomRect(Rectangle card, Rectangle game, float p)
 {
-    return (Rectangle){ card.x + (game.x - card.x) * p, card.y + (game.y - card.y) * p,
-                        card.width + (game.width - card.width) * p, card.height + (game.height - card.height) * p };
+    return (Rectangle){ Lerp(card.x, game.x, p), Lerp(card.y, game.y, p),
+                        Lerp(card.width, game.width, p), Lerp(card.height, game.height, p) };
 }
 
 /* dataPath: the module's game data (nsomod.h); stateDir: where suspend points go
@@ -389,6 +391,18 @@ void Embed_FocusWindow(unsigned long window);
 #include "n64pad.h"
 #include "lang.h"
 #include "portset.h"
+
+/* The hosted game's X window id from <menuDir>/nso-menu-window; 0 until the game has written it. */
+static unsigned long Embed_MenuWindowId(const char *menuDir)
+{
+    char path[1240];
+    snprintf(path, sizeof(path), "%s/nso-menu-window", menuDir);
+    if (!FileExists(path)) return 0;
+    char *text = LoadFileText(path);
+    unsigned long id = text ? strtoul(text, NULL, 10) : 0;
+    UnloadFileText(text);
+    return id;
+}
 
 bool Rewind_LiveFrame(Texture2D *tex, Rectangle *src);   /* rewind.h */
 void Rewind_LocalCtl(bool *paused, bool *rewind, bool *ff);
@@ -1644,7 +1658,7 @@ void Embed_ExitOverlaySet(float opacity)
     XErrorHandler previousHandler;
     bool compositor;
     if (!parent) return;
-    opacity = fminf(1.0f, fmaxf(0.0f, opacity));
+    opacity = Clamp(opacity, 0.0f, 1.0f);
     if (!exitOvDpy) {
         exitOvDpy = XOpenDisplay(NULL);
         if (!exitOvDpy) return;

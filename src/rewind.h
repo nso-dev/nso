@@ -390,14 +390,7 @@ static void Rewind_Open(void)
         if (fd >= 0) close(fd);
     }
     if (!rw.dpy) rw.dpy = XOpenDisplay(NULL);
-    if (!rw.child) {
-        char path[1300];
-        snprintf(path, sizeof(path), "%s/nso-menu-window", rw.menuDir);
-        FILE *f = fopen(path, "rb");
-        unsigned long id = 0;
-        if (f) { if (fscanf(f, "%lu", &id) != 1) id = 0; fclose(f); }
-        rw.child = (Window)id;
-    }
+    if (!rw.child) rw.child = (Window)Embed_MenuWindowId(rw.menuDir);
 }
 
 static void Rewind_Textures(void)

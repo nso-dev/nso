@@ -244,7 +244,7 @@ static void Upd_Draw(float sw, float sh) {
             float frac = updState == UPD_RESTARTING || updStage == UPD_STAGE_VERIFY || updStage == UPD_STAGE_INSTALL ? 1.0f
                        : updTotal > 0 ? (float)((double)updGot / (double)updTotal) : 0.0f;
             float bar = 10.0f * k;
-            frac = fmaxf(0.0f, fminf(1.0f, frac));
+            frac = Clamp(frac, 0.0f, 1.0f);
             DrawRectangleRounded((Rectangle){ listX, y, listW, bar }, 1.0f, 8, CTL_CARD);
             if (updState == UPD_INSTALLING && updTotal <= 0 && updStage <= UPD_STAGE_DOWNLOAD) {
                 float t = (float)fmod(GetTime() * 0.6, 1.0), seg = listW * 0.25f;   /* size unknown: a moving segment */

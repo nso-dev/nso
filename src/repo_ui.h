@@ -280,7 +280,7 @@ static int Game_Repo(const GameEntry *g) {
 
 /* Small "Install" pill used on game tiles. */
 static void Repo_BadgeDraw(Font font, Rectangle tile) {
-    float fs = fmaxf(14.0f, fminf(24.0f, tile.height * 0.09f));
+    float fs = Clamp(tile.height * 0.09f, 14.0f, 24.0f);
     const char *t = T(S_DET_INSTALL);
     Vector2 m = MeasureTextEx(font, t, fs, 1.0f);
     Rectangle b = { tile.x + tile.width - m.x - 22.0f, tile.y + 8.0f, m.x + 14.0f, m.y + 6.0f };

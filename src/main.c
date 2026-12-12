@@ -36,6 +36,8 @@
 #include "updcore.h"
 #include "screenanim.h"
 #include "raylib.h"
+#define RAYMATH_STATIC_INLINE   /* header-only: no libraylib symbol needed */
+#include "raymath.h"
 #include "rlgl.h"   /* blend factors: erase inside the sidebar icon texture */
 #ifdef NSO_RELEASE
 #include "assetpack.h"
@@ -561,7 +563,7 @@ float GridTargetViewportY(const GridLayout *g, int selectedIndex, int itemCount,
     if (item.y < currentViewportY) target = item.y;
     else if (item.y + item.height > currentViewportY + (float)g->screenH)
         target = item.y + item.height - (float)g->screenH;
-    return fminf(GridMaxScroll(g, itemCount), fmaxf(0.0f, target));
+    return Clamp(target, 0.0f, GridMaxScroll(g, itemCount));
 }
 
 static int GridNavigate(const GridLayout *g, int idx, int count, OrderNav dir) {
@@ -1213,13 +1215,7 @@ static void Live_BeginPark(void)
         live.slots = g->externalSlots;
         live.window = 0;
         if (GameMenuDirectory(live.menuDir, sizeof(live.menuDir), g)) {
-            char windowPath[1240];
-            snprintf(windowPath, sizeof(windowPath), "%s/nso-menu-window", live.menuDir);
-            FILE *fp = fopen(windowPath, "rb");
-            if (fp) {
-                if (fscanf(fp, "%lu", &live.window) != 1) live.window = 0;
-                fclose(fp);
-            }
+            live.window = Embed_MenuWindowId(live.menuDir);
         } else {
             live.menuDir[0] = '\0';
         }
@@ -1820,13 +1816,8 @@ static float SidebarExpandProgress(void) {
     float open = SidebarOpenWidth();
     float span = open - rail;
     if (span <= 1.0f) return 0.0f;
-    float w = sidebar.width;
-    if (w < rail) w = rail;
-    if (w > open) w = open;
-    float t = (w - rail) / span;
-    if (t < 0.0f) t = 0.0f;
-    if (t > 1.0f) t = 1.0f;
-    return t;
+    float w = Clamp(sidebar.width, rail, open);
+    return Clamp((w - rail) / span, 0.0f, 1.0f);
 }
 
 static void UpdateGearSpin(void) {
@@ -2180,8 +2171,7 @@ static void DrawSlotImages_Selected(const GridLayout *layout, Texture2D *images,
         /* Selected cover: the shared soft shadow, fading in with grow. */
         float grow = (MOSAIC_SELECT_SCALE > 1.0f)
             ? (scale - 1.0f) / (MOSAIC_SELECT_SCALE - 1.0f) : 1.0f;
-        if (grow < 0.0f) grow = 0.0f;
-        if (grow > 1.0f) grow = 1.0f;
+        grow = Clamp(grow, 0.0f, 1.0f);
         if (grow > 0.0f) {
             DrawSoftShadow((Rectangle){ draw_x, draw_y_scaled, scaled_w, scaled_h },
                            0.04f, 8, grow);
@@ -3800,15 +3790,9 @@ int main(int argc, char **argv) {
                 const GameEntry *runningGame = &ActiveGames()[launchingGameIdx];
                 if (GameHasExternalMenu(runningGame)) {
                     char menuDir[1200];
-                    char windowPath[1240];
                     unsigned long childWindow = 0;
                     if (GameMenuDirectory(menuDir, sizeof(menuDir), runningGame)) {
-                        snprintf(windowPath, sizeof(windowPath), "%s/nso-menu-window", menuDir);
-                        FILE *windowFile = fopen(windowPath, "rb");
-                        if (windowFile) {
-                            if (fscanf(windowFile, "%lu", &childWindow) != 1) childWindow = 0;
-                            fclose(windowFile);
-                        }
+                        childWindow = Embed_MenuWindowId(menuDir);
                         Rewind_Reset();   /* the window must be showing when its frame is captured */
                         Embed_UseMenuPadMap();   /* the hosted game's controller map drives this menu too */
                         if (Embed_StartExternal(menuDir, childWindow, runningGame->externalSlots)) {

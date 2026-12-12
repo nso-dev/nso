@@ -73,8 +73,7 @@ static float MenuBarSmoothstep(float e0, float e1, float x)
     float t;
     if (e1 <= e0) return (x >= e1) ? 1.0f : 0.0f;
     t = (x - e0) / (e1 - e0);
-    if (t < 0.0f) t = 0.0f;
-    if (t > 1.0f) t = 1.0f;
+    t = Clamp(t, 0.0f, 1.0f);
     return t * t * (3.0f - 2.0f * t);
 }
 

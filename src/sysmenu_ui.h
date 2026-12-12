@@ -374,7 +374,7 @@ static void DrawSystemMenuBar(float offsetX, float sw, float sh, SystemRowLayout
                 float lfs = 36.0f * kHud, u = HomeEaseOut(barLabelT);
                 Vector2 lm = MeasureTextEx(textFont, lab, lfs, 0.0f);
                 float ly = midY + diam * 0.5f + 10.0f * kHud + (1.0f - u) * 6.0f * kHud;
-                float lx = fminf(fmaxf(cx - lm.x * 0.5f, offsetX + 24.0f * kHud), offsetX + sw - 24.0f * kHud - lm.x);
+                float lx = Clamp(cx - lm.x * 0.5f, offsetX + 24.0f * kHud, offsetX + sw - 24.0f * kHud - lm.x);
                 DrawTextEx(textFont, lab, (Vector2){ lx, ly }, lfs, 0.0f,
                            Fade(MENU_BAR_LABEL_COL, u * fa));
             }

@@ -94,19 +94,13 @@ static void GameEnter_Begin(void)
 
 static unsigned long GameEnter_PollChildWindow(void)
 {
-    char menuDir[1200], windowPath[1240];
-    unsigned long w = 0;
+    char menuDir[1200];
     const GameEntry *g;
     if (live.window) return live.window;
     if (launchingGameIdx < 0 || launchingGameIdx >= ActiveGameCount()) return 0;
     g = &ActiveGames()[launchingGameIdx];
     if (!GameMenuDirectory(menuDir, sizeof(menuDir), g)) return 0;
-    snprintf(windowPath, sizeof(windowPath), "%s/nso-menu-window", menuDir);
-    FILE *f = fopen(windowPath, "rb");
-    if (!f) return 0;
-    if (fscanf(f, "%lu", &w) != 1) w = 0;
-    fclose(f);
-    return w;
+    return Embed_MenuWindowId(menuDir);
 }
 
 static bool GameEnter_FirstFrameReady(void)

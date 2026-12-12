@@ -1013,7 +1013,7 @@ static CtlRing *Ctl_RingGet(int w, int h, float rw, float rh, float rad, float g
                 float px = (float)x + 0.5f - (float)w * 0.5f, py = (float)y + 0.5f - (float)h * 0.5f;
                 float qx = fmaxf(fabsf(px) - (rw * 0.5f - rad), 0.0f), qy = fmaxf(fabsf(py) - (rh * 0.5f - rad), 0.0f);
                 float d = sqrtf(qx * qx + qy * qy) - rad;
-                g->a[y * w + x] = fminf(fmaxf(d - gap + 0.75f, 0.0f), 1.5f) / 1.5f * fminf(fmaxf(gap + th - d + 0.75f, 0.0f), 1.5f) / 1.5f;
+                g->a[y * w + x] = Clamp(d - gap + 0.75f, 0.0f, 1.5f) / 1.5f * Clamp(gap + th - d + 0.75f, 0.0f, 1.5f) / 1.5f;
                 g->ang[y * w + x] = atan2f(py, px);
             }
         Image img = { g->pix, w, h, 1, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8 };
@@ -1188,7 +1188,7 @@ static void Ctl_DrawPlayerBar(float cx0, float bot, float boxW, float boxH, floa
 static void Ctl_DrawBattery(float cx, float y, float k, int pct) {
     float w = 52.0f * k, h = 26.0f * k, th = fmaxf(1.0f, 2.5f * k), nubW = 4.0f * k, nubH = 11.0f * k;
     float x = cx - (w + nubW) * 0.5f, in = th + fmaxf(1.0f, 2.0f * k);
-    float fw = (w - in * 2.0f) * (float)(pct < 0 ? 0 : pct > 100 ? 100 : pct) / 100.0f;
+    float fw = (w - in * 2.0f) * Clamp((float)pct, 0.0f, 100.0f) / 100.0f;
     DrawRectangleRoundedLinesEx((Rectangle){ x, y, w, h }, 0.3f, 8, th, CTL_BAT);
     DrawRectangleRounded((Rectangle){ x + w, y + (h - nubH) * 0.5f, nubW, nubH }, 0.5f, 4, CTL_BAT);
     if (fw > 0.5f) DrawRectangleRounded((Rectangle){ x + in, y + in, fw, h - in * 2.0f }, 0.2f, 4, CTL_BAT);
@@ -1348,7 +1348,7 @@ static void Ctl_DrawTeach(Font f, float k, float listX, float listW, float y) {
     }
     y += rowH * 1.4f + 30.0f * k;
     DrawRectangleRounded((Rectangle){ listX, y, listW, 10.0f * k }, 1.0f, 8, CTL_CARD);
-    DrawRectangleRounded((Rectangle){ listX, y, listW * fmaxf(0.0f, fminf(1.0f, left01)), 10.0f * k }, 1.0f, 8, MENU_BAR_ICON_COL);
+    DrawRectangleRounded((Rectangle){ listX, y, listW * Clamp(left01, 0.0f, 1.0f), 10.0f * k }, 1.0f, 8, MENU_BAR_ICON_COL);
     y += 40.0f * k;
     StatusDrawText(f, TextFormat("%d / %d", ctlTeachStep + 1 <= ctlTeachN ? ctlTeachStep + 1 : ctlTeachN, ctlTeachN), listX, y, fs, MENU_BAR_LABEL_COL);
     StatusDrawText(f, Ctl_Fit(f, T(S_CTL_TEACH_HINT), fs * 0.85f, listW), listX, y + 50.0f * k, fs * 0.85f, MENU_BAR_ICON_COL);
