@@ -605,11 +605,11 @@ static int embedLoopFps = 60;   /* NSO's loop rate while a game runs (main.c's F
  * a jittery dt). embedVsyncOff: the swap interval had no effect (e.g. Xvfb): the timer again. */
 static bool embedVsync = false, embedVsyncOff = false;
 static int embedVsyncFast = 0;
-/* N64 PC ports: a module snapshot every second of the game (not every frame: that cost SM64 ~13 ms and
- * SpaghettiKart ~4 ms of a 16.7 ms frame), the last EMBED_RW_SNAPS kept; the rewind button taps back one
- * snapshot (rewind.h Rewind_SetTap). Each snapshot is taken whole, in one frame. Snapshot k is the state
- * before game frame k * stride; slot (k % EMBED_RW_SNAPS). Other in-process games keep one per frame. */
-#define EMBED_RW_SNAPS 6
+/* In-process games: a module snapshot every second of the game (not every frame: that cost SM64 ~13 ms and
+ * SpaghettiKart ~4 ms of a 16.7 ms frame), at the rewind thumbnails' frames, the last EMBED_RW_SNAPS kept; the
+ * rewind screen goes to the chosen one in one step (rewind.h Rewind_SetTap). Each snapshot is taken whole, in one
+ * frame. Snapshot k is the state before game frame k * stride; slot (k % EMBED_RW_SNAPS). */
+#define EMBED_RW_SNAPS 30   /* 30 s back, one per thumbnail */
 static bool embedRewindTap = false;
 void Embed_SetRewindTap(bool on) { embedRewindTap = on; }
 static uint32_t embedSnapFrame[EMBED_RW_SNAPS];   /* the frame each slot holds, 0 = empty */

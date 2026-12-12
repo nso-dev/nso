@@ -102,7 +102,7 @@ typedef enum {
     /* 2 Ship 2 Harkinian settings page */
     S_EMB_PORTSET_MM, S_PORTSET_MM_FILESEL, S_PORTSET_MM_INTROSEQ, S_PORTSET_MM_FASTTEXT, S_PORTSET_MM_PUTAWAY, S_PORTSET_MM_DPAD, S_PORTSET_MM_AUTOSAVE, S_PORTSET_MM_AUTOSAVEMIN, S_PORTSET_MM_KAFEI, S_PORTSET_MM_MASKS, S_PORTSET_MM_FDANY, S_PORTSET_MM_BUNNY, S_PORTSET_MM_SWIM, S_PORTSET_MM_IHEALTH, S_PORTSET_MM_IMAGIC, S_PORTSET_MM_IRUPEES, S_PORTSET_MM_ICONSUM, S_PORTSET_MM_ELEGY,
     /* game rewind caption bar (rewind.h) */
-    S_RW_REWIND, S_RW_FF, S_RW_SUSPEND, S_RW_APPLY, S_RW_BACK,
+    S_RW_REWIND, S_RW_FF, S_RW_SUSPEND, S_RW_APPLY, S_RW_BACK, S_RW_SELECT,
     /* N64 controller connect pop-up */
     S_PAD_CONTROLLER, S_PAD_CONNECTED, S_PAD_CONNECTED_PLAYER,
     S_PAD_DISCONNECTED, S_PAD_DISCONNECTED_PLAYER,
@@ -532,6 +532,7 @@ const char *const nso_strings[LANG_COUNT][S_COUNT] = {
         [S_RW_SUSPEND] = "Suspend Menu",
         [S_RW_APPLY] = "Apply",
         [S_RW_BACK] = "Back",
+        [S_RW_SELECT] = "Select",
         [S_PAD_CONTROLLER] = "Controller",
         [S_PAD_CONNECTED] = "%s connected",
         [S_PAD_CONNECTED_PLAYER] = "%s connected (Player %d)",
@@ -976,6 +977,7 @@ const char *const nso_strings[LANG_COUNT][S_COUNT] = {
         [S_RW_SUSPEND] = "Menu de suspensão",
         [S_RW_APPLY] = "Aplicar",
         [S_RW_BACK] = "Voltar",
+        [S_RW_SELECT] = "Selecionar",
         [S_PAD_CONTROLLER] = "Controle",
         [S_PAD_CONNECTED] = "%s conectado",
         [S_PAD_CONNECTED_PLAYER] = "%s conectado (Jogador %d)",

@@ -146,9 +146,9 @@ int main(void)
         EXPECT(strcmp(w[12], "-snes.videoip") == 0 && strcmp(w[13], "0") == 0);
         EXPECT(strcmp(w[14], "-snes.scanlines") == 0 && strcmp(w[15], "90") == 0);
         EXPECT(strcmp(w[n - 1], "/r/Super Mario Kart.sfc") == 0);
-        /* Rewind (Backspace) on, 600 frames of history, before the ROM. */
+        /* Rewind (Backspace) on, 1800 frames (30 s) of history, before the ROM. */
         EXPECT(strcmp(w[16], "-srwautoenable") == 0 && strcmp(w[17], "1") == 0);
-        EXPECT(strcmp(w[18], "-srwframes") == 0 && strcmp(w[19], "600") == 0);
+        EXPECT(strcmp(w[18], "-srwframes") == 0 && strcmp(w[19], "1800") == 0);
         /* Rewind, fast forward and pause on F13-F15, pressed by NSO (rewind.h). */
         EXPECT(strcmp(w[20], "-command.state_rewind") == 0 && strcmp(w[21], "keyboard 0x0 104") == 0);
         EXPECT(strcmp(w[22], "-command.fast_forward") == 0 && strcmp(w[23], "keyboard 0x0 105") == 0);
@@ -186,7 +186,7 @@ int main(void)
         {   /* extra words (the controller bindings) go right before the ROM */
             char *extra[2] = { (char *)"-nes.input.port1.gamepad.a", (char *)"keyboard 0x0 4 || joystick 0x0 button_1" };
             n = NsoMednafenArgvEx("nes", true, true, false, "a.nes", 1920, 1080, buf, sizeof(buf), w, 40, extra, 2);
-            EXPECT(n == 35 + soundArgs && strcmp(w[19], "600") == 0);
+            EXPECT(n == 35 + soundArgs && strcmp(w[19], "1800") == 0);
             EXPECT(strcmp(w[28 + soundArgs], "-osd.message_display_time") == 0
                    && strcmp(w[29 + soundArgs], "0") == 0);
             EXPECT(strcmp(w[30 + soundArgs], "-osd.state_display_time") == 0
@@ -201,7 +201,7 @@ int main(void)
         n = NsoMednafenArgv("md", true, false, "a.md", 1920, 1080, buf, sizeof(buf), w, 40);
         EXPECT(n == 33 + soundArgs && strcmp(w[4], "-md.xscale") == 0);
         EXPECT(strcmp(w[16], "-srwautoenable") == 0 && strcmp(w[17], "1") == 0);
-        EXPECT(strcmp(w[18], "-srwframes") == 0 && strcmp(w[19], "600") == 0);
+        EXPECT(strcmp(w[18], "-srwframes") == 0 && strcmp(w[19], "1800") == 0);
         EXPECT(strcmp(w[28 + soundArgs], "-osd.message_display_time") == 0
                && strcmp(w[29 + soundArgs], "0") == 0);
         EXPECT(strcmp(w[30 + soundArgs], "-osd.state_display_time") == 0

@@ -2527,6 +2527,14 @@ static bool hintNerdLoaded;
 static bool rewindN64;    /* the in-process game's rewind screen is an N64 one (rewind.h Rewind_SetN64) */
 static float rewindJsT;   /* when to look for js devices again (the Star button) */
 static Font rwStarGlyphFont;   /* nf-fa-star for the N64 rewind captions */
+/* The rewind screen's Left (dir -1) / Right (dir 1): the pad's D-pad or its left stick pushed past half way. */
+static bool RewindPadDir(bool pad, int dir)
+{
+    if (!pad) return false;
+    if (IsGamepadButtonDown(nsoNavPad, dir < 0 ? GAMEPAD_BUTTON_LEFT_FACE_LEFT : GAMEPAD_BUTTON_LEFT_FACE_RIGHT)) return true;
+    float x = GetGamepadAxisMovement(nsoNavPad, GAMEPAD_AXIS_LEFT_X);
+    return dir < 0 ? x < -0.5f : x > 0.5f;
+}
 static Font hintLetterFont;   /* X/Y at display size, drawn 1:1 like 🅐/🅑 */
 static bool hintYNerdLoaded;
 static bool hintXNerdLoaded;
@@ -8037,7 +8045,7 @@ static bool StartEmbeddedGame(const GameEntry *game) {
     /* Rumble: NSO plays the module's motor (n64pad.h); AeroGauge drives its own pad. */
     N64Pad_SetEnabled(sysSettings[currentSystem].rumble);
     NsoSetEnv("AERO_RUMBLE", sysSettings[currentSystem].rumble ? "1" : "0");
-    Embed_SetRewindTap(SysIsN64(currentSystem));   /* N64 PC ports: a snapshot a second, tapped back (not one per frame) */
+    Embed_SetRewindTap(true);   /* every in-process game: a snapshot a second, the rewind screen jumps to one */
     bool ok = Embed_Start(module, dataPath, game->stateDir ? GetDataPath(game->stateDir) : NULL, stateLoadPath);
     stateLoadPath[0] = '\0';
 #ifndef _WIN32
@@ -8052,7 +8060,7 @@ static bool StartEmbeddedGame(const GameEntry *game) {
         Rewind_SetLocalFps(Embed_Fps());   /* one thumbnail per second of the game (SM64: 30 frames) */
         rewindN64 = SysIsN64(currentSystem);
         Rewind_SetN64(rewindN64);
-        Rewind_SetTap(rewindN64);
+        Rewind_SetTap(true);   /* a snapshot a second (embed.h): the chosen thumbnail is one jump */
     }
 #endif
     return ok;
@@ -10008,7 +10016,7 @@ int main(int argc, char **argv) {
                     } else rewindJsT = 0.0f;
                 }
                 Rewind_Frame(dt, inGame, zl, zr, pad && IsGamepadButtonDown(nsoNavPad, NSO_BTN_A),
-                             pad && IsGamepadButtonDown(nsoNavPad, NSO_BTN_B));
+                             pad && IsGamepadButtonDown(nsoNavPad, NSO_BTN_B), RewindPadDir(pad, -1), RewindPadDir(pad, 1));
                 if (Rewind_MenuTap() && inGame) Embed_OpenMenu();
             }
         } else if (Rewind_Session()) {
@@ -10022,7 +10030,7 @@ int main(int argc, char **argv) {
                              pad && IsGamepadButtonDown(nsoNavPad, GAMEPAD_BUTTON_LEFT_TRIGGER_2),
                              pad && IsGamepadButtonDown(nsoNavPad, GAMEPAD_BUTTON_RIGHT_TRIGGER_2),
                              pad && IsGamepadButtonDown(nsoNavPad, NSO_BTN_A),
-                             pad && IsGamepadButtonDown(nsoNavPad, NSO_BTN_B));
+                             pad && IsGamepadButtonDown(nsoNavPad, NSO_BTN_B), RewindPadDir(pad, -1), RewindPadDir(pad, 1));
                 if (Rewind_MenuTap() && inGame && NsoProcOk(gamePid)) kill(gamePid, SIGUSR1);
             }
         }
@@ -10494,7 +10502,7 @@ int main(int argc, char **argv) {
             if (Rewind_IsLocal() && Rewind_HidesGame()) ClearBackground(BLACK);   /* the rewind screen draws it */
             else Embed_Draw(font, ActiveEmbedScreen(), text, blurShaderOk ? blurShader : (Shader){ 0 }, blurDirLoc);
             if (Rewind_IsLocal() && Embed_MenuOpacity() <= 0.0f)
-                Rewind_Draw(font, T(S_RW_SUSPEND), T(S_RW_REWIND), T(S_RW_FF), T(S_RW_APPLY), T(S_RW_BACK));
+                Rewind_Draw(font, T(S_RW_SUSPEND), T(S_RW_REWIND), T(S_RW_SELECT), T(S_RW_APPLY), T(S_RW_BACK));
             DrawInfoBarEx(font, (Embed_CrtOpen() || Embed_PortSetOpen()) ? T(S_EMB_CRT_INFO) : T(S_SIDEBAR_INFO), Embed_MenuOpacity(), 0.0f);
             if (gameExitPhase == GAME_EXIT_FADE || gameExitPhase == GAME_EXIT_CLOSE)
                 DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), Fade(BLACK, gameExitT));
@@ -10552,7 +10560,7 @@ int main(int argc, char **argv) {
         if (Live_Busy() && currentState != EMBED && !GameExitActive() && !externalResumeAfterFrame && !externalQuitting) {
             DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), BLACK);
             if (Rewind_Session())
-                Rewind_Draw(font, T(S_RW_SUSPEND), T(S_RW_REWIND), T(S_RW_FF), T(S_RW_APPLY), T(S_RW_BACK));
+                Rewind_Draw(font, T(S_RW_SUSPEND), T(S_RW_REWIND), T(S_RW_SELECT), T(S_RW_APPLY), T(S_RW_BACK));
         } else if (!isLaunching && currentState != EMBED) {
             Repo_NoticeDraw(font);
             PadNotice_Draw(font);
