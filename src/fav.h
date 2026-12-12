@@ -23,9 +23,6 @@ int Fav_Write(const char *text, const char *title, bool want, char *out, size_t 
 /* Toggle `title` in `text` into `out`. *on is the new state (unchanged if
  * the write does not fit). Returns 0, or -1 on overflow. */
 int Fav_Toggle(const char *text, const char *title, char *out, size_t n, bool *on);
-/* config value of the Favorites filter: "1" / "0"; parse treats anything but "1" as off. */
-const char *Fav_CfgValue(bool on);
-bool Fav_CfgParse(const char *value);
 
 #endif /* NSO_FAV_H */
 
@@ -35,15 +32,7 @@ bool Fav_CfgParse(const char *value);
 
 #include <stdio.h>
 #include <string.h>
-
-static size_t Fav_LineLen(const char *p, const char **next)
-{
-    const char *e = strchr(p, '\n');
-    size_t len = e ? (size_t)(e - p) : strlen(p);
-    *next = e ? e + 1 : NULL;
-    while (len && p[len - 1] == '\r') len--;
-    return len;
-}
+#include "order.h"
 
 static bool Fav_TitleEq(const char *p, size_t len, const char *title)
 {
@@ -55,7 +44,7 @@ bool Fav_Has(const char *text, const char *title)
     if (!text || !title || !title[0]) return false;
     for (const char *p = text; p && *p; ) {
         const char *next;
-        size_t len = Fav_LineLen(p, &next);
+        size_t len = Order_LineLen(p, &next);
         if (Fav_TitleEq(p, len, title)) return true;
         p = next;
     }
@@ -84,7 +73,7 @@ int Fav_Write(const char *text, const char *title, bool want, char *out, size_t 
     if (!title || !title[0]) return 0;
     while (p && *p) {
         const char *next;
-        size_t len = Fav_LineLen(p, &next);
+        size_t len = Order_LineLen(p, &next);
         if (Fav_TitleEq(p, len, title)) {
             if (want && !written) {
                 int w = snprintf(out + used, n - used, "%s\n", title);
@@ -113,10 +102,6 @@ int Fav_Toggle(const char *text, const char *title, char *out, size_t n, bool *o
     if (on) *on = want;
     return 0;
 }
-
-const char *Fav_CfgValue(bool on) { return on ? "1" : "0"; }
-
-bool Fav_CfgParse(const char *value) { return value && strcmp(value, "1") == 0; }
 
 #endif /* FAV_IMPLEMENTATION_ONCE */
 #endif /* FAV_IMPLEMENTATION */

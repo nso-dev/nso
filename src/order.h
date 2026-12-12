@@ -12,6 +12,17 @@
 
 
 #include <stddef.h>
+#include <string.h>
+
+/* Length of the line at p without its "\n" / "\r"; *next is the following line, or NULL at the end. */
+static inline size_t Order_LineLen(const char *p, const char **next)
+{
+    const char *e = strchr(p, '\n');
+    size_t len = e ? (size_t)(e - p) : strlen(p);
+    *next = e ? e + 1 : NULL;
+    while (len && p[len - 1] == '\r') len--;
+    return len;
+}
 
 typedef enum { ORDER_NAV_LEFT, ORDER_NAV_RIGHT, ORDER_NAV_UP, ORDER_NAV_DOWN } OrderNav;
 
@@ -79,9 +90,8 @@ void Order_Perm(const char *text, const char *const *titles, int count, int *per
     if (!perm || count <= 0) return;
     if (count > MAX_GAMES) count = MAX_GAMES;
     for (const char *p = text; p && *p && titles;) {
-        const char *e = strchr(p, '\n');
-        size_t len = e ? (size_t)(e - p) : strlen(p);
-        while (len && p[len - 1] == '\r') len--;
+        const char *next;
+        size_t len = Order_LineLen(p, &next);
         for (int i = 0; i < count; i++) {
             if (!used[i] && titles[i] && strlen(titles[i]) == len && strncmp(titles[i], p, len) == 0) {
                 used[i] = 1;
@@ -89,7 +99,7 @@ void Order_Perm(const char *text, const char *const *titles, int count, int *per
                 break;
             }
         }
-        p = e ? e + 1 : NULL;
+        p = next;
     }
     for (int i = 0; i < count; i++) if (!used[i]) perm[k++] = i;
 }

@@ -146,7 +146,7 @@ static void Fav_SaveFilter(int sys) {
     char cfg[2112], key[64];
     Lang_ConfigPath(cfg, sizeof(cfg));
     snprintf(key, sizeof(key), "%s.favorites", systems[sys].platform->id);
-    if (!Cfg_SaveKey(cfg, key, Fav_CfgValue(favOn[sys]))) fprintf(stderr, "NSO: cannot save %s\n", cfg);
+    if (!Cfg_SaveKey(cfg, key, Cfg_FlagValue(favOn[sys]))) fprintf(stderr, "NSO: cannot save %s\n", cfg);
 }
 
 static bool Fav_IsTitle(int sys, const char *title) {
@@ -226,7 +226,7 @@ static void Hidden_SaveFilter(int sys) {
     char cfg[2112], key[64];
     Lang_ConfigPath(cfg, sizeof(cfg));
     snprintf(key, sizeof(key), "%s.show_hidden", systems[sys].platform->id);
-    if (!Cfg_SaveKey(cfg, key, Fav_CfgValue(showHidden[sys])))
+    if (!Cfg_SaveKey(cfg, key, Cfg_FlagValue(showHidden[sys])))
         fprintf(stderr, "NSO: cannot save %s\n", cfg);
 }
 
@@ -328,7 +328,7 @@ static void Hide_Save(int sys) {
     MakeDirectory(dir);
     Lang_ConfigPath(cfg, sizeof(cfg));
     snprintf(key, sizeof(key), "%s.hide_unplayable", systems[sys].platform->id);
-    if (!Cfg_SaveKey(cfg, key, Hide_CfgValue(hideOn[sys]))) fprintf(stderr, "NSO: cannot save %s\n", cfg);
+    if (!Cfg_SaveKey(cfg, key, Cfg_FlagValue(hideOn[sys]))) fprintf(stderr, "NSO: cannot save %s\n", cfg);
 }
 
 /* Drain any in-flight cover load, rebuild the list, then start a new reload
@@ -385,11 +385,11 @@ static void SortPanel_LoadAll(void) {
         snprintf(key, sizeof(key), "%s.sort", systems[s].platform->id);
         if (Cfg_Get(text, key, v, sizeof(v))) sortMode[s] = Sort_ModeParse(v);
         snprintf(key, sizeof(key), "%s.hide_unplayable", systems[s].platform->id);
-        if (Cfg_Get(text, key, v, sizeof(v))) hideOn[s] = Hide_CfgParse(v);
+        if (Cfg_Get(text, key, v, sizeof(v))) hideOn[s] = Cfg_FlagParse(v);
         snprintf(key, sizeof(key), "%s.favorites", systems[s].platform->id);
-        if (Cfg_Get(text, key, v, sizeof(v))) favOn[s] = Fav_CfgParse(v);
+        if (Cfg_Get(text, key, v, sizeof(v))) favOn[s] = Cfg_FlagParse(v);
         snprintf(key, sizeof(key), "%s.show_hidden", systems[s].platform->id);
-        if (Cfg_Get(text, key, v, sizeof(v))) showHidden[s] = Fav_CfgParse(v);
+        if (Cfg_Get(text, key, v, sizeof(v))) showHidden[s] = Cfg_FlagParse(v);
     }
     UnloadFileText(text);
 }

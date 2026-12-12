@@ -397,20 +397,11 @@ static inline bool PadMap_NesClear(const char *cfgPath) { return PadMap_Clear(&P
  * map is bound to the player's pad when it is the same model (bus, version and Mednafen's
  * duplicate number may differ), so the raw indexes mean the same controls. */
 
-static inline unsigned PadMap_IdField(const char *id, int field)
-{
-    char tmp[5];
-    if (!id || strlen(id) != 32 || field < 0 || field > 5) return 0;
-    memcpy(tmp, id + field * 4, 4);
-    tmp[4] = '\0';
-    return (unsigned)strtoul(tmp, NULL, 16);
-}
-
 /* Point m at liveId if it is the same model (vendor, product, axes, buttons). */
 static inline bool PadMap_BindLive(PadSysMap *m, const char *liveId)
 {
     if (!m || !liveId || strlen(liveId) != 32 || strlen(m->joyId) != 32) return false;
-    for (int f = 1; f <= 5; f++) if (f != 3 && PadMap_IdField(m->joyId, f) != PadMap_IdField(liveId, f)) return false;
+    for (int f = 1; f <= 5; f++) if (f != 3 && JsPad_IdField(m->joyId, f) != JsPad_IdField(liveId, f)) return false;
     snprintf(m->joyId, sizeof(m->joyId), "%s", liveId);
     return true;
 }

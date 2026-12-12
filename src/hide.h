@@ -30,9 +30,6 @@ int Hide_Clamp(int idx, int shown);
  * file format of order.h) and the hidden ones keep theirs. */
 void Hide_MergeOrder(const char *oldText, const char *const *titles, int count, int shown,
                      const char **out);
-/* config value of the switch: "1" / "0"; parse treats anything but "1" as off. */
-const char *Hide_CfgValue(bool on);
-bool Hide_CfgParse(const char *value);
 
 #endif /* NSO_HIDE_H */
 
@@ -78,10 +75,6 @@ void Hide_MergeOrder(const char *oldText, const char *const *titles, int count, 
         out[k] = t < shown ? titles[next++] : titles[t];
     }
 }
-
-const char *Hide_CfgValue(bool on) { return on ? "1" : "0"; }
-
-bool Hide_CfgParse(const char *value) { return value && strcmp(value, "1") == 0; }
 
 #endif /* HIDE_IMPLEMENTATION_ONCE */
 #endif /* HIDE_IMPLEMENTATION */

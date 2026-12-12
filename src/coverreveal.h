@@ -24,15 +24,7 @@ int CoverReveal_Write(const char *text, const char *key, int want,
 
 #include <stdio.h>
 #include <string.h>
-
-static size_t CoverReveal_LineLen(const char *p, const char **next)
-{
-    const char *e = strchr(p, '\n');
-    size_t len = e ? (size_t)(e - p) : strlen(p);
-    *next = e ? e + 1 : NULL;
-    while (len && p[len - 1] == '\r') len--;
-    return len;
-}
+#include "order.h"
 
 static int CoverReveal_KeyEq(const char *p, size_t len, const char *key)
 {
@@ -45,7 +37,7 @@ int CoverReveal_Has(const char *text, const char *key)
     if (!text || !key || !key[0]) return 0;
     for (p = text; p && *p; ) {
         const char *next;
-        size_t len = CoverReveal_LineLen(p, &next);
+        size_t len = Order_LineLen(p, &next);
         if (CoverReveal_KeyEq(p, len, key)) return 1;
         p = next;
     }
@@ -63,7 +55,7 @@ int CoverReveal_Write(const char *text, const char *key, int want,
     if (!key || !key[0]) return 0;
     while (p && *p) {
         const char *next;
-        size_t len = CoverReveal_LineLen(p, &next);
+        size_t len = Order_LineLen(p, &next);
         if (CoverReveal_KeyEq(p, len, key)) {
             if (want && !written) {
                 int w = snprintf(out + used, n - used, "%s\n", key);

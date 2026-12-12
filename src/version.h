@@ -114,6 +114,7 @@ int Version_PreparePatchedRom(const char *srcAbs, const char *patchAbs,
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "order.h"
 
 /* ---- per-system patch-tag tables (longer forms first) ---- */
 
@@ -1041,21 +1042,12 @@ int Version_Prefer(const VersionInfo *v, const bool *playable, int n,
     return best;
 }
 
-static size_t Version_LineLen(const char *p, const char **next)
-{
-    const char *e = strchr(p, '\n');
-    size_t len = e ? (size_t)(e - p) : strlen(p);
-    *next = e ? e + 1 : NULL;
-    while (len && p[len - 1] == '\r') len--;
-    return len;
-}
-
 const char *Version_SelGet(const char *text, const char *groupTitle, const char *groupKey)
 {
     if (!text) return NULL;
     for (const char *p = text; p && *p; ) {
         const char *next, *tab;
-        size_t len = Version_LineLen(p, &next);
+        size_t len = Order_LineLen(p, &next);
         tab = NULL;
         for (size_t i = 0; i < len; i++) if (p[i] == '\t') { tab = p + i; break; }
         if (tab) {
@@ -1105,7 +1097,7 @@ int Version_SelSet(const char *text, const char *groupTitle, const char *label,
     if (!groupTitle || !groupTitle[0] || !label || !label[0]) { free(owned); return 0; }
     while (p && *p) {
         const char *next, *tab;
-        size_t len = Version_LineLen(p, &next);
+        size_t len = Order_LineLen(p, &next);
         tab = NULL;
         for (size_t i = 0; i < len; i++) if (p[i] == '\t') { tab = p + i; break; }
         if (tab && (size_t)(tab - p) == strlen(groupTitle)

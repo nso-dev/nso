@@ -26,6 +26,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "jspad.h"
 #include "lang.h"
 
 #define CTRL_MAX 8
@@ -87,15 +88,6 @@ static inline bool Ctrl_MacHex(const char *s, char out[13])
     return n == 12 && nonzero;
 }
 
-static inline unsigned Ctrl_IdField(const char *id, int field)
-{
-    char tmp[5];
-    if (!id || strlen(id) != 32 || field < 0 || field > 5) return 0;
-    memcpy(tmp, id + field * 4, 4);
-    tmp[4] = '\0';
-    return (unsigned)strtoul(tmp, NULL, 16);
-}
-
 /* The config id: MAC, else "<phys>-<vendor><product>" (non-alphanumerics as '-'), else "id-<joyId>". */
 static inline void Ctrl_Uid(const char *uniq, const char *phys, const char *joyId, char *out, size_t n)
 {
@@ -106,7 +98,7 @@ static inline void Ctrl_Uid(const char *uniq, const char *phys, const char *joyI
         size_t o = 0;
         for (const char *p = phys; *p && o + 10 < n && o < 80; p++)
             out[o++] = isalnum((unsigned char)*p) ? (char)tolower((unsigned char)*p) : '-';
-        snprintf(out + o, n - o, "-%04x%04x", Ctrl_IdField(joyId, 1), Ctrl_IdField(joyId, 2));
+        snprintf(out + o, n - o, "-%04x%04x", JsPad_IdField(joyId, 1), JsPad_IdField(joyId, 2));
         return;
     }
     snprintf(out, n, "id-%.24s", joyId ? joyId : "");

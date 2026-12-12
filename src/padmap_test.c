@@ -327,7 +327,7 @@ int main(void)
         CHECK(!PadMap_BindLive(&live, "00051234abcd80010004000d00000000"));   /* other axes / buttons */
         CHECK(!PadMap_BindLive(&live, "short") && !PadMap_BindLive(NULL, live.joyId));
         CHECK(strcmp(live.joyId, "00051234abcd80010008000f00000001") == 0);
-        CHECK(PadMap_IdField("00051234abcd80010008000f00000001", 1) == 0x1234 && PadMap_IdField("x", 1) == 0);
+        CHECK(JsPad_IdField("00051234abcd80010008000f00000001", 1) == 0x1234 && JsPad_IdField("x", 1) == 0);
     }
 
     /* Mednafen port 2: the same map on the second pad */

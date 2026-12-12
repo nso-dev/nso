@@ -9,6 +9,8 @@
 #ifndef NSO_ENTERANIM_H
 #define NSO_ENTERANIM_H
 
+#include "screenanim.h"
+
 #define ENTER_REF_FPS 59.7f
 /* The lead-in (106-123) and the hold (134-176) are the reference's frames plus 20 ms in total
  * spread proportionally; the two gray-layer fades are fixed at 300 ms each: the dim
@@ -91,10 +93,8 @@ float EnterAnim_TimeOfFrame(float f)
     return t;
 }
 
-static float enter_clamp01(float v) { return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v); }
-
 /* Linear ramp between frames a and b. */
-static float enter_ramp(float f, float a, float b) { return enter_clamp01((f - a) / (b - a)); }
+static float enter_ramp(float f, float a, float b) { return Anim_Clamp01((f - a) / (b - a)); }
 
 float EnterAnim_Total(void) { return enter_pd(0) + enter_pd(1) + enter_pd(2) + enter_pd(3); }
 

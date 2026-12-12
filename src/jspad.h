@@ -8,6 +8,8 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdlib.h>
+#include <string.h>
 
 bool JsPad_Open(void);                 /* true if at least one device opened */
 void JsPad_Close(void);
@@ -29,5 +31,15 @@ unsigned JsPad_Presses(int js);
 bool JsPad_DownOn(int js, int kind, int idx);
 /* jsN's latest press (kind, idx) and a count of its presses (buttons and axes) to tell a new one. */
 unsigned JsPad_LastPress(int js, int *kind, int *idx);
+
+/* Field 0..5 (bus, vendor, product, version, axes, buttons) of such an id; 0 if the id is not 32 digits. */
+static inline unsigned JsPad_IdField(const char *id, int field)
+{
+    char tmp[5];
+    if (!id || strlen(id) != 32 || field < 0 || field > 5) return 0;
+    memcpy(tmp, id + field * 4, 4);
+    tmp[4] = '\0';
+    return (unsigned)strtoul(tmp, NULL, 16);
+}
 
 #endif /* NSO_JSPAD_H */

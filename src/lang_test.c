@@ -116,6 +116,10 @@ int main(void)
     Lang_Set((NsoLang)7);
     CHECK(Lang_Get() == LANG_EN);
 
+    /* on / off config switch: default off, only "1" is on */
+    CHECK(strcmp(Cfg_FlagValue(true), "1") == 0 && strcmp(Cfg_FlagValue(false), "0") == 0);
+    CHECK(Cfg_FlagParse("1") && !Cfg_FlagParse("0") && !Cfg_FlagParse("") && !Cfg_FlagParse(NULL));
+
     if (fails) return 1;
     puts("lang_test: ok");
     return 0;

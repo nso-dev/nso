@@ -47,8 +47,6 @@
 #include "portsrc.h"
 #define COVERS_IMPLEMENTATION
 #include "covers.h"
-#define COVERREVEAL_IMPLEMENTATION
-#include "coverreveal.h"
 #include <time.h>
 
 #define NSO_IMPLEMENTATION
@@ -93,6 +91,8 @@ static bool Ctl_GuidePressed(bool raylibPressed);   /* ctl_ui.h: Home / guide fr
 
 #define ORDER_IMPLEMENTATION
 #include "order.h"
+#define COVERREVEAL_IMPLEMENTATION
+#include "coverreveal.h"
 #include "gridlayout.h"
 #define SORT_IMPLEMENTATION
 #include "sort.h"

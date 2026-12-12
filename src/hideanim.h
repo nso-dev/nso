@@ -29,15 +29,11 @@ float HideAnim_Lerp(float a, float b, float u);
 #define HIDEANIM_IMPLEMENTATION_ONCE
 
 #include <math.h>
+#include "screenanim.h"
 
 #ifndef HIDEANIM_PI
 #define HIDEANIM_PI 3.14159265358979323846f
 #endif
-
-static float hideanim_clamp01(float v)
-{
-    return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
-}
 
 float HideAnim_FlipScale(float t)
 {
@@ -54,7 +50,7 @@ int HideAnim_CoverVisible(float t)
 
 float HideAnim_CloseEase(float t)
 {
-    float u = hideanim_clamp01(t / HIDEANIM_CLOSE_SEC);
+    float u = Anim_Clamp01(t / HIDEANIM_CLOSE_SEC);
     if (u <= 0.5f) return 4.0f * u * u * u;
     {
         float x = -2.0f * u + 2.0f;

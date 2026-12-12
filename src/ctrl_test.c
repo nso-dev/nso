@@ -66,7 +66,7 @@ int main(void)
     CHECK(!strcmp(uid, "usb-0000-05-00-3-2-input0-5678ef01"));
     Ctrl_Uid("", "", "00035678ef0101140008000b00000000", uid, sizeof(uid));
     CHECK(!strcmp(uid, "id-00035678ef0101140008000b"));
-    CHECK(Ctrl_IdField("00051234abcd00010004000d00000000", 1) == 0x1234 && Ctrl_IdField("short", 1) == 0);
+    CHECK(JsPad_IdField("00051234abcd00010004000d00000000", 1) == 0x1234 && JsPad_IdField("short", 1) == 0);
 
     /* Mednafen numbers equal ids in order: +1, +2 in the low 64 bits */
     {

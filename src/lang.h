@@ -7,6 +7,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <string.h>
 
 typedef enum { LANG_EN = 0, LANG_PT, LANG_COUNT } NsoLang;
 
@@ -162,6 +163,9 @@ bool Cfg_Get(const char *text, const char *key, char *dst, size_t n);
 bool Cfg_Put(const char *text, const char *key, const char *value, char *out, size_t n);
 bool Cfg_Remove(const char *text, const char *key, char *out, size_t n);
 bool Cfg_SaveKey(const char *path, const char *key, const char *value);
+/* An on / off switch's config value: "1" / "0"; parse treats anything but "1" as off. */
+static inline const char *Cfg_FlagValue(bool on) { return on ? "1" : "0"; }
+static inline bool Cfg_FlagParse(const char *value) { return value && strcmp(value, "1") == 0; }
 /* Whole-file helpers (no size limit). Cfg_ReadAll: malloc'd text, "" if the file is missing
  * (NULL only when out of memory). Cfg_SetKey: *text with key set, or removed when value is
  * NULL (reallocated). */

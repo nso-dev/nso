@@ -58,9 +58,5 @@ int main(void)
         CHECK(Hide_Perm(ok, order, 4, p) == 1);
         CHECK(p[0] == 1);  /* only a is a playable favorite */
     }
-    {   /* config value: default off, only "1" is on */
-        CHECK(strcmp(Fav_CfgValue(true), "1") == 0 && strcmp(Fav_CfgValue(false), "0") == 0);
-        CHECK(Fav_CfgParse("1") && !Fav_CfgParse("0") && !Fav_CfgParse("") && !Fav_CfgParse(NULL));
-    }
     return fails ? 1 : 0;
 }

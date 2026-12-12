@@ -62,9 +62,5 @@ int main(void)
         Hide_MergeOrder("a\nb\nc\nd\n", t, 4, 0, out);   /* all hidden: old order kept */
         CHECK(strcmp(out[0], "a") == 0 && strcmp(out[3], "d") == 0);
     }
-    {   /* config value: default off, only "1" is on */
-        CHECK(strcmp(Hide_CfgValue(true), "1") == 0 && strcmp(Hide_CfgValue(false), "0") == 0);
-        CHECK(Hide_CfgParse("1") && !Hide_CfgParse("0") && !Hide_CfgParse("") && !Hide_CfgParse(NULL));
-    }
     return fails ? 1 : 0;
 }
