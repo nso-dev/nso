@@ -3311,6 +3311,17 @@ static void HandleMosaicInput(const NavInput *in, bool canNavigate, bool overlay
         return;
     }
 
+    /* Left on the leftmost tile of any row (or on an empty grid)
+     * opens the sidebar, as on the original NSO. */
+    bool onRowStart = gameCount == 0
+        || (GameIdx >= 0 && GameIdx < gameCount
+            && (GameIdx == 0 || grid->itemRows[GameIdx] != grid->itemRows[GameIdx - 1]));
+    if (canNavigate && mosaicIdle && onRowStart
+        && GridNavPressed(gpLeft, gpRight, gpUp, gpDown) == ORDER_NAV_LEFT) {
+        RequestSidebarExpand();
+        return;
+    }
+
     if (gameCount > 0) {
         int dir = GridNavPressed(gpLeft, gpRight, gpUp, gpDown);
         if (dir >= 0) {
