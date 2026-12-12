@@ -7,8 +7,8 @@
  * held: repeats) pick a thumbnail; the large picture shows it at once. Nothing runs and no game sound plays
  * while choosing. A (Enter / Space) goes to the chosen thumbnail in one jump, without playing the frames in
  * between, and the game zooms back and resumes once A is released; B (Escape in-process), ZL or Backspace
- * close without changing anything. ZL+ZR together opens the Suspend Menu. N64 (Z is the game's ZL): ZR or the
- * Star button opens the screen and Star closes it, the Home button opens the Suspend Menu.
+ * close without changing anything. ZR opens the Suspend Menu (also while the screen is open: it closes first and
+ * the game resumes, Rewind_MenuTap). N64 (Z is the game's ZL): the Star button opens and closes the screen.
  *
  * Mednafen runs with -srwautoenable 1 (1800 frames = 30 s of history). A small patch in the Mednafen tree
  * (src/drivers/main.cpp, NSO_REWIND_SHM) publishes every emulated frame, the number of frames that can still be
@@ -38,7 +38,7 @@ void Rewind_Reset(void);
  * keyboard's B applies, like A. */
 /* left / right: the pad's D-pad or left stick (the keyboard's arrows are read here). */
 void Rewind_Frame(float dt, bool inGame, bool zl, bool zr, bool a, bool b, bool left, bool right);
-/* True once after a tap of ZL+ZR: open the Suspend Menu. */
+/* True once after a press of ZR: open the Suspend Menu. */
 bool Rewind_MenuTap(void);
 bool Rewind_Session(void);
 /* True when the rewind panel, live frame or start-of-game caption must be drawn. */
@@ -50,8 +50,8 @@ bool Rewind_LiveFrame(Texture2D *tex, Rectangle *src);
 void Rewind_Draw(Font font, const char *capSuspend, const char *capRewind, const char *capSelect,
                  const char *capApply, const char *capBack);
 /* N64 (the 8BitDo mod kit's pad), set after Rewind_Begin / Rewind_BeginLocal: Z arrives as ZL and is the
- * game's, so `zl` is the Star button instead, and only inside the screen (Star rewinds, ZR fast-forwards); a
- * tap of ZR alone opens the screen, and ZL+ZR is no Suspend Menu (the Home button opens it). */
+ * game's, so zl is the Star button instead: Star opens and closes the screen, and ZR opens the Suspend Menu.
+ */
 void Rewind_SetN64(bool on);
 /* Local mode, N64 PC ports: the history is one snapshot a second (embed.h), so the rewind button is a tap: each
  * tap moves the selection back one snapshot (a hold does not repeat). Set after Rewind_BeginLocal. */
@@ -119,17 +119,14 @@ typedef struct {   /* same layout as Mednafen's NsoRwHeader */
     uint32_t stop_at;       /* written by NSO: Mednafen pauses when frame reaches it (version 3) */
     uint32_t jump_to;       /* written by NSO while paused: Mednafen goes there at once, silently; 0 once shown (version 5) */
 } RewindShm;
-#define RW_OPEN_HOLD 0.06f       /* ZL held this long (no ZR with it) opens the screen; a shorter tap opens it on release */
 #define RW_REPEAT_FIRST 0.32f    /* Left / Right held: first repeat */
 #define RW_REPEAT_NEXT 0.10f     /* then one thumbnail this often */
 
 static struct {
     bool session, pixel, scanlines, crtgeom, showControls, texOk, hidden, injBack, injIns, injPause, menuTap, filterPoint;
-    bool gestBoth;   /* ZL+ZR were down together in this press */
     bool open;       /* the rewind screen is open */
     bool holdPause;  /* closed with A / B: the game stays paused until the close button is released */
     int run;         /* inside the screen: 0 paused, 3 / 4 the game goes back / forward to the chosen frame */
-    int gestDir;     /* closed: direction of the tap being watched: 1 back, 2 forward */
     int applyState;  /* A pressed: 1 waiting for the pause, 2 the game is going to the chosen frame */
     int off;         /* the chosen point: frames before the game's current frame (negative: ahead of it) */
     uint32_t sel;    /* the chosen frame (the game's current one less off); kept while the game goes to it */
@@ -152,7 +149,7 @@ static struct {
     RewindAnim anim;
     Texture2D liveTex, slotTex[RW_SLOTS];
     uint32_t slotLoaded[RW_SLOTS], seenSeq, liveW, liveH;
-    float gestT, retry, startT, pressAlpha;
+    float retry, startT, pressAlpha;
     int picX, picY, picW, picH;
     bool local;      /* in-process game: the header below lives in memory, keys are flags */
     Rectangle localPic;
@@ -166,7 +163,9 @@ static struct {
     float idxFrom, idxTo;   /* the strip's slide between entries (snap, snapT) */
     int repDir;      /* Left / Right held: 1 back, 2 forward */
     float repT;
-    bool gestOpen, gestDone;   /* closed: the press holds the opening button; the screen opened in this press */
+    bool prevOpenIn, prevZr;   /* the opening button / ZR last frame (a press is an edge) */
+    bool menuPend;   /* ZR asked for the Suspend Menu from the screen: once the game is unpaused again */
+    float menuT;
     bool jumping;    /* A: Mednafen goes to jump_to */
     bool prevL, prevR;
 } rw;
@@ -219,9 +218,7 @@ static void Rewind_KeysUp(void)
     Rewind_Key(RW_KC_REWIND, &rw.injBack, false);
     Rewind_Key(RW_KC_FF, &rw.injIns, false);
     Rewind_Key(RW_KC_PAUSE, &rw.injPause, false);
-    rw.gestT = 0.0f;
-    rw.gestBoth = false;
-    rw.gestDir = 0;
+    rw.menuPend = false;
     rw.run = 0;
     rw.applyState = 0;
     rw.off = 0;
@@ -443,6 +440,7 @@ void Rewind_Frame(float dt, bool inGame, bool zl, bool zr, bool padA, bool padB,
     if (!rw.session) return;
     if (!inGame) {
         Rewind_KeysUp();
+        rw.prevOpenIn = rw.prevZr = true;   /* a button held across the Suspend Menu does nothing when the game is back */
         rw.open = false;
         rw.holdPause = false;
         rw.jumping = false;
@@ -463,45 +461,46 @@ void Rewind_Frame(float dt, bool inGame, bool zl, bool zr, bool padA, bool padB,
     bool kOk = Rewind_KeyDown(keys, XK_Return) || Rewind_KeyDown(keys, XK_space);
     bool kEsc = rw.local && Rewind_KeyDown(keys, XK_Escape);   /* Mednafen's own window: Escape is not ours */
     bool back = padA || kOk, cancel = padB || kEsc;
-    /* the button that opens the screen (N64: ZR or Star, Z being the game's ZL) and the one that closes it */
-    bool opener = (rw.n64 ? (zl || zr) : zl) || kRw;
-    bool closer = zl || kRw;
+    /* the button that opens the screen (N64: Star, Z being the game's ZL), which also closes it; ZR: Suspend Menu */
+    bool opener = zl || kRw;
+    bool closer = opener;
     bool L = padL || kL, R = padR || kR;
     Rewind_Entries();
+    bool zrPress = zr && !rw.prevZr;
+    rw.prevZr = zr;
     if (!rw.open) {
-        bool any = zl || zr || kRw;
-        if (any) {
-            rw.gestT += dt;
-            if (zl && zr && !rw.n64) rw.gestBoth = true;
-            if (opener) rw.gestOpen = true;
-        }
-        bool fire = !rw.gestBoth && rw.gestOpen && !rw.gestDone && !rw.holdPause
-                    && ((any && rw.gestT >= RW_OPEN_HOLD) || (!any && rw.gestT > 0.0f));
-        if (fire) {
-            rw.gestDone = true;
-            if (Rewind_CanPause() && rw.shm->enabled) {
-                rw.open = true;
-                Sfx_Play(SFX_REWIND_OPEN);
-                rw.run = 0;
-                rw.applyState = 0;
-                rw.jumping = false;
-                rw.snap = false;
-                rw.idx = -1;
-                Rewind_EntriesNow();   /* NOW, then one thumbnail back when there is one */
-                Rewind_MoveIdx(1, false);
-                rw.prevRwIn = true;    /* this press does not close it again */
-                rw.prevBack = back;
-                rw.prevCancel = cancel;
-                rw.repDir = L != R ? (L ? 1 : 2) : 0;   /* a direction already held waits for its repeat */
-                rw.repT = RW_REPEAT_FIRST;
-            }
-        }
-        if (!any) {
-            if (rw.gestT > 0.0f && rw.gestBoth) rw.menuTap = true;
-            rw.gestT = 0.0f;
-            rw.gestBoth = rw.gestOpen = rw.gestDone = false;
-        }
-    } else {
+        if (opener && !rw.prevOpenIn && !rw.holdPause && !zr && Rewind_CanPause() && rw.shm->enabled) {
+            rw.open = true;
+            Sfx_Play(SFX_REWIND_OPEN);
+            rw.run = 0;
+            rw.applyState = 0;
+            rw.jumping = false;
+            rw.snap = false;
+            rw.idx = -1;
+            Rewind_EntriesNow();   /* NOW: the frame the game was frozen at */
+            rw.prevRwIn = true;    /* this press does not close it again */
+            rw.prevBack = back;
+            rw.prevCancel = cancel;
+            rw.repDir = L != R ? (L ? 1 : 2) : 0;   /* a direction already held waits for its repeat */
+            rw.repT = RW_REPEAT_FIRST;
+        } else if (zrPress && !rw.menuPend) rw.menuTap = true;
+    } else if (zrPress && !rw.applyState) {   /* ZR: leave the screen as it was and open the Suspend Menu */
+        Rewind_Close();
+        rw.holdPause = false;   /* the game resumes before the menu takes it */
+        rw.idx = rw.entN - 1;
+        rw.sel = rw.ent[rw.idx];
+        rw.snap = false;
+        rw.menuPend = true;
+        rw.menuT = 0.0f;
+    }
+    rw.prevOpenIn = opener;
+    if (rw.menuPend) {
+        rw.menuT += dt;
+        if (rw.shm && !rw.shm->paused && !rw.injPause) { rw.menuPend = false; rw.menuTap = true; }
+        else if (rw.menuT > 1.5f) rw.menuPend = false;
+    }
+    if (rw.open) {
+
         if (rw.snap) {
             rw.snapT += dt;
             if (rw.snapT >= REWIND_SNAP_SEC) rw.snap = false;
@@ -952,13 +951,10 @@ void Rewind_Draw(Font font, const char *capSuspend, const char *capRewind, const
         look.cap1 *= rw.pressAlpha;
     }
     if (look.bar > 0.003f) DrawRectangle(0, (int)(H - barH), (int)W, (int)barH + 1, Fade(BLACK, look.bar));
-    /* in play: ZL+ZR Suspend Menu, ZL opens the rewind screen */
-    const RwItem first[] = { { 1, NULL, 0 }, { 3, NULL, 9 }, { 2, NULL, 9 }, { 0, capSuspend, 9 },
-                             { 1, NULL, 34 }, { 0, capRewind, 9 } };
-    /* N64: ZR opens the screen (the Home button opens the Suspend Menu) */
-    const RwItem firstN64[] = { { 2, NULL, 0 }, { 0, capRewind, 9 } };
-    if (rw.n64) Rw_Row(font, k, firstN64, 2, xr, cy, look.cap1);
-    else Rw_Row(font, k, first, 6, xr, cy, look.cap1);
+    /* in play: ZR Suspend Menu, ZL (N64: Star) opens the rewind screen */
+    const RwItem first[] = { { 2, NULL, 0 }, { 0, capSuspend, 9 }, { 1, NULL, 34 }, { 0, capRewind, 9 } };
+    const RwItem firstN64[] = { { 2, NULL, 0 }, { 0, capSuspend, 9 }, { 6, NULL, 34 }, { 0, capRewind, 9 } };
+    Rw_Row(font, k, rw.n64 ? firstN64 : first, 4, xr, cy, look.cap1);
     /* inside the screen: Left / Right choose (capSelect), A goes there, B back */
     const RwItem second[] = { { 7, NULL, 0 }, { 0, capSelect, 9 },
                               { 5, NULL, 34 }, { 0, capApply, 9 }, { 4, NULL, 34 }, { 0, capBack, 9 } };

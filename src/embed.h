@@ -331,7 +331,7 @@ bool Embed_CanRewind(void);
 void Embed_FrameSize(int *w, int *h);
 /* The in-process game's frame rate (0 when none runs). */
 double Embed_Fps(void);
-/* Opens the Suspend Menu (ZL+ZR tap, rewind.h). */
+/* Opens the Suspend Menu (ZR, rewind.h). */
 void Embed_OpenMenu(void);
 bool Embed_NeedsFastExit(void);
 bool Embed_IsParked(void);
@@ -1110,7 +1110,7 @@ static bool Embed_BindDown(const PadBind *b)
  * (embedPadMap, kind 2) replaces all of these: D-pad, stick directions (full tilt, the analog stick still
  * counts when none is held), Start, A, B, Z, L, R and the C directions.
  * Gamepad: D-pad / left stick, Nintendo A / B / X / Y (nso.h), L1 / R1, Start, Select;
- * N64 also the sticks as analog, ZL = Z (the N64 pad's Z trigger; ZR opens the rewind screen). */
+ * N64 also the sticks as analog, ZL = Z (the N64 pad's Z trigger; ZR opens the Suspend Menu). */
 static NsomodInput Embed_ReadPad(void)
 {
     const int gp1 = embedPlayerPad[0];

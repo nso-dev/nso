@@ -464,7 +464,7 @@ static inline int NsoMednafenArgvEx(const char *module, bool pixel, bool scanlin
                             opt[5], scanlines && !crtgeom ? "90" : "0",
                             "-srwautoenable", "1", "-srwframes", "1800",
                             /* rewind, fast forward and pause on F13 / F14 / F15 (SDL scancodes 104-106), keys no
-                             * keyboard sends: NSO reads Backspace / Insert / the pad itself and presses these
+                             * keyboard sends: NSO reads Backspace / the pad itself and presses these
                              * (rewind.h: the rewind screen opens on a tap and pauses the game) */
                             "-command.state_rewind", "keyboard 0x0 104", "-command.fast_forward", "keyboard 0x0 105",
                             "-command.pause", "keyboard 0x0 106", "-fftoggle", "0",

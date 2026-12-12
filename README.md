@@ -101,7 +101,7 @@ the pinned SMBR source commit from its repository, compiles
 systems/nes/smbr/libsmbrmod.so locally, and embeds the user's ROM in that file;
 the game no longer needs the ROM path after the build. The game build needs a
 C23 compiler. NSO runs the module in its window with the Suspend Menu (End / Guide
-or ZL+ZR), suspend points, CRT Geometry, captions, and the rewind / fast-forward
+or ZR), suspend points, CRT Geometry, captions, and the rewind / fast-forward
 screen (600 frames of history). SMB1 only.
 
 **Super Mario 64 PC port (N64):** put your own Super Mario 64 (USA) `.z64` in
@@ -117,7 +117,7 @@ assets from your ROM, keeps only `libsm64mod.so` and `libsm64game.so` in
 line reads "Getting ready..." meanwhile. If the build fails, the line says so
 and `systems/n64/sm64/build.log` is kept. Saves go to `saves/n64/sm64ex/`. In game:
 the Suspend Menu (Home), suspend points, and the rewind / fast-forward screen
-(tap ZR; Star rewinds, ZR fast-forwards, B closes).
+(Star opens it on the current frame; D-pad / stick pick a frame, A goes there, B or Star closes; ZR opens the Suspend Menu).
 
 **Star Fox 64 PC port (N64, Starship):** put your own Star Fox 64 (USA) `.z64`,
 version 1.0 or 1.1 (the ones Starship supports), in `roms/N64/` (any
@@ -138,7 +138,7 @@ Longer than SM64 (a big C++ build); the state line reads "Getting ready..."
 meanwhile, and a failed build keeps `systems/n64/starship/build.log`. Saves and
 Starship's settings go to `saves/n64/starship/`. In game: the Suspend Menu
 (Home), suspend points, CRT Geometry, and the rewind / fast-forward screen
-(tap ZR; Star rewinds, ZR fast-forwards, B closes).
+(Star opens it on the current frame; D-pad / stick pick a frame, A goes there, B or Star closes; ZR opens the Suspend Menu).
 
 **Mario Kart 64 PC port (N64, SpaghettiKart):** put your own Mario Kart 64
 (USA) `.z64` in `roms/N64/` (any subfolder; found by SHA-1, only read), then
@@ -169,20 +169,17 @@ Save are hidden for this game.
 
 ![Image scraping and Hide unplayable](docs/screenshots/settings-scraping.png)
 
-**Rewind and fast forward (NES, SNES):** tap ZL or ZR on the pad (Backspace or Insert on the
-keyboard) to pause the game and open the rewind screen; it stays open. Inside it, each tap of ZL
-moves the chosen point exactly one second back from where it is (as far as the game's history
-reaches) and each tap of ZR one second forward, up to 3 seconds ahead of the game's current frame
-(there is no picture there yet: a dim placeholder); the game does not move while you browse. A
-(keyboard B) applies the chosen frame: the game rewinds (or fast-forwards) to it, the screen closes
-and the game resumes. The pad's B closes the screen without applying, and the game resumes where it
-was paused. Holding a trigger does not repeat. A tap of ZL + ZR opens the Suspend Menu (Home on the
-keyboard). The game shrinks and a panel rises with the chosen frame in the middle and, on each side,
-3 slots one second apart (each the thumbnail nearest to its second; the farther ones faded); they
-slide one slot on a tap. N64 ports keep one snapshot a second, so A lands on the nearest snapshot.
-A caption bar (with "Show controls in game", on by default) shows at
-game start and while the screen
-is open. Shots of it show game frames, so they are not included here.
+**Rewind / forward bar (Switch Online style):** a press of ZL on the pad (Backspace on the keyboard)
+freezes the game at once and opens the rewind screen on the current frame (NOW), with only the
+rewind-open sound. Inside it, D-pad / left stick Left and Right (keyboard arrows; held: repeats) pick a
+thumbnail, one per second of play, back to about 30 seconds; the large picture shows it at once, and the
+game does not run and makes no sound while you choose. A (Enter / Space) goes to the chosen frame in one
+silent jump, the screen closes and the game resumes. B (Escape for PC ports), ZL or Backspace closes it
+without changing anything. ZR opens the Suspend Menu (also from inside the rewind screen). N64: Z is the
+game's, so the Star button opens and closes the rewind screen; ZR opens the Suspend Menu. The game shrinks
+and a panel rises with the thumbnails in a strip. A caption bar (with "Show controls in game", on by
+default) shows at game start and while the screen is open. Shots of it show game frames, so they are not
+included here.
 
 ## Build
 
@@ -459,8 +456,8 @@ the Recompilation / Native source port statistics (build with
   zelda3 and sm (the `Controls` lines of `zelda3.ini` / `sm.ini`, keys and pad) and the snesrecomp
   ports (`keybinds.ini` `[player1]`: those ports only take keyboard keys, so a mapped pad button
   does not reach them). ZL / ZR are drawn and mappable like the Switch Online pad's; no SNES game
-  reads them, so they are not handed to the game, but NSO's rewind uses them (tap ZL / ZR to browse
-  the rewind strip, A applies, tap both for the Suspend Menu).
+  reads them, so they are not handed to the game, but NSO uses them (ZL opens the rewind screen, ZR opens
+  the Suspend Menu).
   The N64 screen is the same too (D-pad Up/Down/Left/Right, Stick Up/Down/Left/Right, Start, A, B,
   Z, L, R, C-Up/Down/Left/Right; saved as `n64.map.*`). Z is drawn apart from the body, with a leader
   line to the trigger behind the middle prong. The stick directions are digital (full tilt; the
