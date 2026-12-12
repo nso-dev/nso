@@ -3005,22 +3005,13 @@ static void RewindMenuHandoff(bool menuUp, bool zl)
 
 #include "fonts.h"
 
-int main(int argc, char **argv) {
-    nsoArgv = argv;
+/* One frame's menu input from the nav pad (Ctl_NavOnce edges, see main). */
+typedef struct { bool gp, left, right, up, down, confirm, back; } NavInput;
+
 #ifndef _WIN32
-    if (argc >= 3 && strcmp(argv[1], "--menu-launcher") == 0) {
-        return NsoMenuLauncherMain(argc - 2, argv + 2);
-    }
-    {   /* one NSO at a time (instance.h) */
-        char lockPath[256];
-        long other = 0;
-        NsoInstance_LockPath(lockPath, sizeof(lockPath));
-        if (NsoInstance_Lock(lockPath, &other) == -1) {
-            if (other > 0) fprintf(stderr, "NSO: already running (PID %ld)\n", other);
-            else fprintf(stderr, "NSO: already running\n");
-            return EXIT_SUCCESS;
-        }
-    }
+/* Quit signals end the main loop; SIGUSR1 / SIGUSR2 are the external menu and Home requests. */
+static void Signals_Install(void)
+{
     {   /* SIGTERM / SIGHUP / SIGINT end NSO like its own Close: the main loop stops and the cleanup after it
          * closes a running game, so no emulator is left behind */
         struct sigaction quitAction = { 0 };
@@ -3038,6 +3029,554 @@ int main(int argc, char **argv) {
     externalHomeAction.sa_handler = NsoExternalHomeSignal;
     sigemptyset(&externalHomeAction.sa_mask);
     sigaction(SIGUSR2, &externalHomeAction, NULL);
+}
+#endif
+
+/* Debug hooks driven by environment variables (focus, open screens, auto select / launch). */
+static void Debug_EnvHooks(void)
+{
+    /* Debug: NSO_SCREENSHOT=<path> focuses the dock (download icon) after
+     * the intro fade; the capture itself happens just before EndDrawing. */
+    if (getenv("NSO_SCREENSHOT") && getenv("NSO_SCREENSHOT")[0]
+        && currentState == SYSTEMS && introFrames >= INTRO_FRAMES && menuBarFocus < 0 && !getenv("NSO_HOME_FOCUS")) {
+        menuBarFocus = 0;
+    }
+    {   /* Debug: NSO_HOME_FOCUS=<n> focuses system tile n, bar:<i> dock icon i, after the intro (home captures) */
+        static bool homeAuto = false;
+        const char *hf = getenv("NSO_HOME_FOCUS");
+        if (hf && hf[0] && !homeAuto && currentState == SYSTEMS && introFrames >= INTRO_FRAMES) {
+            homeAuto = true;
+            if (strncmp(hf, "bar:", 4) == 0) {
+                int b = atoi(hf + 4);
+                if (b >= 0 && b < MENU_BAR_ICON_COUNT) menuBarFocus = b;
+            } else {
+                int n = atoi(hf);
+                if (n >= 0 && n < SYSTEM_COUNT) { menuBarFocus = -1; currentSystem = n; }
+            }
+        }
+    }
+    {   /* Debug: NSO_OPEN_CONTROLLERS=bar focuses the dock's controller icon after the intro;
+         * 1 / grip / search / map / teach open the Controllers screen (on that view) */
+        static bool ctlAuto = false;
+        const char *oc = getenv("NSO_OPEN_CONTROLLERS");
+        if (oc && oc[0] && !ctlAuto && currentState == SYSTEMS && introFrames >= INTRO_FRAMES) {
+            ctlAuto = true;
+            menuBarFocus = MENU_BAR_CTL;
+            if (strcmp(oc, "bar") != 0) {
+                Ctl_Open();
+                if (strcmp(oc, "grip") == 0) { ctlView = CTL_VIEW_GRIP; ctlGripNext = 1; }
+                else if (strcmp(oc, "search") == 0) { ctlRow = CTL_ROW_SEARCH; ctlView = CTL_VIEW_BT; Ctl_BtStart(); }
+                else if (strcmp(oc, "map") == 0) { ctlRow = CTL_ROW_MAPPING; ctlView = CTL_VIEW_MAP; }
+                else if (strcmp(oc, "teach") == 0) { int pads[CTL_PADS]; ctlRow = CTL_ROW_MAPPING; if (Ctl_Pads(pads) > 0) { Ctl_Rescan(); Ctl_TeachStart(pads[0]); } }
+                /* NSO_CTL_DOWN=n: n Down presses once open (the clamp and the scrolling) */
+                for (int n = 0, dn = getenv("NSO_CTL_DOWN") ? atoi(getenv("NSO_CTL_DOWN")) : 0; n < dn; n++)
+                    Ctl_Input(false, true, false, false, false, false);
+            }
+        }
+    }
+
+    {   /* Debug: NSO_OPEN_UPDATES=bar focuses the dock's download icon after the intro; 1 opens the Updates screen */
+        static bool updAuto = false;
+        const char *ou = getenv("NSO_OPEN_UPDATES");
+        if (ou && ou[0] && !updAuto && currentState == SYSTEMS && introFrames >= INTRO_FRAMES) {
+            updAuto = true;
+            menuBarFocus = MENU_BAR_DL;
+            if (strcmp(ou, "bar") != 0) Upd_Open();
+        }
+        /* NSO_OPEN_UPDATES=install: Update and Restart as soon as the update is found (the install test) */
+        static bool updAutoInstall = false;
+        if (ou && !strcmp(ou, "install") && updOpen && !updAutoInstall && updState == UPD_AVAILABLE) {
+            updAutoInstall = true;
+            Update_Install();
+        }
+    }
+
+    /* Debug: NSO_AUTOSELECT=<system index> enters that system after 1.5s
+     * (lets the splash be captured without a keyboard). */
+    static bool autoSelected = false;
+    const char *autoSel = getenv("NSO_AUTOSELECT");
+    if (autoSel && !autoSelected && currentState == SYSTEMS && GetTime() > 1.5) {
+        autoSelected = true;
+        int idx = atoi(autoSel);
+        if (idx >= 0 && idx < SYSTEM_COUNT) currentSystem = idx;
+        Sfx_Play(SFX_CLICK);
+        StartEnterMosaic();
+    }
+
+    /* Debug: NSO_AUTOLAUNCH=<seconds> (with NSO_AUTOSELECT) opens the grid's first game that long
+     * after start, as A does (tools/perfgate: no key presses on the user's display). */
+    static bool autoLaunched = false;
+    const char *autoLaunch = getenv("NSO_AUTOLAUNCH");
+    if (autoLaunch && !autoLaunched && currentState == MOSAIC && GetTime() > atof(autoLaunch)
+        && ActiveGameCount() > 0 && GameIsLaunchable(&ActiveGames()[0])) {
+        autoLaunched = true;
+        GameIdx = 0;
+        isLaunching = true;
+        launchingGameIdx = GameIdx;
+        currentState = LAUNCHING;
+        GameEnter_Begin();
+    }
+}
+
+/* Systems menu input: the Updates / Controllers screens and the power dialog take it first, then the
+ * card row and the dock. */
+static void HandleSystemsInput(const NavInput *in, bool canNavigate, bool overlayConsumedConfirm)
+{
+    bool gpLeft = in->left, gpRight = in->right, gpUp = in->up, gpDown = in->down;
+    bool gpConfirm = in->confirm, gpBack = in->back;
+    /* KEY_END leaves NSO only from this menu (not in-game). */
+    if (canNavigate && !Home_XFadeActive() && !Home_InGame()
+        && IsKeyPressed(KEY_END)) {
+        nsoQuit = true;
+        return;
+    }
+    if (updOpen) {
+        Upd_Input(IsKeyPressed(KEY_UP) || gpUp, IsKeyPressed(KEY_DOWN) || gpDown,
+                  IsKeyPressed(KEY_A) || gpConfirm, IsKeyPressed(KEY_B) || gpBack);
+        return;
+    }
+    if (ctlOpen) {
+        Ctl_Input(IsKeyPressed(KEY_UP) || gpUp, IsKeyPressed(KEY_DOWN) || gpDown,
+                  IsKeyPressed(KEY_LEFT) || gpLeft, IsKeyPressed(KEY_RIGHT) || gpRight,
+                  IsKeyPressed(KEY_A) || gpConfirm, IsKeyPressed(KEY_B) || gpBack);
+        return;
+    }
+    if (powerDialogOpen) {
+        bool up = IsKeyPressed(KEY_UP) || gpUp;
+        bool down = IsKeyPressed(KEY_DOWN) || gpDown;
+        bool ok = IsKeyPressed(KEY_A) || gpConfirm;
+        bool back = IsKeyPressed(KEY_B) || gpBack;
+        if (up && powerDialogRow > 0) { powerDialogRow--; Sfx_Play(SFX_NAVIGATE); }
+        if (down && powerDialogRow < 2) { powerDialogRow++; Sfx_Play(SFX_NAVIGATE); }
+        if (back) { powerDialogOpen = false; Sfx_Play(SFX_CLICK); }
+        else if (ok) {
+            Sfx_Play(SFX_CLICK);
+            if (powerDialogRow == 0) Power_ShutDown();
+            else if (powerDialogRow == 1) nsoQuit = true;
+            powerDialogOpen = false;
+        }
+        return;
+    }
+    if (canNavigate && menuBarFocus < 0 && SYSTEM_COUNT > 1) {
+        if (IsKeyPressed(KEY_LEFT) || gpLeft) {
+            SelectSystem(-1);
+        }
+        if (IsKeyPressed(KEY_RIGHT) || gpRight) {
+            SelectSystem(1);
+        }
+    }
+    if (canNavigate && menuBarFocus >= 0) {
+        if ((IsKeyPressed(KEY_LEFT) || gpLeft) && menuBarFocus > 0) {
+            menuBarFocus--;
+            Sfx_Play(SFX_NAVIGATE);
+        }
+        if ((IsKeyPressed(KEY_RIGHT) || gpRight) && menuBarFocus < MENU_BAR_ICON_COUNT - 1) {
+            menuBarFocus++;
+            Sfx_Play(SFX_NAVIGATE);
+        }
+    }
+    if (canNavigate && (IsKeyPressed(KEY_DOWN) || gpDown) && menuBarFocus < 0) {
+        menuBarFocus = 0;
+        Sfx_Play(SFX_NAVIGATE);
+    }
+    if (canNavigate && (IsKeyPressed(KEY_UP) || gpUp) && menuBarFocus >= 0) {
+        menuBarFocus = -1;
+        Sfx_Play(SFX_NAVIGATE);
+    }
+
+    if (canNavigate && !overlayConsumedConfirm) {
+        bool ok = IsKeyPressed(KEY_A) || gpConfirm;
+        bool okBar = ok;
+        if (menuBarFocus == MENU_BAR_DL && okBar) {
+            Upd_Open();   /* the Updates screen (upd_ui.h) */
+            Sfx_Play(SFX_CLICK);
+        } else if (menuBarFocus == MENU_BAR_CTL && okBar) {
+            Ctl_Open();
+            Sfx_Play(SFX_CLICK);
+        } else if (menuBarFocus == MENU_BAR_PWR && okBar) {
+            powerDialogOpen = true;
+            powerDialogRow = 2;   /* Cancel */
+            Sfx_Play(SFX_CLICK);
+        } else if (menuBarFocus < 0 && ok) {
+            HomeAnim_Press();
+            Sfx_Play(SFX_CLICK);   /* the selection; the system's jingle follows the transition */
+            StartEnterMosaic();
+        }
+    }
+}
+
+/* Games grid input: open overlays (sort, status, details, move mode) take it first, then the grid. */
+static void HandleMosaicInput(const NavInput *in, bool canNavigate, bool overlayConsumedConfirm, int gameCount,
+                              const GridLayout *grid)
+{
+    bool gp = in->gp, gpLeft = in->left, gpRight = in->right, gpUp = in->up, gpDown = in->down;
+    bool gpConfirm = in->confirm, gpBack = in->back;
+    /* Enter-games-menu animation (tile delay+grow after the
+     * slide): no games-menu input until it has finished. */
+    if (mosaicIntroPhase != MOSAIC_INTRO_NONE) return;
+    bool mosaicIdle = liveConfirm == 0 && !Live_Busy()
+        && !GameExitActive() && !GameEnterActive()
+        && !SortPanel_Active()
+        && !sidebarOpen && !sidebarExpandPending && !sidebarClosing
+        && sbWidthPhase == SB_WIDTH_IDLE && !gridLifted
+        && !statusOpen && statusT <= 0.0f
+        && !detailsOpen && detailsT <= 0.0f
+        && !HideFlip_Active();
+    SortY_Update(canNavigate && mosaicIdle,
+                 canNavigate && mosaicIdle && gameCount > 0 && GameIdx < gameCount);
+    if (liveConfirm != 0) {
+        Live_ConfirmInput(gpUp, gpDown, gpConfirm, gpBack);
+        return;
+    }
+    if (Live_Busy()) return;
+    if (GameExitActive() || GameEnterActive()) return;
+
+    if (SortPanel_Active()) {
+        SortPanel_Input(gpUp, gpDown, gpConfirm, gpBack);
+        return;
+    }
+
+    /* KEY_O only: shrink selection, then expand full menu (no Select). */
+    if (canNavigate && mosaicIdle && (IsKeyPressed(KEY_O) || padCLeft)) {
+        RequestSidebarExpand();
+        return;
+    }
+
+    if (sidebarOpen || sidebarExpandPending || sidebarClosing
+        || sbWidthPhase != SB_WIDTH_IDLE) {
+        return;
+    }
+
+    if (statusOpen || statusT > 0.0f) {
+        Status_HandleInput(gpUp, gpDown, gpBack, gpConfirm, gpLeft, gpRight);
+        return;
+    }
+
+    if (detailsOpen || detailsT > 0.0f) {
+        Details_HandleInput(gpConfirm, gpBack, gpLeft, gpRight, gpUp, gpDown);
+        return;
+    }
+
+    /* Move mode (Y tap): arrows move the lifted game; A confirms
+     * and saves, B puts it back where it was (no save); Y ignored. */
+    if (gridLifted) {
+        if (GameIdx >= gameCount) {
+            gridLifted = false;
+            gridLiftMoved = false;
+            return;
+        }
+        if (IsKeyPressed(KEY_A) || gpConfirm) {
+            gridLifted = false;
+            if (gridLiftMoved) { Order_SaveActive(); SortPanel_SetCustom(); }
+            gridLiftMoved = false;
+            return;
+        }
+        if (IsKeyPressed(KEY_B) || gpBack) {
+            /* Only the lifted game moved, so moving it back restores
+             * the order exactly. */
+            if (gridLiftFrom >= 0 && gridLiftFrom < gameCount) Grid_MoveLifted(gridLiftFrom);
+            gridLifted = false;
+            gridLiftMoved = false;
+            return;
+        }
+        int dir = GridNavPressed(gpLeft, gpRight, gpUp, gpDown);
+        if (dir >= 0) {
+            int next = GridNavigate(grid, GameIdx, gameCount, (OrderNav)dir);
+            if (next != GameIdx) Sfx_Play(SFX_NAVIGATE);
+            Grid_MoveLifted(next);
+        }
+        return;
+    }
+
+    /* Keyboard Y / gamepad Y / C-Down: hold (SortY_Update)
+     * opens the sort panel; C-Right does not. */
+
+    /* S: port status overlay. */
+    if (canNavigate && !gridLifted && IsKeyPressed(KEY_S)) {
+        Status_Open();
+        return;
+    }
+
+    bool onGame = canNavigate && gameCount > 0 && GameIdx < gameCount;
+    /* Keyboard Y is SortY_Update (hold = sort, tap = Move). */
+
+    /* Keyboard X / gamepad X / C-Up: details panel. */
+    if (onGame && (IsKeyPressed(KEY_X) || padCUp || (gp && IsGamepadButtonPressed(nsoNavPad, NSO_BTN_X)))) {
+        Details_Open();
+        return;
+    }
+
+    if (gameCount > 0) {
+        int dir = GridNavPressed(gpLeft, gpRight, gpUp, gpDown);
+        if (dir >= 0) {
+            int next = GridNavigate(grid, GameIdx, gameCount, (OrderNav)dir);
+            if (next != GameIdx) Sfx_Play(SFX_NAVIGATE);
+            GameIdx = next;
+        }
+    }
+
+    if (!overlayConsumedConfirm && liveConfirm == 0
+        && (IsKeyPressed(KEY_A) || gpConfirm)) {
+        if (gameCount > 0 && GameIdx < gameCount
+            && CoverReveal_OnConfirm(GameIdx)) {
+            /* First A on a scraped-but-unrevealed NEW tile
+             * only plays the flip; the next A opens the game. */
+        } else if (gameCount > 0 && GameIdx < gameCount) {
+            if (GameIsLaunchable(&ActiveGames()[GameIdx])) {
+                if (live.parked && !Live_IsSame(currentSystem, GameIdx)) {
+                    Sfx_Play(SFX_CLICK);
+                    liveConfirm = 1;
+                    liveConfirmSel = 0;
+                    liveConfirmGame = GameIdx;
+                    liveConfirmT = 0.0f;
+                } else {
+                    isLaunching = true;
+                    launchingGameIdx = GameIdx;
+                    currentState = LAUNCHING;
+                    GameEnter_Begin();
+                }
+            } else if (ActiveGames()[GameIdx].mednafen
+                       && ActiveGames()[GameIdx].mednafen[0]) {
+                NsoMednafenRecheck();
+                if (!NsoBundledMednafen()) {
+                    Sfx_Play(SFX_CLICK);
+                    LaunchMsg_Show(S_NO_MEDNAFEN);
+                }
+            }
+        }
+    }
+
+    if (canNavigate && (IsKeyPressed(KEY_B) || gpBack)) {
+        RequestLeaveMosaic();
+    }
+}
+
+/* The current screen, between BeginDrawing and the notices drawn over it. */
+static void DrawScreen(Font font, Color Mosaicbg, bool gridHold, bool gameOwnsScreen, bool externalResumeAfterFrame)
+{
+    if (screenSliding) {
+        SlideEffect(Mosaicbg, font);
+    } else if (currentState == SYSTEMS) {
+        if (Home_XFadeActive() || homeApplyAfterFrame || homeResumeAfterFrame) {
+            Home_DrawXFade(Home_XFadeActive() ? Home_MenuAlpha() : 0.0f);
+        } else {
+            DrawSystemMenu(0.0f);
+            if (introOpacity > 0.0f) {
+                DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(),
+                              Fade(BLACK, introOpacity));
+            }
+        }
+    } else if (currentState == SPLASH) {
+        DrawEnterTransition();
+    } else if (currentState == EMBED) {
+        const char *const text[EMBED_TXT_COUNT] = { T(S_EMB_CONTINUE), T(S_EMB_LOAD), T(S_EMB_SAVE),
+            T(S_EMB_RESTART), T(S_EMB_CRT), T(Embed_PortsetTitle()), T(S_EMB_QUIT), T(S_EMB_CLOSE), T(S_EMB_SLOT), T(S_EMB_NODATA), T(S_EMB_DATE),
+            T(S_EMB_LOADING),
+            T(S_CRT_GAMMA), T(S_CRT_MGAMMA), T(S_CRT_OVERSCAN), T(S_CRT_SAT), T(S_CRT_CURV), T(S_CRT_DIST),
+            T(S_CRT_ANGLE), T(S_CRT_ASPECT), T(S_CRT_CORNER), T(S_CRT_CSMOOTH), T(S_CRT_HALATION),
+            T(S_CRT_FILMIC), T(S_CRT_RESET) };
+        if (Embed_MenuOpacity() > 0.0f) EnsureBlurResources(GetScreenWidth(), GetScreenHeight());
+        if (Rewind_IsLocal() && Rewind_HidesGame()) ClearBackground(BLACK);   /* the rewind screen draws it */
+        else Embed_Draw(font, ActiveEmbedScreen(), text, blurShaderOk ? blurShader : (Shader){ 0 }, blurDirLoc);
+        if (Rewind_IsLocal() && Embed_MenuOpacity() <= 0.0f)
+            Rewind_Draw(font, T(S_RW_SUSPEND), T(S_RW_REWIND), T(S_RW_SELECT), T(S_RW_APPLY), T(S_RW_BACK));
+        DrawInfoBarEx(font, (Embed_CrtOpen() || Embed_PortSetOpen()) ? T(S_EMB_CRT_INFO) : T(S_SIDEBAR_INFO), Embed_MenuOpacity(), 0.0f);
+        if (gameExitPhase == GAME_EXIT_FADE || gameExitPhase == GAME_EXIT_CLOSE)
+            DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), Fade(BLACK, gameExitT));
+        if (gameEnterPhase == GAME_ENTER_START || gameEnterPhase == GAME_ENTER_FADE) {
+            float a = (gameEnterPhase == GAME_ENTER_START) ? 1.0f : (1.0f - gameEnterT);
+            DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), Fade(BLACK, a));
+        }
+    } else if (currentState == MOSAIC || currentState == LAUNCHING) {
+        if (homeResumeAfterFrame && homeUnderlay.id) {
+            Home_DrawXFade(0.0f);
+        } else
+        /* A child already owns the screen: skip the grid (the black cover
+         * plus Rewind_Draw are enough). Enter/leave still draw it when
+         * gameOwnsScreen is false. */
+        if (gameExitPhase == GAME_EXIT_CLOSE && !gameExitHandoff) {
+            ClearBackground(BLACK);
+        } else if (gameExitPhase == GAME_EXIT_CLOSE || gameExitPhase == GAME_EXIT_REVEAL) {
+            DrawMosaic(Mosaicbg, font);
+            Details_Draw(font);
+            Status_Draw(font);
+            float shrink = (gameExitPhase == GAME_EXIT_REVEAL) ? gameExitT : 0.0f;
+            Rectangle full = { 0, 0, (float)GetScreenWidth(), (float)GetScreenHeight() };
+            DrawRectangleRec(Embed_ZoomRect(SelectedCardRect(1.0f), full, 1.0f - shrink), BLACK);
+        } else if (gameEnterPhase == GAME_ENTER_GROW) {
+            DrawMosaic(Mosaicbg, font);
+            Details_Draw(font);
+            Status_Draw(font);
+            Rectangle full = { 0, 0, (float)GetScreenWidth(), (float)GetScreenHeight() };
+            DrawRectangleRec(Embed_ZoomRect(SelectedCardRect(animScales[GameIdx]), full, gameEnterT), BLACK);
+        } else if (gameEnterPhase == GAME_ENTER_START || gameEnterPhase == GAME_ENTER_FADE) {
+            ClearBackground(BLACK);
+            if (gameEnterPhase == GAME_ENTER_FADE && gameEnterFailed) {
+                DrawMosaic(Mosaicbg, font);
+                DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(),
+                              Fade(BLACK, 1.0f - gameEnterT));
+            }
+        } else if (gridHold) {
+            if (mosaicBlurHeld) {
+                /* Hide/filter re-list: keep the pre-toggle blur, not black. */
+                DrawMosaic(Mosaicbg, font);
+                Details_Draw(font);
+                Status_Draw(font);
+            } else {
+                ClearBackground(BLACK);   /* the held frame: game / black, never empty slots */
+            }
+        } else if (!gameOwnsScreen) {
+            DrawMosaic(Mosaicbg, font);
+            Details_Draw(font);
+            Status_Draw(font);
+        }
+        if (externalResumeAfterFrame)
+            Embed_DrawExternalResumeFrame(ActiveEmbedScreen());
+    }
+}
+
+/* Debug: NSO_SCREENSHOT=<path> saves a frame of the systems menu and quits. */
+static void Debug_Screenshot(void)
+{
+    const char *shot = getenv("NSO_SCREENSHOT");
+    if (shot && shot[0] && currentState == SYSTEMS && introFrames >= INTRO_FRAMES
+        && (menuBarFocus == 0 || getenv("NSO_HOME_FOCUS")
+            || (getenv("NSO_OPEN_CONTROLLERS") && menuBarFocus == MENU_BAR_CTL))) {
+        static int shotFrames = 0;
+        shotFrames++;
+        if (ctlOpen && ctlView == CTL_VIEW_BT) Ctl_BtPoll();
+        /* NSO_SCREENSHOT_FRAMES=<n>: after n frames instead (n=4: a screen mid-way through opening) */
+        const char *sfr = getenv("NSO_SCREENSHOT_FRAMES");
+        int shotAt = sfr && atoi(sfr) > 0 ? atoi(sfr)
+                   : ctlOpen && ctlView == CTL_VIEW_BT ? 8 * FPS
+                   : (ctlOpen || getenv("NSO_OPEN_UPDATES") || getenv("NSO_HOME_FOCUS")) ? 2 * FPS : 2;
+        if (shotFrames >= shotAt) {   /* a full frame is in the back buffer */
+            rlDrawRenderBatchActive();   /* what is still batched (after an offscreen pass) */
+            TakeScreenshot(shot);
+            nsoQuit = true;
+        }
+    }
+}
+
+/* Work that waits for a swapped frame: overlay handoffs of game enter / exit and the Home return. */
+static void AfterFrame_Handoffs(void)
+{
+    /* After a fully black host frame has been swapped, drop the X overlay
+     * and start shrinking the GL black rectangle into the cover. */
+    if (gameExitHandoff && gameExitPhase == GAME_EXIT_CLOSE) {
+        Embed_ExitOverlayDestroy();
+        gameExitHandoff = false;
+        gameExitPhase = GAME_EXIT_REVEAL;
+        gameExitT = 0.0f;
+        BeginMosaicEnterIntro();
+    }
+    if (gameEnterHandoff && gameEnterPhase == GAME_ENTER_START) {
+        gameEnterHandoff = false;
+        gameEnterPhase = GAME_ENTER_FADE;
+        gameEnterT = 0.0f;
+    }
+
+    Home_ParkAfterFrame();
+    if (homeApplyAfterFrame) {
+        homeApplyAfterFrame = false;
+        Home_ApplyReturn();
+        if (liveShowAfterFrame) {
+            Embed_ShowExternalWindow(live.window);
+            liveShowAfterFrame = false;
+        }
+        if (!homeResumeAfterFrame) Home_UnloadGfx();
+    }
+    if (homeResumeAfterFrame) {
+        homeResumeAfterFrame = false;
+        if (liveShowAfterFrame) {
+            Embed_ShowExternalWindow(live.window);
+            liveShowAfterFrame = false;
+        }
+        Home_UnloadGfx();
+    }
+    if (liveShowAfterFrame) {
+        Embed_ShowExternalWindow(live.window);
+        liveShowAfterFrame = false;
+    }
+}
+
+/* After the main loop: games, workers and every loaded font / texture, then the window. */
+static void App_Shutdown(Font font)
+{
+    GameEnter_Reset();
+    GameExit_Reset();
+    if (live.parked || Embed_IsActive() || NsoProcOk(gamePid)) Live_Close();
+    else Embed_Stop();
+    CoverLoader_Stop();
+    CoverSize_Stop();
+    if (NsoProcOk(repoProc)) NsoSpawnKill(repoProc);
+    if (GameSel_Busy()) GameSel_Cancel();
+    UnloadAllBoxarts();
+    if (enterLogoOk) UnloadFont(enterLogoFont);
+    if (enterTextOk) UnloadFont(enterTextFont);
+    UnloadFont(font);
+    if (hintNerdLoaded) {
+        UnloadFont(hintNerdFont);
+        hintNerdFont = (Font){ 0 };
+        hintNerdLoaded = false;
+    }
+    if (hintLetterFont.texture.id) {
+        UnloadFont(hintLetterFont);
+        hintLetterFont = (Font){ 0 };
+        hintYNerdLoaded = false;
+        hintXNerdLoaded = false;
+        hintCNerdLoaded = false;
+    }
+    if (favNerdLoaded) {
+        UnloadFont(favNerdFont);
+        favNerdFont = (Font){ 0 };
+        favNerdLoaded = false;
+        hideNerdLoaded = false;
+    }
+    if (statusNerdLoaded) {
+        UnloadFont(statusNerdFont);
+        statusNerdFont = (Font){ 0 };
+        statusNerdLoaded = false;
+    }
+    Ctl_BtStop();   /* discovery off, the BlueZ worker ended */
+    Bz_Stop();
+    if (menuBarFontLoaded) {
+        UnloadFont(menuBarFont);
+        menuBarFont = (Font){ 0 };
+        menuBarFontLoaded = false;
+    }
+    MenuBarCursorTex_Unload();
+    SysCursorTex_Unload();
+    EnterFalloff_Unload();
+    EnterGhost_Unload();
+    PadUi_Unload();
+    RetroShots_Unload();
+    UnloadBlurResources();
+    CrtGeom_Unload();
+    SortPanel_Unload();
+    SidebarIcons_Unload();
+    UnloadSystems();
+    Sfx_Shutdown();
+    CloseWindow();
+}
+
+int main(int argc, char **argv) {
+    nsoArgv = argv;
+#ifndef _WIN32
+    if (argc >= 3 && strcmp(argv[1], "--menu-launcher") == 0) {
+        return NsoMenuLauncherMain(argc - 2, argv + 2);
+    }
+    {   /* one NSO at a time (instance.h) */
+        char lockPath[256];
+        long other = 0;
+        NsoInstance_LockPath(lockPath, sizeof(lockPath));
+        if (NsoInstance_Lock(lockPath, &other) == -1) {
+            if (other > 0) fprintf(stderr, "NSO: already running (PID %ld)\n", other);
+            else fprintf(stderr, "NSO: already running\n");
+            return EXIT_SUCCESS;
+        }
+    }
+    Signals_Install();
 #endif
 #ifdef NSO_RELEASE
     AssetPack_Install();
@@ -3195,87 +3734,7 @@ int main(int argc, char **argv) {
             introOpacity = 0.0f;
         }
 
-        /* Debug: NSO_SCREENSHOT=<path> focuses the dock (download icon) after
-         * the intro fade; the capture itself happens just before EndDrawing. */
-        if (getenv("NSO_SCREENSHOT") && getenv("NSO_SCREENSHOT")[0]
-            && currentState == SYSTEMS && introFrames >= INTRO_FRAMES && menuBarFocus < 0 && !getenv("NSO_HOME_FOCUS")) {
-            menuBarFocus = 0;
-        }
-        {   /* Debug: NSO_HOME_FOCUS=<n> focuses system tile n, bar:<i> dock icon i, after the intro (home captures) */
-            static bool homeAuto = false;
-            const char *hf = getenv("NSO_HOME_FOCUS");
-            if (hf && hf[0] && !homeAuto && currentState == SYSTEMS && introFrames >= INTRO_FRAMES) {
-                homeAuto = true;
-                if (strncmp(hf, "bar:", 4) == 0) {
-                    int b = atoi(hf + 4);
-                    if (b >= 0 && b < MENU_BAR_ICON_COUNT) menuBarFocus = b;
-                } else {
-                    int n = atoi(hf);
-                    if (n >= 0 && n < SYSTEM_COUNT) { menuBarFocus = -1; currentSystem = n; }
-                }
-            }
-        }
-        {   /* Debug: NSO_OPEN_CONTROLLERS=bar focuses the dock's controller icon after the intro;
-             * 1 / grip / search / map / teach open the Controllers screen (on that view) */
-            static bool ctlAuto = false;
-            const char *oc = getenv("NSO_OPEN_CONTROLLERS");
-            if (oc && oc[0] && !ctlAuto && currentState == SYSTEMS && introFrames >= INTRO_FRAMES) {
-                ctlAuto = true;
-                menuBarFocus = MENU_BAR_CTL;
-                if (strcmp(oc, "bar") != 0) {
-                    Ctl_Open();
-                    if (strcmp(oc, "grip") == 0) { ctlView = CTL_VIEW_GRIP; ctlGripNext = 1; }
-                    else if (strcmp(oc, "search") == 0) { ctlRow = CTL_ROW_SEARCH; ctlView = CTL_VIEW_BT; Ctl_BtStart(); }
-                    else if (strcmp(oc, "map") == 0) { ctlRow = CTL_ROW_MAPPING; ctlView = CTL_VIEW_MAP; }
-                    else if (strcmp(oc, "teach") == 0) { int pads[CTL_PADS]; ctlRow = CTL_ROW_MAPPING; if (Ctl_Pads(pads) > 0) { Ctl_Rescan(); Ctl_TeachStart(pads[0]); } }
-                    /* NSO_CTL_DOWN=n: n Down presses once open (the clamp and the scrolling) */
-                    for (int n = 0, dn = getenv("NSO_CTL_DOWN") ? atoi(getenv("NSO_CTL_DOWN")) : 0; n < dn; n++)
-                        Ctl_Input(false, true, false, false, false, false);
-                }
-            }
-        }
-
-        {   /* Debug: NSO_OPEN_UPDATES=bar focuses the dock's download icon after the intro; 1 opens the Updates screen */
-            static bool updAuto = false;
-            const char *ou = getenv("NSO_OPEN_UPDATES");
-            if (ou && ou[0] && !updAuto && currentState == SYSTEMS && introFrames >= INTRO_FRAMES) {
-                updAuto = true;
-                menuBarFocus = MENU_BAR_DL;
-                if (strcmp(ou, "bar") != 0) Upd_Open();
-            }
-            /* NSO_OPEN_UPDATES=install: Update and Restart as soon as the update is found (the install test) */
-            static bool updAutoInstall = false;
-            if (ou && !strcmp(ou, "install") && updOpen && !updAutoInstall && updState == UPD_AVAILABLE) {
-                updAutoInstall = true;
-                Update_Install();
-            }
-        }
-
-        /* Debug: NSO_AUTOSELECT=<system index> enters that system after 1.5s
-         * (lets the splash be captured without a keyboard). */
-        static bool autoSelected = false;
-        const char *autoSel = getenv("NSO_AUTOSELECT");
-        if (autoSel && !autoSelected && currentState == SYSTEMS && GetTime() > 1.5) {
-            autoSelected = true;
-            int idx = atoi(autoSel);
-            if (idx >= 0 && idx < SYSTEM_COUNT) currentSystem = idx;
-            Sfx_Play(SFX_CLICK);
-            StartEnterMosaic();
-        }
-
-        /* Debug: NSO_AUTOLAUNCH=<seconds> (with NSO_AUTOSELECT) opens the grid's first game that long
-         * after start, as A does (tools/perfgate: no key presses on the user's display). */
-        static bool autoLaunched = false;
-        const char *autoLaunch = getenv("NSO_AUTOLAUNCH");
-        if (autoLaunch && !autoLaunched && currentState == MOSAIC && GetTime() > atof(autoLaunch)
-            && ActiveGameCount() > 0 && GameIsLaunchable(&ActiveGames()[0])) {
-            autoLaunched = true;
-            GameIdx = 0;
-            isLaunching = true;
-            launchingGameIdx = GameIdx;
-            currentState = LAUNCHING;
-            GameEnter_Begin();
-        }
+        Debug_EnvHooks();
 
         if (waitingForGame && NsoProcOk(gamePid)) {
             if (NsoSpawnExited(&gamePid, NULL)) {
@@ -3591,236 +4050,10 @@ int main(int argc, char **argv) {
         }
 
         if (!screenSliding && !noticeTookInput) {
-            switch (currentState) {
-                case SYSTEMS:
-                    /* KEY_END leaves NSO only from this menu (not in-game). */
-                    if (canNavigate && !Home_XFadeActive() && !Home_InGame()
-                        && IsKeyPressed(KEY_END)) {
-                        nsoQuit = true;
-                        break;
-                    }
-                    if (updOpen) {
-                        Upd_Input(IsKeyPressed(KEY_UP) || gpUp, IsKeyPressed(KEY_DOWN) || gpDown,
-                                  IsKeyPressed(KEY_A) || gpConfirm, IsKeyPressed(KEY_B) || gpBack);
-                        break;
-                    }
-                    if (ctlOpen) {
-                        Ctl_Input(IsKeyPressed(KEY_UP) || gpUp, IsKeyPressed(KEY_DOWN) || gpDown,
-                                  IsKeyPressed(KEY_LEFT) || gpLeft, IsKeyPressed(KEY_RIGHT) || gpRight,
-                                  IsKeyPressed(KEY_A) || gpConfirm, IsKeyPressed(KEY_B) || gpBack);
-                        break;
-                    }
-                    if (powerDialogOpen) {
-                        bool up = IsKeyPressed(KEY_UP) || gpUp;
-                        bool down = IsKeyPressed(KEY_DOWN) || gpDown;
-                        bool ok = IsKeyPressed(KEY_A) || gpConfirm;
-                        bool back = IsKeyPressed(KEY_B) || gpBack;
-                        if (up && powerDialogRow > 0) { powerDialogRow--; Sfx_Play(SFX_NAVIGATE); }
-                        if (down && powerDialogRow < 2) { powerDialogRow++; Sfx_Play(SFX_NAVIGATE); }
-                        if (back) { powerDialogOpen = false; Sfx_Play(SFX_CLICK); }
-                        else if (ok) {
-                            Sfx_Play(SFX_CLICK);
-                            if (powerDialogRow == 0) Power_ShutDown();
-                            else if (powerDialogRow == 1) nsoQuit = true;
-                            powerDialogOpen = false;
-                        }
-                        break;
-                    }
-                    if (canNavigate && menuBarFocus < 0 && SYSTEM_COUNT > 1) {
-                        if (IsKeyPressed(KEY_LEFT) || gpLeft) {
-                            SelectSystem(-1);
-                        }
-                        if (IsKeyPressed(KEY_RIGHT) || gpRight) {
-                            SelectSystem(1);
-                        }
-                    }
-                    if (canNavigate && menuBarFocus >= 0) {
-                        if ((IsKeyPressed(KEY_LEFT) || gpLeft) && menuBarFocus > 0) {
-                            menuBarFocus--;
-                            Sfx_Play(SFX_NAVIGATE);
-                        }
-                        if ((IsKeyPressed(KEY_RIGHT) || gpRight) && menuBarFocus < MENU_BAR_ICON_COUNT - 1) {
-                            menuBarFocus++;
-                            Sfx_Play(SFX_NAVIGATE);
-                        }
-                    }
-                    if (canNavigate && (IsKeyPressed(KEY_DOWN) || gpDown) && menuBarFocus < 0) {
-                        menuBarFocus = 0;
-                        Sfx_Play(SFX_NAVIGATE);
-                    }
-                    if (canNavigate && (IsKeyPressed(KEY_UP) || gpUp) && menuBarFocus >= 0) {
-                        menuBarFocus = -1;
-                        Sfx_Play(SFX_NAVIGATE);
-                    }
-
-                    if (canNavigate && !overlayConsumedConfirm) {
-                        bool ok = IsKeyPressed(KEY_A) || gpConfirm;
-                        bool okBar = ok;
-                        if (menuBarFocus == MENU_BAR_DL && okBar) {
-                            Upd_Open();   /* the Updates screen (upd_ui.h) */
-                            Sfx_Play(SFX_CLICK);
-                        } else if (menuBarFocus == MENU_BAR_CTL && okBar) {
-                            Ctl_Open();
-                            Sfx_Play(SFX_CLICK);
-                        } else if (menuBarFocus == MENU_BAR_PWR && okBar) {
-                            powerDialogOpen = true;
-                            powerDialogRow = 2;   /* Cancel */
-                            Sfx_Play(SFX_CLICK);
-                        } else if (menuBarFocus < 0 && ok) {
-                            HomeAnim_Press();
-                            Sfx_Play(SFX_CLICK);   /* the selection; the system's jingle follows the transition */
-                            StartEnterMosaic();
-                        }
-                    }
-                    break;
-
-                case MOSAIC: {
-                    /* Enter-games-menu animation (tile delay+grow after the
-                     * slide): no games-menu input until it has finished. */
-                    if (mosaicIntroPhase != MOSAIC_INTRO_NONE) break;
-                    bool mosaicIdle = liveConfirm == 0 && !Live_Busy()
-                        && !GameExitActive() && !GameEnterActive()
-                        && !SortPanel_Active()
-                        && !sidebarOpen && !sidebarExpandPending && !sidebarClosing
-                        && sbWidthPhase == SB_WIDTH_IDLE && !gridLifted
-                        && !statusOpen && statusT <= 0.0f
-                        && !detailsOpen && detailsT <= 0.0f
-                        && !HideFlip_Active();
-                    SortY_Update(canNavigate && mosaicIdle,
-                                 canNavigate && mosaicIdle && gameCount > 0 && GameIdx < gameCount);
-                    if (liveConfirm != 0) {
-                        Live_ConfirmInput(gpUp, gpDown, gpConfirm, gpBack);
-                        break;
-                    }
-                    if (Live_Busy()) break;
-                    if (GameExitActive() || GameEnterActive()) break;
-
-                    if (SortPanel_Active()) {
-                        SortPanel_Input(gpUp, gpDown, gpConfirm, gpBack);
-                        break;
-                    }
-
-                    /* KEY_O only: shrink selection, then expand full menu (no Select). */
-                    if (canNavigate && mosaicIdle && (IsKeyPressed(KEY_O) || padCLeft)) {
-                        RequestSidebarExpand();
-                        break;
-                    }
-
-                    if (sidebarOpen || sidebarExpandPending || sidebarClosing
-                        || sbWidthPhase != SB_WIDTH_IDLE) {
-                        break;
-                    }
-
-                    if (statusOpen || statusT > 0.0f) {
-                        Status_HandleInput(gpUp, gpDown, gpBack, gpConfirm, gpLeft, gpRight);
-                        break;
-                    }
-
-                    if (detailsOpen || detailsT > 0.0f) {
-                        Details_HandleInput(gpConfirm, gpBack, gpLeft, gpRight, gpUp, gpDown);
-                        break;
-                    }
-
-                    /* Move mode (Y tap): arrows move the lifted game; A confirms
-                     * and saves, B puts it back where it was (no save); Y ignored. */
-                    if (gridLifted) {
-                        if (GameIdx >= gameCount) {
-                            gridLifted = false;
-                            gridLiftMoved = false;
-                            break;
-                        }
-                        if (IsKeyPressed(KEY_A) || gpConfirm) {
-                            gridLifted = false;
-                            if (gridLiftMoved) { Order_SaveActive(); SortPanel_SetCustom(); }
-                            gridLiftMoved = false;
-                            break;
-                        }
-                        if (IsKeyPressed(KEY_B) || gpBack) {
-                            /* Only the lifted game moved, so moving it back restores
-                             * the order exactly. */
-                            if (gridLiftFrom >= 0 && gridLiftFrom < gameCount) Grid_MoveLifted(gridLiftFrom);
-                            gridLifted = false;
-                            gridLiftMoved = false;
-                            break;
-                        }
-                        int dir = GridNavPressed(gpLeft, gpRight, gpUp, gpDown);
-                        if (dir >= 0) {
-                            int next = GridNavigate(&grid, GameIdx, gameCount, (OrderNav)dir);
-                            if (next != GameIdx) Sfx_Play(SFX_NAVIGATE);
-                            Grid_MoveLifted(next);
-                        }
-                        break;
-                    }
-
-                    /* Keyboard Y / gamepad Y / C-Down: hold (SortY_Update)
-                     * opens the sort panel; C-Right does not. */
-
-                    /* S: port status overlay. */
-                    if (canNavigate && !gridLifted && IsKeyPressed(KEY_S)) {
-                        Status_Open();
-                        break;
-                    }
-
-                    bool onGame = canNavigate && gameCount > 0 && GameIdx < gameCount;
-                    /* Keyboard Y is SortY_Update (hold = sort, tap = Move). */
-
-                    /* Keyboard X / gamepad X / C-Up: details panel. */
-                    if (onGame && (IsKeyPressed(KEY_X) || padCUp || (gp && IsGamepadButtonPressed(nsoNavPad, NSO_BTN_X)))) {
-                        Details_Open();
-                        break;
-                    }
-
-                    if (gameCount > 0) {
-                        int dir = GridNavPressed(gpLeft, gpRight, gpUp, gpDown);
-                        if (dir >= 0) {
-                            int next = GridNavigate(&grid, GameIdx, gameCount, (OrderNav)dir);
-                            if (next != GameIdx) Sfx_Play(SFX_NAVIGATE);
-                            GameIdx = next;
-                        }
-                    }
-
-                    if (!overlayConsumedConfirm && liveConfirm == 0
-                        && (IsKeyPressed(KEY_A) || gpConfirm)) {
-                        if (gameCount > 0 && GameIdx < gameCount
-                            && CoverReveal_OnConfirm(GameIdx)) {
-                            /* First A on a scraped-but-unrevealed NEW tile
-                             * only plays the flip; the next A opens the game. */
-                        } else if (gameCount > 0 && GameIdx < gameCount) {
-                            if (GameIsLaunchable(&ActiveGames()[GameIdx])) {
-                                if (live.parked && !Live_IsSame(currentSystem, GameIdx)) {
-                                    Sfx_Play(SFX_CLICK);
-                                    liveConfirm = 1;
-                                    liveConfirmSel = 0;
-                                    liveConfirmGame = GameIdx;
-                                    liveConfirmT = 0.0f;
-                                } else {
-                                    isLaunching = true;
-                                    launchingGameIdx = GameIdx;
-                                    currentState = LAUNCHING;
-                                    GameEnter_Begin();
-                                }
-                            } else if (ActiveGames()[GameIdx].mednafen
-                                       && ActiveGames()[GameIdx].mednafen[0]) {
-                                NsoMednafenRecheck();
-                                if (!NsoBundledMednafen()) {
-                                    Sfx_Play(SFX_CLICK);
-                                    LaunchMsg_Show(S_NO_MEDNAFEN);
-                                }
-                            }
-                        }
-                    }
-
-                    if (canNavigate && (IsKeyPressed(KEY_B) || gpBack)) {
-                        RequestLeaveMosaic();
-                    }
-                    break;
-                }
-
-                case LAUNCHING:
-                case SPLASH:
-                case EMBED:   /* embed.h reads its own input */
-                    break;
-            }
+            NavInput nav = { gp, gpLeft, gpRight, gpUp, gpDown, gpConfirm, gpBack };
+            if (currentState == SYSTEMS) HandleSystemsInput(&nav, canNavigate, overlayConsumedConfirm);
+            else if (currentState == MOSAIC) HandleMosaicInput(&nav, canNavigate, overlayConsumedConfirm, gameCount, &grid);
+            /* LAUNCHING and SPLASH take no input; EMBED: embed.h reads its own. */
         }
 
         SortPanel_Play(Live_Busy() || currentState == EMBED);
@@ -3858,85 +4091,7 @@ int main(int argc, char **argv) {
 
         BeginDrawing();
 
-        if (screenSliding) {
-            SlideEffect(Mosaicbg, font);
-        } else if (currentState == SYSTEMS) {
-            if (Home_XFadeActive() || homeApplyAfterFrame || homeResumeAfterFrame) {
-                Home_DrawXFade(Home_XFadeActive() ? Home_MenuAlpha() : 0.0f);
-            } else {
-                DrawSystemMenu(0.0f);
-                if (introOpacity > 0.0f) {
-                    DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(),
-                                  Fade(BLACK, introOpacity));
-                }
-            }
-        } else if (currentState == SPLASH) {
-            DrawEnterTransition();
-        } else if (currentState == EMBED) {
-            const char *const text[EMBED_TXT_COUNT] = { T(S_EMB_CONTINUE), T(S_EMB_LOAD), T(S_EMB_SAVE),
-                T(S_EMB_RESTART), T(S_EMB_CRT), T(Embed_PortsetTitle()), T(S_EMB_QUIT), T(S_EMB_CLOSE), T(S_EMB_SLOT), T(S_EMB_NODATA), T(S_EMB_DATE),
-                T(S_EMB_LOADING),
-                T(S_CRT_GAMMA), T(S_CRT_MGAMMA), T(S_CRT_OVERSCAN), T(S_CRT_SAT), T(S_CRT_CURV), T(S_CRT_DIST),
-                T(S_CRT_ANGLE), T(S_CRT_ASPECT), T(S_CRT_CORNER), T(S_CRT_CSMOOTH), T(S_CRT_HALATION),
-                T(S_CRT_FILMIC), T(S_CRT_RESET) };
-            if (Embed_MenuOpacity() > 0.0f) EnsureBlurResources(GetScreenWidth(), GetScreenHeight());
-            if (Rewind_IsLocal() && Rewind_HidesGame()) ClearBackground(BLACK);   /* the rewind screen draws it */
-            else Embed_Draw(font, ActiveEmbedScreen(), text, blurShaderOk ? blurShader : (Shader){ 0 }, blurDirLoc);
-            if (Rewind_IsLocal() && Embed_MenuOpacity() <= 0.0f)
-                Rewind_Draw(font, T(S_RW_SUSPEND), T(S_RW_REWIND), T(S_RW_SELECT), T(S_RW_APPLY), T(S_RW_BACK));
-            DrawInfoBarEx(font, (Embed_CrtOpen() || Embed_PortSetOpen()) ? T(S_EMB_CRT_INFO) : T(S_SIDEBAR_INFO), Embed_MenuOpacity(), 0.0f);
-            if (gameExitPhase == GAME_EXIT_FADE || gameExitPhase == GAME_EXIT_CLOSE)
-                DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), Fade(BLACK, gameExitT));
-            if (gameEnterPhase == GAME_ENTER_START || gameEnterPhase == GAME_ENTER_FADE) {
-                float a = (gameEnterPhase == GAME_ENTER_START) ? 1.0f : (1.0f - gameEnterT);
-                DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), Fade(BLACK, a));
-            }
-        } else if (currentState == MOSAIC || currentState == LAUNCHING) {
-            if (homeResumeAfterFrame && homeUnderlay.id) {
-                Home_DrawXFade(0.0f);
-            } else
-            /* A child already owns the screen: skip the grid (the black cover
-             * plus Rewind_Draw are enough). Enter/leave still draw it when
-             * gameOwnsScreen is false. */
-            if (gameExitPhase == GAME_EXIT_CLOSE && !gameExitHandoff) {
-                ClearBackground(BLACK);
-            } else if (gameExitPhase == GAME_EXIT_CLOSE || gameExitPhase == GAME_EXIT_REVEAL) {
-                DrawMosaic(Mosaicbg, font);
-                Details_Draw(font);
-                Status_Draw(font);
-                float shrink = (gameExitPhase == GAME_EXIT_REVEAL) ? gameExitT : 0.0f;
-                Rectangle full = { 0, 0, (float)GetScreenWidth(), (float)GetScreenHeight() };
-                DrawRectangleRec(Embed_ZoomRect(SelectedCardRect(1.0f), full, 1.0f - shrink), BLACK);
-            } else if (gameEnterPhase == GAME_ENTER_GROW) {
-                DrawMosaic(Mosaicbg, font);
-                Details_Draw(font);
-                Status_Draw(font);
-                Rectangle full = { 0, 0, (float)GetScreenWidth(), (float)GetScreenHeight() };
-                DrawRectangleRec(Embed_ZoomRect(SelectedCardRect(animScales[GameIdx]), full, gameEnterT), BLACK);
-            } else if (gameEnterPhase == GAME_ENTER_START || gameEnterPhase == GAME_ENTER_FADE) {
-                ClearBackground(BLACK);
-                if (gameEnterPhase == GAME_ENTER_FADE && gameEnterFailed) {
-                    DrawMosaic(Mosaicbg, font);
-                    DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(),
-                                  Fade(BLACK, 1.0f - gameEnterT));
-                }
-            } else if (gridHold) {
-                if (mosaicBlurHeld) {
-                    /* Hide/filter re-list: keep the pre-toggle blur, not black. */
-                    DrawMosaic(Mosaicbg, font);
-                    Details_Draw(font);
-                    Status_Draw(font);
-                } else {
-                    ClearBackground(BLACK);   /* the held frame: game / black, never empty slots */
-                }
-            } else if (!gameOwnsScreen) {
-                DrawMosaic(Mosaicbg, font);
-                Details_Draw(font);
-                Status_Draw(font);
-            }
-            if (externalResumeAfterFrame)
-                Embed_DrawExternalResumeFrame(ActiveEmbedScreen());
-        }
+        DrawScreen(font, Mosaicbg, gridHold, gameOwnsScreen, externalResumeAfterFrame);
 
         if (Live_Busy() && currentState != EMBED && !GameExitActive() && !externalResumeAfterFrame && !externalQuitting) {
             DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), BLACK);
@@ -3947,26 +4102,7 @@ int main(int argc, char **argv) {
             PadNotice_Draw(font);
         }
 
-        {
-            const char *shot = getenv("NSO_SCREENSHOT");
-            if (shot && shot[0] && currentState == SYSTEMS && introFrames >= INTRO_FRAMES
-                && (menuBarFocus == 0 || getenv("NSO_HOME_FOCUS")
-                    || (getenv("NSO_OPEN_CONTROLLERS") && menuBarFocus == MENU_BAR_CTL))) {
-                static int shotFrames = 0;
-                shotFrames++;
-                if (ctlOpen && ctlView == CTL_VIEW_BT) Ctl_BtPoll();
-                /* NSO_SCREENSHOT_FRAMES=<n>: after n frames instead (n=4: a screen mid-way through opening) */
-                const char *sfr = getenv("NSO_SCREENSHOT_FRAMES");
-                int shotAt = sfr && atoi(sfr) > 0 ? atoi(sfr)
-                           : ctlOpen && ctlView == CTL_VIEW_BT ? 8 * FPS
-                           : (ctlOpen || getenv("NSO_OPEN_UPDATES") || getenv("NSO_HOME_FOCUS")) ? 2 * FPS : 2;
-                if (shotFrames >= shotAt) {   /* a full frame is in the back buffer */
-                    rlDrawRenderBatchActive();   /* what is still batched (after an offscreen pass) */
-                    TakeScreenshot(shot);
-                    nsoQuit = true;
-                }
-            }
-        }
+        Debug_Screenshot();
 
         EndDrawing();
 
@@ -3977,43 +4113,7 @@ int main(int argc, char **argv) {
             Sfx_Init();   /* silent until now: Sfx_Play ignores sounds that are not loaded */
         }
 
-        /* After a fully black host frame has been swapped, drop the X overlay
-         * and start shrinking the GL black rectangle into the cover. */
-        if (gameExitHandoff && gameExitPhase == GAME_EXIT_CLOSE) {
-            Embed_ExitOverlayDestroy();
-            gameExitHandoff = false;
-            gameExitPhase = GAME_EXIT_REVEAL;
-            gameExitT = 0.0f;
-            BeginMosaicEnterIntro();
-        }
-        if (gameEnterHandoff && gameEnterPhase == GAME_ENTER_START) {
-            gameEnterHandoff = false;
-            gameEnterPhase = GAME_ENTER_FADE;
-            gameEnterT = 0.0f;
-        }
-
-        Home_ParkAfterFrame();
-        if (homeApplyAfterFrame) {
-            homeApplyAfterFrame = false;
-            Home_ApplyReturn();
-            if (liveShowAfterFrame) {
-                Embed_ShowExternalWindow(live.window);
-                liveShowAfterFrame = false;
-            }
-            if (!homeResumeAfterFrame) Home_UnloadGfx();
-        }
-        if (homeResumeAfterFrame) {
-            homeResumeAfterFrame = false;
-            if (liveShowAfterFrame) {
-                Embed_ShowExternalWindow(live.window);
-                liveShowAfterFrame = false;
-            }
-            Home_UnloadGfx();
-        }
-        if (liveShowAfterFrame) {
-            Embed_ShowExternalWindow(live.window);
-            liveShowAfterFrame = false;
-        }
+        AfterFrame_Handoffs();
         if (externalResumeAfterFrame) {
             Embed_ExternalSetChildVisible(true);
             Embed_Stop();
@@ -4021,61 +4121,7 @@ int main(int argc, char **argv) {
         }
     }
 
-    GameEnter_Reset();
-    GameExit_Reset();
-    if (live.parked || Embed_IsActive() || NsoProcOk(gamePid)) Live_Close();
-    else Embed_Stop();
-    CoverLoader_Stop();
-    CoverSize_Stop();
-    if (NsoProcOk(repoProc)) NsoSpawnKill(repoProc);
-    if (GameSel_Busy()) GameSel_Cancel();
-    UnloadAllBoxarts();
-    if (enterLogoOk) UnloadFont(enterLogoFont);
-    if (enterTextOk) UnloadFont(enterTextFont);
-    UnloadFont(font);
-    if (hintNerdLoaded) {
-        UnloadFont(hintNerdFont);
-        hintNerdFont = (Font){ 0 };
-        hintNerdLoaded = false;
-    }
-    if (hintLetterFont.texture.id) {
-        UnloadFont(hintLetterFont);
-        hintLetterFont = (Font){ 0 };
-        hintYNerdLoaded = false;
-        hintXNerdLoaded = false;
-        hintCNerdLoaded = false;
-    }
-    if (favNerdLoaded) {
-        UnloadFont(favNerdFont);
-        favNerdFont = (Font){ 0 };
-        favNerdLoaded = false;
-        hideNerdLoaded = false;
-    }
-    if (statusNerdLoaded) {
-        UnloadFont(statusNerdFont);
-        statusNerdFont = (Font){ 0 };
-        statusNerdLoaded = false;
-    }
-    Ctl_BtStop();   /* discovery off, the BlueZ worker ended */
-    Bz_Stop();
-    if (menuBarFontLoaded) {
-        UnloadFont(menuBarFont);
-        menuBarFont = (Font){ 0 };
-        menuBarFontLoaded = false;
-    }
-    MenuBarCursorTex_Unload();
-    SysCursorTex_Unload();
-    EnterFalloff_Unload();
-    EnterGhost_Unload();
-    PadUi_Unload();
-    RetroShots_Unload();
-    UnloadBlurResources();
-    CrtGeom_Unload();
-    SortPanel_Unload();
-    SidebarIcons_Unload();
-    UnloadSystems();
-    Sfx_Shutdown();
-    CloseWindow();
+    App_Shutdown(font);
 
 #ifndef _WIN32
     if (nsoRestart && nsoSelfPath[0] && nsoArgv) {   /* updated: start the new binary */
