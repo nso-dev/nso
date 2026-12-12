@@ -15,6 +15,9 @@ typedef enum {
     SFX_NES,
     SFX_GAME_OPEN,     /* opening a game from the grid */
     SFX_REWIND_OPEN,   /* opening the rewind / fast-forward screen */
+    SFX_MENU_OPEN,     /* Switch Online Suspend Menu: opening (sliced from the reference clip; not wired over audio.ogg) */
+    SFX_MENU_TICK,     /* Suspend Menu: moving the focus (list, slots, sub-screens) */
+    SFX_MENU_ENTER,    /* Suspend Menu: stepping into the slot list */
     SFX_COUNT
 } SfxId;
 
@@ -56,6 +59,9 @@ void Sfx_Init(void)
         [SFX_NES]      = "assets/sounds/nes_open.wav",
         [SFX_GAME_OPEN]   = "assets/sounds/game_open.ogg",
         [SFX_REWIND_OPEN] = "assets/sounds/rewind_open.ogg",
+        [SFX_MENU_OPEN]   = "assets/sounds/menu_open.wav",
+        [SFX_MENU_TICK]   = "assets/sounds/menu_tick.wav",
+        [SFX_MENU_ENTER]  = "assets/sounds/menu_enter.wav",
     };
 
     if (!IsAudioDeviceReady()) {
