@@ -13,6 +13,8 @@ typedef enum {
     SFX_AUDIO,
     SFX_SNES,
     SFX_NES,
+    SFX_GAME_OPEN,     /* opening a game from the grid */
+    SFX_REWIND_OPEN,   /* opening the rewind / fast-forward screen */
     SFX_COUNT
 } SfxId;
 
@@ -52,6 +54,8 @@ void Sfx_Init(void)
         [SFX_AUDIO]    = "assets/sounds/audio.ogg",
         [SFX_SNES]     = "assets/sounds/snes_open.wav",
         [SFX_NES]      = "assets/sounds/nes_open.wav",
+        [SFX_GAME_OPEN]   = "assets/sounds/game_open.ogg",
+        [SFX_REWIND_OPEN] = "assets/sounds/rewind_open.ogg",
     };
 
     if (!IsAudioDeviceReady()) {

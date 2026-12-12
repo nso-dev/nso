@@ -443,6 +443,7 @@ void Rewind_Frame(float dt, bool inGame, bool zl, bool zr, bool padA, bool padB)
             if (rw.gestBoth) rw.menuTap = true;
             else if (rw.gestDir && Rewind_CanPause() && rw.shm->enabled) {
                 rw.open = true;
+                Sfx_Play(SFX_REWIND_OPEN);
                 rw.run = 0;
                 rw.applyState = 0;
                 rw.off = 0;

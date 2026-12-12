@@ -1943,10 +1943,10 @@ static void Live_ConfirmInput(bool gpUp, bool gpDown, bool gpConfirm, bool gpBac
         return;
     }
     if (IsKeyPressed(KEY_A) || gpConfirm) {
-        Sfx_Play(SFX_CLICK);
         if (liveConfirmSel == 0) {
             /* Yes: play the same opening animation; the parked game is closed
-             * behind full black in GameEnter_StartGame, then the new one launches. */
+             * behind full black in GameEnter_StartGame, then the new one launches.
+             * The opening sound plays there (GameEnter_Begin) instead of the click. */
             int next = liveConfirmGame;
             liveConfirm = 0;
             liveConfirmT = 0.0f;
@@ -1956,9 +1956,12 @@ static void Live_ConfirmInput(bool gpUp, bool gpDown, bool gpConfirm, bool gpBac
                 GameIdx = next;
                 currentState = LAUNCHING;
                 GameEnter_Begin();
+            } else {
+                Sfx_Play(SFX_CLICK);
             }
         } else {
             liveConfirm = 0;
+            Sfx_Play(SFX_CLICK);
         }
     }
 }
@@ -8210,6 +8213,7 @@ static void GameEnter_Reset(void)
 
 static void GameEnter_Begin(void)
 {
+    Sfx_Play(SFX_GAME_OPEN);
     gameEnterPhase = GAME_ENTER_GROW;
     gameEnterT = 0.0f;
     gameEnterStarted = false;
@@ -10394,8 +10398,8 @@ int main(int argc, char **argv) {
                              * only plays the flip; the next A opens the game. */
                         } else if (gameCount > 0 && GameIdx < gameCount) {
                             if (GameIsLaunchable(&ActiveGames()[GameIdx])) {
-                                Sfx_Play(SFX_CLICK);
                                 if (live.parked && !Live_IsSame(currentSystem, GameIdx)) {
+                                    Sfx_Play(SFX_CLICK);
                                     liveConfirm = 1;
                                     liveConfirmSel = 0;
                                     liveConfirmGame = GameIdx;

@@ -214,7 +214,8 @@ static void build_assets_pack(void)
         "assets/data/snes-titles.txt", "assets/data/gamecube-titles.txt", "assets/data/megadrive-titles.txt",
         "assets/sounds/navigate.ogg", "assets/sounds/click.ogg", "assets/sounds/pluck.ogg",
         "assets/sounds/coin.ogg", "assets/sounds/audio.ogg", "assets/sounds/snes_open.wav",
-        "assets/sounds/nes_open.wav", "shaders/crtgeom.glsl", NULL
+        "assets/sounds/nes_open.wav", "assets/sounds/game_open.ogg", "assets/sounds/rewind_open.ogg",
+        "shaders/crtgeom.glsl", NULL
     };
     Cstr output = "build-release/assets.pack";
     Cstr_Array args = cstr_array_make("python3", "tools/pack-assets.py", output, NULL);
