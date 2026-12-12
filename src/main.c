@@ -206,7 +206,7 @@ static int currentSystem = 0;
 
 /* Systems menu: plain gray backdrop, cards in a centred W/2 x H/2 box. */
 static const Color MENU_BG = { 28, 28, 28, 255 };
-static const float MENU_CARD_ROUNDNESS = 0.13f;   /* Switch 2 tiles: ~6.5% corner radius */
+static const float MENU_CARD_ROUNDNESS = 0.10f;
 
 typedef struct {
     int screenW;
@@ -2927,8 +2927,8 @@ static void DrawSystemMenuHud(float offsetX, float sw, float sh)
     SysStatus st;
     float x, gapTw, gapWp, gapPb, iconWifi, iconBat;
     char percent[8];
-    Vector2 timeM, pctM, optM, startM, aM, plusM;
-    float iconHint, midBot, startX, aX, optX, plusX, plusH, aH0, aSize;
+    Vector2 timeM, pctM, optM, startM, aM;
+    float iconHint, midBot, startX, aX, optX, plusH, aH0, aSize;
     float bodyCx, bodyBot;
 
     SysStatus_Poll(&st, GetTime());
@@ -2970,7 +2970,7 @@ static void DrawSystemMenuHud(float offsetX, float sw, float sh)
     }
     StatusDrawText(textFont, st.time, x - timeM.x, midTop, fs, STATUS_INK);
 
-    /* Bottom right: (circle-plus) Options   (🅐) Start — no key binds.
+    /* Bottom right: Options   (🅐) Start — no key binds.
      * A is the same 🅐 glyph as the games-menu legend, scaled so its ink
      * height and vertical alignment match nf-fa-circle_plus. */
     midBot = sh - 61.0f * k;
@@ -2983,8 +2983,6 @@ static void DrawSystemMenuHud(float offsetX, float sw, float sh)
     aH0 = StatusGlyphInkH(textFont, STATUS_A_GLYPH, iconHint);
     aSize = (aH0 > 0.1f && plusH > 0.1f) ? iconHint * (plusH / aH0) : iconHint;
     aM = StatusMeasureCp(textFont, STATUS_A_GLYPH, aSize);
-    plusM = statusNerdLoaded ? StatusMeasureCp(statusNerdFont, STATUS_NERD_CIRCLE_PLUS, iconHint)
-                             : (Vector2){ 0 };
     if (menuBarFocus >= 0) {
         Vector2 okM = MeasureTextEx(textFont, "OK", fs, 0.0f);
         float okX = sw - 97.0f * k - okM.x;
@@ -2995,10 +2993,6 @@ static void DrawSystemMenuHud(float offsetX, float sw, float sh)
         startX = sw - 97.0f * k - startM.x;
         aX = startX - 15.0f * k - aM.x;
         optX = aX - 43.0f * k - optM.x;
-        plusX = optX - 16.0f * k - plusM.x;
-        if (statusNerdLoaded)
-            StatusDrawCpMatched(statusNerdFont, STATUS_NERD_CIRCLE_PLUS, plusX, midBot,
-                                iconHint, plusH, STATUS_INK);
         StatusDrawText(textFont, "Options", optX, midBot, fs, STATUS_INK);
         StatusDrawCpMatched(textFont, STATUS_A_GLYPH, aX, midBot, aSize, plusH, STATUS_INK);
         StatusDrawText(textFont, "Start", startX, midBot, fs, STATUS_INK);
@@ -3029,7 +3023,7 @@ static const float MENU_BAR_CIRCLE_GAP = 20.0f;  /* gap between cursor circles, 
 static const float MENU_BAR_SCALE = 0.85f;
 
 /* Home motion (Switch 2): the tile ring glides between tiles, the focused tile lifts a little and
- * dips on A, its name fades/slides in above it, the dock cursor glides between icons and scales in
+ * dips on A, the dock cursor glides between icons and scales in
  * when focus moves down from the row, and the Power dialog zooms in/out. Input never waits on these. */
 static const float SYS_RING_GLIDE_SEC = 0.13f;
 static const float SYS_FOCUS_LIFT     = 0.025f;   /* focused tile scale: 1 + this */
@@ -3044,8 +3038,6 @@ static float sysRingI, sysRingFrom, sysRingTo, sysRingT = 1.0f;
 static bool sysRingInited;
 static float sysFocus[sizeof(systems) / sizeof(systems[0])];
 static float sysPressT = 1.0f;
-static int sysTitleIdx = -1;
-static float sysTitleT = 1.0f;
 static float sysRowFocusA = 1.0f;     /* 1 = the row has focus (ring + title shown) */
 static float barFocusA = 0.0f;        /* 1 = the dock has focus */
 static float barCurI, barCurFrom, barCurTo, barCurT = 1.0f;
@@ -3079,15 +3071,12 @@ static void HomeAnim_Update(float dt)
     if (!sysRingInited) {
         sysRingI = sysRingFrom = sysRingTo = (float)currentSystem;
         sysRingT = 1.0f;
-        sysTitleIdx = currentSystem;
         sysRingInited = true;
     }
     HomeGlide(&sysRingI, &sysRingFrom, &sysRingTo, &sysRingT, (float)currentSystem, SYS_RING_GLIDE_SEC, dt);
     for (int i = 0; i < SYSTEM_COUNT; i++)
         HomeApproach(&sysFocus[i], (row && i == currentSystem) ? 1.0f : 0.0f, 0.14f, dt);
     if (sysPressT < 1.0f) { sysPressT += dt / SYS_PRESS_SEC; if (sysPressT > 1.0f) sysPressT = 1.0f; }
-    if (sysTitleIdx != currentSystem) { sysTitleIdx = currentSystem; sysTitleT = 0.0f; }
-    if (sysTitleT < 1.0f) { sysTitleT += dt / HOME_TITLE_SEC; if (sysTitleT > 1.0f) sysTitleT = 1.0f; }
     HomeApproach(&sysRowFocusA, row ? 1.0f : 0.0f, HOME_FOCUS_SWAP_SEC, dt);
     HomeApproach(&barFocusA, row ? 0.0f : 1.0f, HOME_FOCUS_SWAP_SEC, dt);
     if (!row) {
@@ -3285,13 +3274,12 @@ static void DrawSystemMenu(float offsetX) {
     float gap = L.gap, card = L.card, pitch = card + gap;
     float x0 = offsetX + L.x0, y = L.y;
     float r = card * MENU_CARD_ROUNDNESS * 0.5f; /* corner radius in px */
-    float k = StatusHudK(sw, sh);
 
     /* Empty slots fill the rest of the row, as on the Switch 2 home. */
     for (int i = SYSTEM_COUNT; i < SYSTEM_COUNT + 16; i++) {
         float x = x0 + (float)i * pitch;
         if (x >= offsetX + sw) break;
-        DrawRectangleRounded((Rectangle){ x, y, card, card }, MENU_CARD_ROUNDNESS, 32, SYS_SLOT_EMPTY);
+        DrawRectangleRounded((Rectangle){ x, y, card, card }, MENU_CARD_ROUNDNESS, 16, SYS_SLOT_EMPTY);
     }
     for (int i = 0; i < SYSTEM_COUNT; i++) {
         float s = SystemTileScale(i), c = card * s;
@@ -3306,17 +3294,6 @@ static void DrawSystemMenu(float offsetX) {
         float ringX = x0 + sysRingI * pitch;
         MenuSelectRingParams(card, &gapT, &ringT);
         DrawMenuSelectRing((Rectangle){ ringX, y, card, card }, r, gapT, ringT, s * (0.97f + 0.03f * a), a);
-
-        /* The focused system's name floats above it, left-aligned with the ring, kept on screen. */
-        if (slotFont.texture.id != 0 && systems[currentSystem].platform->name) {
-            const char *name = systems[currentSystem].platform->name;
-            float u = HomeEaseOut(sysTitleT), tfs = 36.0f * k;
-            Vector2 m = MeasureTextEx(slotFont, name, tfs, 0.0f);
-            float tx = ringX - (card * s - card) * 0.5f;
-            float ty = y - (card * s - card) * 0.5f - gapT - ringT - 10.0f * k - m.y + (1.0f - u) * 8.0f * k;
-            tx = fminf(fmaxf(tx, offsetX + 24.0f * k), offsetX + sw - 24.0f * k - m.x);
-            DrawTextEx(slotFont, name, (Vector2){ tx, ty }, tfs, 0.0f, Fade(MENU_BAR_LABEL_COL, u * a));
-        }
     }
 
     DrawSystemMenuBar(offsetX, sw, sh, L);
@@ -8620,7 +8597,7 @@ static bool EnterFalloff_Ensure(void)
 static void DrawSystemTileBody(const PlatformEntry *p, Rectangle dst, float r)
 {
     Color bg = (p && p->texture.id != 0) ? p->bg : GetColor(0x3A3A3AFF);
-    DrawRectangleRounded(dst, MENU_CARD_ROUNDNESS, 32, bg);
+    DrawRectangleRounded(dst, MENU_CARD_ROUNDNESS, 16, bg);
     if (p && p->texture.id == 0 && slotFont.texture.id != 0 && p->name) {
         float fs = dst.width * 0.16f;
         Vector2 m = MeasureTextEx(slotFont, p->name, fs, 1.0f);
