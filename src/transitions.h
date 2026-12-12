@@ -244,7 +244,7 @@ static void System_Prepare(int s)
 
 
 static void StartEnterMosaic(void) {
-    if (trans.sliding || scrapeBusy) { home.enterGame = -1; return; }
+    if (trans.sliding || scrape.busy) { home.enterGame = -1; return; }
 
     System_Prepare(currentSystem);
 
@@ -273,9 +273,9 @@ static void StartEnterMosaic(void) {
     CoverLoader_Start();
 
     /* Rail visible under system art as the mosaic is revealed. */
-    sidebarOpen = false;
-    sidebarWidth = SidebarRailWidth();
-    targetSidebarWidth = sidebarWidth;
+    sidebar.open = false;
+    sidebar.width = SidebarRailWidth();
+    sidebar.targetWidth = sidebar.width;
     gearSpinAngle = 0.0f;
 
     /* Hide info bars under the slide; intro starts when slide completes. */
@@ -833,12 +833,12 @@ static void SlideEffect(Color mosaicBg, Font font)
                     powerDialogOpen = false;
                     if (ctlOpen) Ctl_Close();
                     if (updOpen) Upd_Close();
-                    sidebarExpandPending = false;
-                    sidebarOpen = false;
-                    sidebarClosing = false;
+                    sidebar.expandPending = false;
+                    sidebar.open = false;
+                    sidebar.closing = false;
                     sbWidthPhase = SB_WIDTH_IDLE;
-                    sidebarWidth = 0.0f;
-                    targetSidebarWidth = 0.0f;
+                    sidebar.width = 0.0f;
+                    sidebar.targetWidth = 0.0f;
                     gearSpinAngle = 0.0f;
                     mosaicIntroPhase = MOSAIC_INTRO_NONE;
                     mosaicExitPhase = MOSAIC_EXIT_NONE;
@@ -882,12 +882,12 @@ static void SlideEffect(Color mosaicBg, Font font)
 
 /* Start the leave fade-through only (after info out + shrink). */
 static void BeginLeaveMosaicSlide(void) {
-    sidebarExpandPending = false;
-    sidebarOpen = false;
-    sidebarClosing = false;
+    sidebar.expandPending = false;
+    sidebar.open = false;
+    sidebar.closing = false;
     sbWidthPhase = SB_WIDTH_IDLE;
     sbWidthRest = 0.0f;
-    targetSidebarWidth = 0.0f;
+    sidebar.targetWidth = 0.0f;
     gearSpinAngle = 0.0f;
     mosaicIntroPhase = MOSAIC_INTRO_NONE;
     mosaicExitPhase = MOSAIC_EXIT_NONE;
@@ -910,7 +910,7 @@ static void RequestLeaveMosaic(void) {
     if (trans.sliding || mosaicExitPhase != MOSAIC_EXIT_NONE) {
         return;
     }
-    if (sidebarOpen || sidebarExpandPending || sidebarClosing
+    if (sidebar.open || sidebar.expandPending || sidebar.closing
         || sbWidthPhase != SB_WIDTH_IDLE) {
         return;
     }

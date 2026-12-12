@@ -11,6 +11,7 @@
  * Two Players and Play online show a short Coming soon toast. ---- */
 typedef enum { SB_ITEM_SINGLE = 0, SB_ITEM_TOGETHER, SB_ITEM_ONLINE, SB_ITEM_SETTINGS,
                SB_ITEM_COUNT } SidebarItem;
+static_assert(SB_ITEM_SINGLE == 0, "sidebar.item starts zeroed");
 enum { SB_SET_VER_NA = 0, SB_SET_VER_NA_EU, SB_SET_RUMBLE, SB_SET_CONTROLS, SB_SET_CRTGEOM,
        SB_SET_PAD,
        SB_SET_COUNT };   /* PAD: the controller screen (NES/SNES/N64/GameCube);
@@ -145,9 +146,6 @@ static int SetRowLast(void) {
     return SysIdIsRetro(systems[currentSystem].platform->id) ? SB_SET_CONTROLS : SB_SET_CRTGEOM;
 }
 
-static int sidebarItem = SB_ITEM_SINGLE;
-static bool sidebarPanelFocus = false;   /* Settings: focus in the right panel */
-static int sidebarSetRow = 0;
 /* One-shot icon animation per item; selection changes animate only the new
  * item, while opening or confirming can replay the current item. */
 static double sbAnimStart[SB_ITEM_COUNT] = { -100.0, -100.0, -100.0, -100.0 };
@@ -172,8 +170,8 @@ static void SidebarAnim_Play(int item, int dir) {
 #define SB_SFX_ACCEPT SFX_CLICK
 
 static void Sidebar_Select(int item) {
-    if (item == sidebarItem) return;
-    sidebarItem = item;
+    if (item == sidebar.item) return;
+    sidebar.item = item;
     SidebarAnim_Play(item, +1);
     Sfx_Play(SB_SFX_MOVE);
 }
@@ -506,7 +504,7 @@ static void SidebarPanelRetro_Draw(Font font, Color red) {
     float bh = sh * 0.069f;
     for (int k = 0; k < 3; k++) {
         float y = sh * rowY[k];
-        bool cur = (k == sidebarSetRow);
+        bool cur = (k == sidebar.setRow);
         Rectangle box = { bx, y - bh * 0.5f, bw * 0.99f, bh };
         if (cur) DrawRectangleRec(box, curFill);
         else DrawRectangleLinesEx(box, th * 0.6f, WHITE);
@@ -524,7 +522,7 @@ static void SidebarPanelRetro_Draw(Font font, Color red) {
 
     /* Control Display: one checkbox row (same box as the N64 panel). */
     float y = sh * 0.844f;
-    bool cur = (sidebarSetRow == SB_SET_CONTROLS);
+    bool cur = (sidebar.setRow == SB_SET_CONTROLS);
     Rectangle box = { bx, y - bh * 0.5f, bw * 0.99f, bh };
     if (cur) DrawRectangleRec(box, curFill);
     else DrawRectangleLinesEx(box, th * 0.6f, WHITE);
@@ -540,7 +538,7 @@ static void SidebarPanelRetro_Draw(Font font, Color red) {
 
     if (SysHasPad(currentSystem)) {
         float phy = sh * 0.900f, py = sh * 0.958f;
-        bool pcur = (sidebarSetRow == SB_SET_PAD);
+        bool pcur = (sidebar.setRow == SB_SET_PAD);
         Rectangle pbox = { bx, py - bh * 0.5f, bw * 0.99f, bh };
         DrawFitText(font, T(S_PC_HEAD), (Vector2){ hx, phy }, hsize, sw - hx, WHITE);
         if (pcur) DrawRectangleRec(pbox, curFill);
@@ -571,7 +569,7 @@ static void SidebarPanel_Draw(Font font, Color red) {
     }
     for (int k = 0; k <= SB_SET_CONTROLS; k++) {
         float y = sh * rows[k].y;
-        bool cur = (k == sidebarSetRow);
+        bool cur = (k == sidebar.setRow);
         Rectangle box = { bx, y - bh * 0.5f, bw, bh };
         if (cur) DrawRectangleRec(box, WHITE);
         else DrawRectangleLinesEx(box, th, WHITE);
@@ -601,7 +599,7 @@ static void SidebarPanel_Draw(Font font, Color red) {
     }
     {   /* Game Screen: CRT Geometry (N64 / GameCube games drawn by NSO; the others keep their window) */
         float hy = 0.828f, y = sh * 0.880f, r = sh * 0.016f;
-        bool cur = (sidebarSetRow == SB_SET_CRTGEOM);
+        bool cur = (sidebar.setRow == SB_SET_CRTGEOM);
         DrawFitText(font, T(S_SET_SCREEN), (Vector2){ hx, sh * hy }, hsize, sw - hx, WHITE);
         Rectangle box = { bx, y - bh * 0.5f, bw, bh };
         Rectangle cb = { cx - r, y - r, r * 2.0f, r * 2.0f };
@@ -618,7 +616,7 @@ static void SidebarPanel_Draw(Font font, Color red) {
     }
     if (SysHasPad(currentSystem)) {
         float hy = 0.928f, y = sh * 0.978f, r = sh * 0.016f;
-        bool cur = (sidebarSetRow == SB_SET_PAD);
+        bool cur = (sidebar.setRow == SB_SET_PAD);
         DrawFitText(font, T(S_PC_HEAD), (Vector2){ hx, sh * hy }, hsize, sw - hx, WHITE);
         Rectangle box = { bx, y - bh * 0.5f, bw, bh };
         if (cur) DrawRectangleRec(box, WHITE);

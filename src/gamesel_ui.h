@@ -297,14 +297,14 @@ static void GameSel_Start(void) {
     int checked = Gs_Checked(gsRows, gsCount);
     bool group = gsWikiMode && checked == 0 && gsCount > 0;
     if (gsCoverOnly) {
-        if (scrapeBusy || checked == 0) return;
+        if (scrape.busy || checked == 0) return;
         Msg_Clear(&gsMsg);
-        for (int i = 0; i < MAX_GAMES; i++) scrapeOnly[i] = false;
-        scrapeListCount = 0;
+        for (int i = 0; i < MAX_GAMES; i++) scrape.only[i] = false;
+        scrape.listCount = 0;
         bool any = false;
         for (int i = 0; i < gsCount; i++)
             if (gsRows[i].on && gsRows[i].game >= 0 && gsRows[i].game < MAX_GAMES) {
-                scrapeOnly[gsRows[i].game] = true;
+                scrape.only[gsRows[i].game] = true;
                 any = true;
             }
         gsCoverRun = false;
@@ -312,43 +312,43 @@ static void GameSel_Start(void) {
             char cfgDir[2112];
             snprintf(cfgDir, sizeof(cfgDir), "%s/config", GetBaseDirectory());
             MakeDirectory(cfgDir);
-            scrapeOnlyOn = true;
+            scrape.onlyOn = true;
             ScrapeMenu_Start(0);
-            gsCoverRun = scrapeBusy;
-            if (!gsCoverRun) { scrapeOnlyOn = false; }
+            gsCoverRun = scrape.busy;
+            if (!gsCoverRun) { scrape.onlyOn = false; }
         }
         if (!gsCoverRun) GameSel_FinishCovers();
         gsWasRunning = true;
         return;
     }
-    if (Gs_Running(gsRows, gsCount) || scrapeBusy || (checked == 0 && !group)) return;
+    if (Gs_Running(gsRows, gsCount) || scrape.busy || (checked == 0 && !group)) return;
     if (!group) Gs_Start(gsRows, gsCount);
     else {
         for (int i = 0; i < gsCount; i++) gsRows[i].st = GS_COVER;
     }
     Msg_Clear(&gsMsg);
-    for (int i = 0; i < MAX_GAMES; i++) scrapeOnly[i] = false;
-    scrapeListCount = 0;
+    for (int i = 0; i < MAX_GAMES; i++) scrape.only[i] = false;
+    scrape.listCount = 0;
     bool any = false;
     if (gsWikiMode) {
-        for (int i = 0; i < gsCount && scrapeListCount < SYSLIST_MAX; i++) {
+        for (int i = 0; i < gsCount && scrape.listCount < SYSLIST_MAX; i++) {
             const SysListGame *g;
             if (!group && !gsRows[i].on) continue;
             if (gsWikiOf[i] < 0 || gsWikiOf[i] >= gsWikiN) continue;
             g = &gsWiki[gsWikiOf[i]];
-            snprintf(scrapeListTitle[scrapeListCount], sizeof(scrapeListTitle[0]), "%s", g->title);
-            snprintf(scrapeListAlias[scrapeListCount], sizeof(scrapeListAlias[0]), "%s", g->alias);
-            snprintf(scrapeListFile[scrapeListCount], sizeof(scrapeListFile[0]), "%s",
+            snprintf(scrape.listTitle[scrape.listCount], sizeof(scrape.listTitle[0]), "%s", g->title);
+            snprintf(scrape.listAlias[scrape.listCount], sizeof(scrape.listAlias[0]), "%s", g->alias);
+            snprintf(scrape.listFile[scrape.listCount], sizeof(scrape.listFile[0]), "%s",
                      SysList_Boxart(g, gsRegion));
-            GameSel_CoverDest(g, gsRows[i].game, scrapeListDest[scrapeListCount],
-                              sizeof(scrapeListDest[0]));
-            scrapeListCount++;
+            GameSel_CoverDest(g, gsRows[i].game, scrape.listDest[scrape.listCount],
+                              sizeof(scrape.listDest[0]));
+            scrape.listCount++;
             any = true;
         }
     } else {
         for (int i = 0; i < gsCount; i++)
             if (gsRows[i].on && gsRows[i].game >= 0 && gsRows[i].game < MAX_GAMES) {
-                scrapeOnly[gsRows[i].game] = true;
+                scrape.only[gsRows[i].game] = true;
                 any = true;
             }
     }
@@ -357,10 +357,10 @@ static void GameSel_Start(void) {
         char cfgDir[2112];   /* the dates file goes there */
         snprintf(cfgDir, sizeof(cfgDir), "%s/config", GetBaseDirectory());
         MakeDirectory(cfgDir);
-        scrapeOnlyOn = !gsWikiMode;
+        scrape.onlyOn = !gsWikiMode;
         ScrapeMenu_Start(0);
-        gsCoverRun = scrapeBusy;
-        if (!gsCoverRun) { scrapeOnlyOn = false; scrapeListCount = 0; }
+        gsCoverRun = scrape.busy;
+        if (!gsCoverRun) { scrape.onlyOn = false; scrape.listCount = 0; }
     }
     if (!gsCoverRun) GameSel_FinishCovers();
     gsWasRunning = true;
@@ -387,9 +387,9 @@ static void GameSel_Poll(void) {
             if (gsRows[r].st == GS_READY) GameSel_Configure(r);
         }
     }
-    if (gsCoverRun && !scrapeBusy) {
+    if (gsCoverRun && !scrape.busy) {
         gsCoverRun = false;
-        scrapeOnlyOn = false;
+        scrape.onlyOn = false;
         GameSel_FinishCovers();
     }
     for (int r; (r = Gs_NextFetch(gsRows, gsCount, GS_FETCH_PARALLEL)) >= 0;) {
@@ -574,7 +574,7 @@ static void GameSel_DrawInCard(Font font, Rectangle area, Color ink, Color meta,
     }
     {
         char status[192] = "";
-        if (gsCoverRun) Msg_Format(&scrapeMsg, status, sizeof(status));
+        if (gsCoverRun) Msg_Format(&scrape.msg, status, sizeof(status));
         else Msg_Format(&gsMsg, status, sizeof(status));
         if (status[0])
             DrawFitText(font, status, (Vector2){ hx, area.y + area.height - sh * 0.028f },

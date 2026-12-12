@@ -56,20 +56,20 @@ static void Home_DismissOverlays(void)
     if (padOpen) PadUi_Close();
     if (GameSel_Busy()) GameSel_Cancel();
     gsOpen = false;
-    if (scrapeBusy) ScrapeMenu_Cancel();
+    if (scrape.busy) ScrapeMenu_Cancel();
     if (detailsOpen) Details_Close();
     HideFlip_Finish();
     if (statusOpen) Status_Close();
     if (SortPanel_Active()) SortPanel_Close();
-    sidebarExpandPending = false;
-    sidebarClosing = false;
-    sidebarOpen = false;
-    sidebarPanelFocus = false;
+    sidebar.expandPending = false;
+    sidebar.closing = false;
+    sidebar.open = false;
+    sidebar.panelFocus = false;
     sbWidthPhase = SB_WIDTH_IDLE;
     {
         float rail = SidebarRailWidth();
-        sidebarWidth = rail;
-        targetSidebarWidth = rail;
+        sidebar.width = rail;
+        sidebar.targetWidth = rail;
     }
     mosaicExitPhase = MOSAIC_EXIT_NONE;
     powerDialogOpen = false;
@@ -100,12 +100,12 @@ static void Home_SaveReturn(void)
     if (statusOpen) { home.returnTo = HOME_RET_STATUS; return; }
     if (SortPanel_Active()) { home.returnTo = HOME_RET_SORT; return; }
     if (gridLifted) { home.returnTo = HOME_RET_LIFT; return; }
-    if (sidebarOpen || sidebarExpandPending || sidebarClosing || sidebarPanelFocus
-        || padOpen || gsOpen || GameSel_Busy() || scrapeBusy) {
+    if (sidebar.open || sidebar.expandPending || sidebar.closing || sidebar.panelFocus
+        || padOpen || gsOpen || GameSel_Busy() || scrape.busy) {
         home.returnTo = HOME_RET_SIDEBAR;
-        home.retSidebarItem = sidebarItem;
-        home.retSetRow = sidebarSetRow;
-        home.retPanelFocus = sidebarPanelFocus;
+        home.retSidebarItem = sidebar.item;
+        home.retSetRow = sidebar.setRow;
+        home.retPanelFocus = sidebar.panelFocus;
         home.retPad = padOpen;
         home.retGameSel = gsOpen || GameSel_Busy();
         return;
@@ -386,9 +386,9 @@ static void Home_ApplyDeferredOverlay(void)
         break;
     case HOME_RET_SIDEBAR:
         ExpandSidebarMenu();
-        sidebarItem = home.retSidebarItem;
-        sidebarSetRow = home.retSetRow;
-        sidebarPanelFocus = home.retPanelFocus;
+        sidebar.item = home.retSidebarItem;
+        sidebar.setRow = home.retSetRow;
+        sidebar.panelFocus = home.retPanelFocus;
         if (home.retPad)
             PadUi_Open(PadUi_KindOf(currentSystem));
         if (home.retGameSel) GameSel_Open();

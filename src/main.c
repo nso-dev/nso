@@ -950,11 +950,16 @@ static void NsoExternalHomeSignal(int signalNumber) {
 }
 #endif
 
-static bool sidebarOpen = false;
-static float sidebarWidth = 0.0f;
-static float targetSidebarWidth = 0.0f;
-/* True while waiting for selected tile to shrink before expanding the menu. */
-static bool sidebarExpandPending = false;
+/* The in-system sidebar (sidebar_ui.h): rail / open state and the Settings focus. */
+static struct {
+    bool open;
+    float width, targetWidth;
+    bool expandPending;   /* waiting for the selected tile to shrink before expanding the menu */
+    bool closing;
+    int item;             /* SidebarItem, starts at SB_ITEM_SINGLE (0) */
+    bool panelFocus;      /* Settings: focus in the right panel */
+    int setRow;
+} sidebar;
 
 typedef enum {
     SB_WIDTH_IDLE = 0,
@@ -967,7 +972,6 @@ static SidebarWidthPhase sbWidthPhase = SB_WIDTH_IDLE;
 static float sbWidthRest = 0.0f;  /* full open width during bounce */
 static float sbWidthT = 0.0f;     /* seconds into the open / close curve */
 static float sbWidthFrom = 0.0f;  /* width the open curve starts from */
-static bool sidebarClosing = false;
 
 typedef enum {
     SCRAPE_IDLE = 0,
@@ -979,45 +983,45 @@ typedef enum {
     SCRAPE_CHOOSE,  /* 2+ box-art candidates: wait for the user to pick one */
 } ScrapePhase;
 
-static ScrapePhase scrapePhase = SCRAPE_IDLE;
-static bool scrapeBusy = false;
-static bool scrapeCancel = false;
-static bool scrapeReplace = false;
-static int scrapeGame = 0;
-static int scrapeMisses = 0;
-static int scrapeActive = -1;
-static NsoProc scrapeProc;
-static char **scrapeNames = NULL;
-static int scrapeNameCount = 0;
-static char scrapeId[32];
-static char scrapePart[2200];
-static char scrapePart2[2200];   /* second download of the dates phase */
-static bool scrapeIndexNext;     /* covers follow the dates phase */
-static char scrapeDest[2200];
-static int scrapeAliasHops = 0;   /* Named_Boxarts text alias follow, per file */
-static NsoMsg scrapeMsg = { -1, 0, "" };
-static bool scrapeOnly[MAX_GAMES];   /* with scrapeOnlyOn: covers of these games only (Select games) */
-static bool scrapeOnlyOn = false;
-static bool scrapeRomOnly = false;     /* next Start() is scoped to ROMs in roms/<System>/ */
-static bool scrapeAutoPick = false;    /* Download all: pick the best No-Intro name, no picker */
 enum { SCRAPE_CHOICE_MAX = 16 };
-static int scrapeChoiceN = 0;
-static int scrapeChoiceCur = 0;
-static const char *scrapeChoices[SCRAPE_CHOICE_MAX];
-static char scrapeChoiceTitle[160];
-/* Select games (SNES region list): scrape these titles instead of the catalog. */
-static char scrapeListTitle[SYSLIST_MAX][SYSLIST_NAME];
-static char scrapeListAlias[SYSLIST_MAX][SYSLIST_NAME];
-static char scrapeListDest[SYSLIST_MAX][256];
-static char scrapeListFile[SYSLIST_MAX][SYSLIST_NAME]; /* exact Named_Boxarts filename */
-static int scrapeListCount = 0;
-/* ROM identification: DAT keys of scrapeDbId, per-game DAT name (0 = not yet
- * hashed, 1 = not in the DAT, 2 = scrapeIdName), cover path for games with none. */
-static RomIdDb scrapeDb;
-static char scrapeDbId[32];
-static unsigned char scrapeIdState[MAX_GAMES];
-static char scrapeIdName[MAX_GAMES][200];
-static char scrapeDerived[MAX_GAMES][256];
+/* The cover scraper (scrape_ui.h): the download in flight, the title list it walks, the Select games
+ * list and the ROM identification caches. */
+static struct {
+    ScrapePhase phase;
+    bool busy, cancel, replace;
+    int game, misses;
+    int active;
+    NsoProc proc;
+    char **names;
+    int nameCount;
+    char id[32];
+    char part[2200];
+    char part2[2200];   /* second download of the dates phase */
+    bool indexNext;     /* covers follow the dates phase */
+    char dest[2200];
+    int aliasHops;      /* Named_Boxarts text alias follow, per file */
+    NsoMsg msg;
+    bool only[MAX_GAMES];   /* with onlyOn: covers of these games only (Select games) */
+    bool onlyOn;
+    bool romOnly;           /* next Start() is scoped to ROMs in roms/<System>/ */
+    bool autoPick;          /* Download all: pick the best No-Intro name, no picker */
+    int choiceN, choiceCur;
+    const char *choices[SCRAPE_CHOICE_MAX];
+    char choiceTitle[160];
+    /* Select games (SNES region list): scrape these titles instead of the catalog. */
+    char listTitle[SYSLIST_MAX][SYSLIST_NAME];
+    char listAlias[SYSLIST_MAX][SYSLIST_NAME];
+    char listDest[SYSLIST_MAX][256];
+    char listFile[SYSLIST_MAX][SYSLIST_NAME];   /* exact Named_Boxarts filename */
+    int listCount;
+    /* ROM identification: DAT keys of dbId, per-game DAT name (0 = not yet hashed, 1 = not in the DAT,
+     * 2 = idName), cover path for games with none. */
+    RomIdDb db;
+    char dbId[32];
+    unsigned char idState[MAX_GAMES];
+    char idName[MAX_GAMES][200];
+    char derived[MAX_GAMES][256];
+} scrape = { .phase = SCRAPE_IDLE, .active = -1, .msg = { -1, 0, "" } };
 
 /* Settings-icon spin / highlight morph from sidebar width progress (rail→open maps to 0→1). */
 static float gearSpinAngle = 0.0f;
@@ -1034,8 +1038,8 @@ static int blurRT_H = 0;
 static bool blurShaderOk = false;
 
 static bool SidebarWantsBlur(void) {
-    return sidebarOpen || sidebarClosing || sbWidthPhase != SB_WIDTH_IDLE
-        || sidebarWidth > SidebarRailWidth() + 2.0f;
+    return sidebar.open || sidebar.closing || sbWidthPhase != SB_WIDTH_IDLE
+        || sidebar.width > SidebarRailWidth() + 2.0f;
 }
 
 static float animScales[MAX_GAMES];
@@ -1543,7 +1547,7 @@ static const char *InfoBar_Text(InfoBarId id) {
         case INFO_BAR_MOSAIC:  return T(gridLifted ? S_MOVE_INFO : S_MOSAIC_INFO);
         case INFO_BAR_SIDEBAR:
             if (PadUi_BarText()) return PadUi_BarText();
-            return scrapeBusy ? T(S_INFO_CANCEL) : T(S_SIDEBAR_INFO);
+            return scrape.busy ? T(S_INFO_CANCEL) : T(S_SIDEBAR_INFO);
         case INFO_BAR_STATUS:  return Status_LegendText();
         default: return NULL;
     }
@@ -1816,7 +1820,7 @@ static float SidebarExpandProgress(void) {
     float open = SidebarOpenWidth();
     float span = open - rail;
     if (span <= 1.0f) return 0.0f;
-    float w = sidebarWidth;
+    float w = sidebar.width;
     if (w < rail) w = rail;
     if (w > open) w = open;
     float t = (w - rail) / span;
@@ -1831,7 +1835,7 @@ static void UpdateGearSpin(void) {
 
 static bool SidebarMenuSettled(void)
 {
-    return sidebarOpen && !sidebarClosing && sbWidthPhase == SB_WIDTH_IDLE;
+    return sidebar.open && !sidebar.closing && sbWidthPhase == SB_WIDTH_IDLE;
 }
 
 #include "scrape_ui.h"
@@ -1914,7 +1918,7 @@ static void SidebarPanels_Draw(Font font, Color red, float a) {
 
 static void DrawSidebar(Color systemBg, Font font) {
     /* Draw down to 1px width; hide only when thinner than 1px. */
-    if (sidebarWidth < 1.0f) return;
+    if (sidebar.width < 1.0f) return;
 
     float sh = (float)GetScreenHeight();
     float sw = (float)GetScreenWidth();
@@ -1930,43 +1934,43 @@ static void DrawSidebar(Color systemBg, Font font) {
     float iconBox = iconS * 1.5f;
 
     {   /* Settings panel and the pink row highlight follow the panel focus */
-        bool panelOn = settled && sidebarItem == SB_ITEM_SETTINGS;
+        bool panelOn = settled && sidebar.item == SB_ITEM_SETTINGS;
         float dt = GetFrameTime() > 0.05f ? 0.05f : GetFrameTime();
         if (!panelOn) sbPanelA = 0.0f;
-        else if (sidebarPanelFocus) sbPanelA = fminf(1.0f, sbPanelA + dt / SB_PANEL_IN_SEC);
+        else if (sidebar.panelFocus) sbPanelA = fminf(1.0f, sbPanelA + dt / SB_PANEL_IN_SEC);
         else sbPanelA = fmaxf(0.0f, sbPanelA - dt / SB_PANEL_OUT_SEC);
     }
 
     /* Icon textures first: render-texture passes cannot run inside the scissor. */
     Texture2D iconTex[SB_ITEM_COUNT];
     for (int i = 0; i < SB_ITEM_COUNT; i++) {
-        Color fg = (i == sidebarItem) ? systemBg : WHITE;
+        Color fg = (i == sidebar.item) ? systemBg : WHITE;
         iconTex[i] = SidebarIcon_Render(i, iconBox, iconS, fg, SidebarAnim_Progress(i), sbAnimDir[i]);
     }
 
     /* Blurred mosaic is drawn behind when expanded; dim it like the video. */
-    if (t > 0.0f) DrawRectangle((int)sidebarWidth, 0, (int)(sw - sidebarWidth) + 1, (int)sh, Fade(BLACK, 0.35f * t));
+    if (t > 0.0f) DrawRectangle((int)sidebar.width, 0, (int)(sw - sidebar.width) + 1, (int)sh, Fade(BLACK, 0.35f * t));
 
     /* Move mode: the whole rail slides off to the left (after the icon
      * render-texture passes, which reset the matrix). */
     float slide = 0.5f - 0.5f * cosf(PI * railSlideT);
     bool slid = slide > 0.0f;
-    if (slid) { rlPushMatrix(); rlTranslatef(-(sidebarWidth + 1.0f) * slide, 0.0f, 0.0f); }
+    if (slid) { rlPushMatrix(); rlTranslatef(-(sidebar.width + 1.0f) * slide, 0.0f, 0.0f); }
     /* Half-strength cover/legend shadow on the exposed edge; follows width and the move-mode slide. */
-    DrawSoftShadow((Rectangle){ 0.0f, 0.0f, sidebarWidth, sh }, 0.0f, 8, 0.5f);
-    DrawRectangle(0, 0, (int)sidebarWidth, (int)sh, systemBg);
+    DrawSoftShadow((Rectangle){ 0.0f, 0.0f, sidebar.width, sh }, 0.0f, 8, 0.5f);
+    DrawRectangle(0, 0, (int)sidebar.width, (int)sh, systemBg);
 
-    BeginScissorMode(0, 0, (int)sidebarWidth, (int)sh);
+    BeginScissorMode(0, 0, (int)sidebar.width, (int)sh);
     for (int i = 0; i < SB_ITEM_COUNT; i++) {
         float y = SidebarRowY(i);
-        bool sel = (i == sidebarItem);
+        bool sel = (i == sidebar.item);
         Color fg = WHITE;
         if (sel) {
             /* Morph like the old gear strip: rail = padded rounded square,
              * open = full-width sharp bar (pink while the panel has focus). */
             float pad = (railW - boxS) * 0.5f * (1.0f - t);
             float roundness = SIDEBAR_HIGHLIGHT_ROUNDNESS * (1.0f - t);
-            Rectangle bar = { pad, y - boxS * 0.5f, boxS + (sidebarWidth - boxS) * t, boxS };
+            Rectangle bar = { pad, y - boxS * 0.5f, boxS + (sidebar.width - boxS) * t, boxS };
             if (t <= 0.0f) bar.width = boxS;
             Color bc = ColorLerp(WHITE, pink, sbPanelA);
             if (roundness < 0.001f) DrawRectangleRec(bar, bc);
@@ -2245,15 +2249,15 @@ static float SidebarCurve(const float *k, float t) {
 }
 
 static void CollapseSidebarToRail(void) {
-    if (sidebarClosing || sbWidthPhase != SB_WIDTH_IDLE) return;
-    if (!sidebarOpen) return;
+    if (sidebar.closing || sbWidthPhase != SB_WIDTH_IDLE) return;
+    if (!sidebar.open) return;
 
-    sidebarExpandPending = false;
-    sidebarClosing = true;
-    sidebarOpen = true; /* stay open until rail settle */
-    sidebarPanelFocus = false;
-    if (sidebarItem != SB_ITEM_SINGLE) {   /* rail highlight rests on Single player (video); a reset, not a move */
-        sidebarItem = SB_ITEM_SINGLE;
+    sidebar.expandPending = false;
+    sidebar.closing = true;
+    sidebar.open = true; /* stay open until rail settle */
+    sidebar.panelFocus = false;
+    if (sidebar.item != SB_ITEM_SINGLE) {   /* rail highlight rests on Single player (video); a reset, not a move */
+        sidebar.item = SB_ITEM_SINGLE;
         SidebarAnim_Play(SB_ITEM_SINGLE, +1);
     }
 
@@ -2261,7 +2265,7 @@ static void CollapseSidebarToRail(void) {
     sbWidthFrom = SidebarRailWidth();
     sbWidthT = 0.0f;
     sbWidthPhase = SB_WIDTH_TO_RAIL;
-    targetSidebarWidth = sbWidthFrom;
+    sidebar.targetWidth = sbWidthFrom;
 
     /* Close sidebar bar fully, then open mosaic (no overlap). */
     if (currentState == MOSAIC || currentState == LAUNCHING) {
@@ -2273,17 +2277,17 @@ static void CollapseSidebarToRail(void) {
 
 /* Actually expand width + info bars (call after selected tile has shrunk). */
 static void ExpandSidebarMenu(void) {
-    sidebarExpandPending = false;
-    sidebarPanelFocus = false;
-    SidebarAnim_Play(sidebarItem, +1);   /* play the selected row as the menu opens */
-    sidebarClosing = false;
-    sidebarOpen = true;
+    sidebar.expandPending = false;
+    sidebar.panelFocus = false;
+    SidebarAnim_Play(sidebar.item, +1);   /* play the selected row as the menu opens */
+    sidebar.closing = false;
+    sidebar.open = true;
 
     sbWidthRest = SidebarOpenWidth();
-    sbWidthFrom = sidebarWidth < SidebarRailWidth() ? sidebarWidth : SidebarRailWidth();
+    sbWidthFrom = sidebar.width < SidebarRailWidth() ? sidebar.width : SidebarRailWidth();
     sbWidthT = 0.0f;
     sbWidthPhase = SB_WIDTH_TO_PEAK;
-    targetSidebarWidth = sbWidthRest;
+    sidebar.targetWidth = sbWidthRest;
 
     /* Close mosaic bar fully, then open sidebar bar (no overlap). */
     InfoBar_Request(INFO_BAR_SIDEBAR);
@@ -2291,10 +2295,10 @@ static void ExpandSidebarMenu(void) {
 
 /* Start open sequence: shrink selection first, then expand. */
 static void RequestSidebarExpand(void) {
-    if (sidebarOpen || sidebarExpandPending || sidebarClosing || sbWidthPhase != SB_WIDTH_IDLE) {
+    if (sidebar.open || sidebar.expandPending || sidebar.closing || sbWidthPhase != SB_WIDTH_IDLE) {
         return;
     }
-    sidebarExpandPending = true;
+    sidebar.expandPending = true;
 }
 
 static void UpdateSidebarWidth(void) {
@@ -2305,24 +2309,24 @@ static void UpdateSidebarWidth(void) {
         float dt = GetFrameTime();
         sbWidthT += dt > 0.05f ? 0.05f : dt;
         float end = (float)(SB_KNOT_N - 1) * SB_KNOT_SEC;
-        if (sidebarClosing) {
+        if (sidebar.closing) {
             /* Close: straight to the rail, speeding up (no bounce). */
             sbWidthPhase = SB_WIDTH_TO_RAIL;
-            targetSidebarWidth = rail;
-            sidebarWidth = rail + (sbWidthRest - rail) * SidebarCurve(SB_CLOSE_KNOTS, sbWidthT);
+            sidebar.targetWidth = rail;
+            sidebar.width = rail + (sbWidthRest - rail) * SidebarCurve(SB_CLOSE_KNOTS, sbWidthT);
             if (sbWidthT >= end) {
-                sidebarWidth = rail;
+                sidebar.width = rail;
                 sbWidthPhase = SB_WIDTH_IDLE;
-                sidebarClosing = false;
-                sidebarOpen = false;
+                sidebar.closing = false;
+                sidebar.open = false;
             }
         } else {
             /* Open: out past full width, then settle back. */
             sbWidthPhase = sbWidthT < 4.0f * SB_KNOT_SEC ? SB_WIDTH_TO_PEAK : SB_WIDTH_TO_REST;
-            targetSidebarWidth = sbWidthRest;
-            sidebarWidth = sbWidthFrom + (sbWidthRest - sbWidthFrom) * SidebarCurve(SB_OPEN_KNOTS, sbWidthT);
+            sidebar.targetWidth = sbWidthRest;
+            sidebar.width = sbWidthFrom + (sbWidthRest - sbWidthFrom) * SidebarCurve(SB_OPEN_KNOTS, sbWidthT);
             if (sbWidthT >= end) {
-                sidebarWidth = sbWidthRest;
+                sidebar.width = sbWidthRest;
                 sbWidthPhase = SB_WIDTH_IDLE;
             }
         }
@@ -2331,24 +2335,24 @@ static void UpdateSidebarWidth(void) {
     }
 
     if ((currentState == MOSAIC || currentState == LAUNCHING ||
-                (trans.sliding && trans.direction < 0)) && !sidebarOpen
-               && !sidebarClosing) {
+                (trans.sliding && trans.direction < 0)) && !sidebar.open
+               && !sidebar.closing) {
         if (trans.sliding && trans.direction > 0) {
             /* Leave mosaic: collapse strip to 0 (shrink through 1px). */
-            targetSidebarWidth = 0.0f;
+            sidebar.targetWidth = 0.0f;
         } else {
             /* Idle rail while browsing mosaic. */
-            targetSidebarWidth = rail;
+            sidebar.targetWidth = rail;
         }
-    } else if (sidebarOpen && !sidebarClosing) {
+    } else if (sidebar.open && !sidebar.closing) {
         /* Keep settled open width if display resizes. */
-        targetSidebarWidth = open;
+        sidebar.targetWidth = open;
         sbWidthRest = open;
     }
 
-    sidebarWidth += (targetSidebarWidth - sidebarWidth) * SIDEBAR_WIDTH_LERP;
-    if (fabsf(sidebarWidth - targetSidebarWidth) < 1.0f) {
-        sidebarWidth = targetSidebarWidth;
+    sidebar.width += (sidebar.targetWidth - sidebar.width) * SIDEBAR_WIDTH_LERP;
+    if (fabsf(sidebar.width - sidebar.targetWidth) < 1.0f) {
+        sidebar.width = sidebar.targetWidth;
     }
 
     UpdateGearSpin();
@@ -2364,49 +2368,49 @@ static void Sidebar_HandleInput(bool gpUp, bool gpDown, bool gpLeft, bool gpRigh
     bool ok = IsKeyPressed(KEY_A) || gpConfirm;
     bool back = IsKeyPressed(KEY_B) || gpBack;
     if (PadUi_SwallowBack()) back = false;
-    if (gsOpen && sidebarPanelFocus) {   /* Select games owns the panel (and its runs) */
+    if (gsOpen && sidebar.panelFocus) {   /* Select games owns the panel (and its runs) */
         GameSel_Input(up, down, ok, back, IsKeyPressed(KEY_LEFT) || gpLeft);
         return;
     }
-    if (padOpen && sidebarPanelFocus) {   /* the controller screen owns the panel */
+    if (padOpen && sidebar.panelFocus) {   /* the controller screen owns the panel */
         PadUi_Input(up, down, ok, back, IsKeyPressed(KEY_LEFT) || gpLeft);
         return;
     }
-    if (scrapeBusy) {   /* a scrape owns the menu: B cancels it */
+    if (scrape.busy) {   /* a scrape owns the menu: B cancels it */
         if (back) ScrapeMenu_Cancel();
         return;
     }
-    if (sidebarPanelFocus) {
-        if (back || IsKeyPressed(KEY_LEFT) || gpLeft) { sidebarPanelFocus = false; Sfx_Play(SFX_SIDE_BACK); Hide_Resync(true); return; }
+    if (sidebar.panelFocus) {
+        if (back || IsKeyPressed(KEY_LEFT) || gpLeft) { sidebar.panelFocus = false; Sfx_Play(SFX_SIDE_BACK); Hide_Resync(true); return; }
         /* the CRT Geometry row of N64/GameCube does not exist for NES/SNES (theirs sits under Scanlines) */
         int skipRow = SysIsRetro(currentSystem) ? SB_SET_CRTGEOM : -1;
-        if (up && sidebarSetRow > 0) {
-            sidebarSetRow--;
-            if (sidebarSetRow == skipRow) sidebarSetRow--;
+        if (up && sidebar.setRow > 0) {
+            sidebar.setRow--;
+            if (sidebar.setRow == skipRow) sidebar.setRow--;
             Sfx_Play(SB_SFX_MOVE);
         }
-        if (down && sidebarSetRow < SetRowLast()) {
-            sidebarSetRow++;
-            if (sidebarSetRow == skipRow) sidebarSetRow++;
+        if (down && sidebar.setRow < SetRowLast()) {
+            sidebar.setRow++;
+            if (sidebar.setRow == skipRow) sidebar.setRow++;
             Sfx_Play(SB_SFX_MOVE);
         }
         if (ok) {
             Sfx_Play(SFX_CLICK);
             SysSettings *st = &sysSettings[currentSystem];
-            if (sidebarSetRow == SB_SET_PAD) {
+            if (sidebar.setRow == SB_SET_PAD) {
                 PadUi_Open(PadUi_KindOf(currentSystem));
                 return;
             }
-            if (SysIsRetro(currentSystem) && sidebarSetRow == SB_RETRO_PIXEL) st->pixel = !st->pixel;
-            else if (SysIsRetro(currentSystem) && sidebarSetRow == SB_RETRO_SCANLINES) st->scanlines = !st->scanlines;
-            else if (SysIsRetro(currentSystem) && sidebarSetRow == SB_RETRO_CRTGEOM) {
+            if (SysIsRetro(currentSystem) && sidebar.setRow == SB_RETRO_PIXEL) st->pixel = !st->pixel;
+            else if (SysIsRetro(currentSystem) && sidebar.setRow == SB_RETRO_SCANLINES) st->scanlines = !st->scanlines;
+            else if (SysIsRetro(currentSystem) && sidebar.setRow == SB_RETRO_CRTGEOM) {
                 st->crtgeom = !st->crtgeom;
             }
             else if (SysIsRetro(currentSystem)) st->showControls = !st->showControls;
-            else if (sidebarSetRow == SB_SET_VER_NA) st->versions = 0;
-            else if (sidebarSetRow == SB_SET_VER_NA_EU) st->versions = 1;
-            else if (sidebarSetRow == SB_SET_RUMBLE) st->rumble = !st->rumble;
-            else if (sidebarSetRow == SB_SET_CRTGEOM) {
+            else if (sidebar.setRow == SB_SET_VER_NA) st->versions = 0;
+            else if (sidebar.setRow == SB_SET_VER_NA_EU) st->versions = 1;
+            else if (sidebar.setRow == SB_SET_RUMBLE) st->rumble = !st->rumble;
+            else if (sidebar.setRow == SB_SET_CRTGEOM) {
                 st->crtgeom = !st->crtgeom;
             }
             else st->showControls = !st->showControls;
@@ -2415,27 +2419,27 @@ static void Sidebar_HandleInput(bool gpUp, bool gpDown, bool gpLeft, bool gpRigh
         return;
     }
     if (back) { Sfx_Play(SFX_SIDE_LEAVE); CollapseSidebarToRail(); return; }
-    if (up && sidebarItem > 0) Sidebar_Select(sidebarItem - 1);
-    if (down && sidebarItem < SB_ITEM_COUNT - 1) Sidebar_Select(sidebarItem + 1);
-    if (sidebarItem == SB_ITEM_SETTINGS && (ok || IsKeyPressed(KEY_RIGHT) || gpRight)) {
-        sidebarPanelFocus = true;
-        sidebarSetRow = 0;
+    if (up && sidebar.item > 0) Sidebar_Select(sidebar.item - 1);
+    if (down && sidebar.item < SB_ITEM_COUNT - 1) Sidebar_Select(sidebar.item + 1);
+    if (sidebar.item == SB_ITEM_SETTINGS && (ok || IsKeyPressed(KEY_RIGHT) || gpRight)) {
+        sidebar.panelFocus = true;
+        sidebar.setRow = 0;
         sbPanelShift = 0.0f;
         if (padOpen) PadUi_Close();
         if (!GameSel_Busy()) gsOpen = false;
-        Msg_Clear(&scrapeMsg);
+        Msg_Clear(&scrape.msg);
         Sfx_Play(SB_SFX_ACCEPT);
     } else if (ok) {
-        SidebarAnim_Play(sidebarItem, +1);   /* no function: replay the one-shot */
+        SidebarAnim_Play(sidebar.item, +1);   /* no function: replay the one-shot */
         Sfx_Play(SFX_CLICK);
-        if (sidebarItem == SB_ITEM_TOGETHER || sidebarItem == SB_ITEM_ONLINE)
+        if (sidebar.item == SB_ITEM_TOGETHER || sidebar.item == SB_ITEM_ONLINE)
             LaunchMsg_Show(S_COMING_SOON);
     }
 }
 
 
 static bool OverlayActive(void) {
-    return SortPanel_Active() || sidebarOpen || sidebarExpandPending || sidebarClosing
+    return SortPanel_Active() || sidebar.open || sidebar.expandPending || sidebar.closing
         || sbWidthPhase != SB_WIDTH_IDLE
         || mosaicExitPhase != MOSAIC_EXIT_NONE
         || liveConfirm != 0
@@ -2570,10 +2574,10 @@ static void Covers_SyncToGames(const GameEntry *games, int count, int shown)
 static const char *ScrapeMenu_CatalogTitle(const GameEntry *g)
 {
     int s = currentSystem, i;
-    if (scrapeId[0]) {
+    if (scrape.id[0]) {
         for (i = 0; i < SYSTEM_COUNT; i++)
             if (systems[i].platform && systems[i].platform->id
-                && strcmp(systems[i].platform->id, scrapeId) == 0) {
+                && strcmp(systems[i].platform->id, scrape.id) == 0) {
                 s = i;
                 break;
             }
@@ -2806,7 +2810,7 @@ static void ScrapeMenu_ChoicePrevPoll(void)
     const char *file, *playlist;
     char url[2048], cache[2400];
     int code = 0;
-    if (!(scrapeBusy && scrapePhase == SCRAPE_CHOOSE)) {
+    if (!(scrape.busy && scrape.phase == SCRAPE_CHOOSE)) {
         if (scrapeChoicePrevBusy || scrapeChoicePrev.id || scrapeChoicePrevAt >= 0)
             ScrapeMenu_ChoicePrevStop();
         return;
@@ -2827,7 +2831,7 @@ static void ScrapeMenu_ChoicePrevPoll(void)
     }
     /* One attempt per focused candidate: a failed download or decode leaves
      * the pane empty instead of respawning curl every frame. */
-    if (scrapeChoicePrevAt == scrapeChoiceCur)
+    if (scrapeChoicePrevAt == scrape.choiceCur)
         return;
     if (scrapeChoicePrevBusy) {
         NsoSpawnKill(scrapeChoicePrevProc);
@@ -2837,10 +2841,10 @@ static void ScrapeMenu_ChoicePrevPoll(void)
         scrapeChoicePrevPart[0] = '\0';
     }
     ScrapeMenu_ChoicePrevUnload();
-    scrapeChoicePrevAt = scrapeChoiceCur;
-    file = (scrapeChoiceCur >= 0 && scrapeChoiceCur < scrapeChoiceN)
-        ? scrapeChoices[scrapeChoiceCur] : NULL;
-    playlist = Scrape_Playlist(scrapeId[0] ? scrapeId : ActiveSystem()->platform->id);
+    scrapeChoicePrevAt = scrape.choiceCur;
+    file = (scrape.choiceCur >= 0 && scrape.choiceCur < scrape.choiceN)
+        ? scrape.choices[scrape.choiceCur] : NULL;
+    playlist = Scrape_Playlist(scrape.id[0] ? scrape.id : ActiveSystem()->platform->id);
     if (!file || !file[0] || !playlist
         || Scrape_ImageUrl(url, sizeof(url), playlist, file) != 0)
         return;
@@ -3228,7 +3232,7 @@ static void HandleMosaicInput(const NavInput *in, bool canNavigate, bool overlay
     bool mosaicIdle = liveConfirm == 0 && !Live_Busy()
         && !GameExitActive() && !GameEnterActive()
         && !SortPanel_Active()
-        && !sidebarOpen && !sidebarExpandPending && !sidebarClosing
+        && !sidebar.open && !sidebar.expandPending && !sidebar.closing
         && sbWidthPhase == SB_WIDTH_IDLE && !gridLifted
         && !statusOpen && statusT <= 0.0f
         && !detailsOpen && detailsT <= 0.0f
@@ -3253,7 +3257,7 @@ static void HandleMosaicInput(const NavInput *in, bool canNavigate, bool overlay
         return;
     }
 
-    if (sidebarOpen || sidebarExpandPending || sidebarClosing
+    if (sidebar.open || sidebar.expandPending || sidebar.closing
         || sbWidthPhase != SB_WIDTH_IDLE) {
         return;
     }
@@ -3922,13 +3926,13 @@ int main(int argc, char **argv) {
                 }
             } else if (mosaicIntroPhase == MOSAIC_INTRO_GROW) {
                 /* Same constant-velocity grow as normal menu; then info bar fades in. */
-                if (UpdateMosaicItemScales(gameCount, dt, !sidebarOpen && !sidebarExpandPending)) {
+                if (UpdateMosaicItemScales(gameCount, dt, !sidebar.open && !sidebar.expandPending)) {
                     mosaicIntroPhase = MOSAIC_INTRO_NONE;
-                    if (!sidebarOpen && !sidebarExpandPending) {
+                    if (!sidebar.open && !sidebar.expandPending) {
                         InfoBar_Request(INFO_BAR_MOSAIC);
                     }
                 }
-            } else if (sidebarExpandPending) {
+            } else if (sidebar.expandPending) {
                 /* Shrink selected first; only then open the full sidebar. */
                 if (UpdateMosaicItemScales(gameCount, dt, false)) {
                     Sfx_Play(SFX_SIDE_ENTER);
@@ -3936,7 +3940,7 @@ int main(int argc, char **argv) {
                 }
             } else {
                 /* Grow when rail-only; shrink while full sidebar is open / animating. */
-                bool grow = !sidebarOpen && !sidebarExpandPending && !sidebarClosing
+                bool grow = !sidebar.open && !sidebar.expandPending && !sidebar.closing
                     && sbWidthPhase == SB_WIDTH_IDLE;
                 UpdateMosaicItemScales(gameCount, dt, grow);
             }
@@ -4052,7 +4056,7 @@ int main(int argc, char **argv) {
          * game, Details, a scrape or a slide owns input. */
         bool noticeTookInput = false;
         if (Repo_NoticeActionable() && !trans.sliding && !isLaunching && !Live_Busy()
-            && !detailsOpen && detailsT <= 0.0f && !scrapeBusy && !OverlayActive()
+            && !detailsOpen && detailsT <= 0.0f && !scrape.busy && !OverlayActive()
             && currentState != LAUNCHING && currentState != SPLASH && currentState != EMBED
             && (IsKeyPressed(KEY_A) || gpConfirm)) {
             Repo_Enqueue(repoNotice.repo, true);

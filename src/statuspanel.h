@@ -232,7 +232,7 @@ static void Status_Close(void) {
         if (GameSel_Busy()) GameSel_Cancel();
         gsOpen = false;
     }
-    if (scrapeBusy) ScrapeMenu_Cancel();
+    if (scrape.busy) ScrapeMenu_Cancel();
     Status_EmuUnloadPrev();
     statusOpen = false;
     InfoBar_Request(INFO_BAR_MOSAIC);
@@ -323,7 +323,7 @@ static void Status_HandleInput(bool gpUp, bool gpDown, bool gpBack,
         GameSel_Input(up, down, ok, back, left);
         return;
     }
-    if (scrapeBusy) {
+    if (scrape.busy) {
         if (back) { ScrapeMenu_Cancel(); Sfx_Play(SFX_CLICK); return; }
         if (left) Status_StepTab(-1);
         else if (right) Status_StepTab(1);
@@ -566,8 +566,8 @@ static void Status_DrawEmu(Font font, Rectangle card, float lw, float a,
     float artTop;
     float rowH = sh * 0.070f, bh = sh * 0.056f;
 
-    if (scrapeBusy) statusEmuSawBusy = 1;
-    if ((statusEmuNeedRefresh || statusEmuSawBusy) && !scrapeBusy && !gsOpen) {
+    if (scrape.busy) statusEmuSawBusy = 1;
+    if ((statusEmuNeedRefresh || statusEmuSawBusy) && !scrape.busy && !gsOpen) {
         Status_EmuRefreshRoms();
         Status_EmuUnloadPrev();
         statusEmuNeedRefresh = 0;
@@ -585,7 +585,7 @@ static void Status_DrawEmu(Font font, Rectangle card, float lw, float a,
         Details_Text(font, T(S_EMU_DOWNLOAD_ALL), (Vector2){ lx + sh * 0.018f, y - sh * 0.014f },
                      sh * 0.026f, lcw - sh * 0.03f, Fade(ink, a));
         artTop = top + sh * 0.036f + rowH * (float)STATUS_EMU_ACTIONS + sh * 0.01f;
-        Msg_Format(&scrapeMsg, status, sizeof(status));
+        Msg_Format(&scrape.msg, status, sizeof(status));
         if (status[0]) {
             Details_Text(font, status, (Vector2){ lx, artTop }, sh * 0.024f, lcw, Fade(meta, a));
             artTop += sh * 0.040f;
@@ -650,7 +650,7 @@ static void Status_DrawEmu(Font font, Rectangle card, float lw, float a,
         for (k = 0; k < vis && statusEmuListTop + k < statusEmuRomN; k++) {
             int idx = statusEmuRoms[statusEmuListTop + k];
             float y = listY + sh * 0.036f + rowH * (float)k;
-            bool cur = !scrapeBusy && statusEmuRow == statusEmuListTop + k;
+            bool cur = !scrape.busy && statusEmuRow == statusEmuListTop + k;
             Rectangle box = { rx, y - bh * 0.5f, rw, bh };
             Color tc = Fade(cur ? (Color){ 255, 255, 255, 255 } : ink, a);
             Texture2D tex;
