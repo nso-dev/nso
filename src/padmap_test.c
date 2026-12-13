@@ -526,6 +526,26 @@ int main(void)
         game.turbo[1] = false;
         k = PadMap_MednafenWords(&game, pb, sizeof(pb), pw, 40);
         CHECK(k == 20 && !strcmp(pw[15], val) && !pw[17][0] && pw[13][0] && !pw[19][0]);   /* off: a / b set, rapid_* cleared */
+        /* the live hand-over (a running Mednafen game): the same words as "setting value" lines, turbo B and a remap */
+        {
+            static char live[8192], want[512];
+            game.turbo[1] = true;
+            k = PadMap_MednafenWords(&game, pb, sizeof(pb), pw, 40);
+            CHECK(PadMap_LiveText(pw, k, live, sizeof(live)) > 0);
+            snprintf(want, sizeof(want), "nes.input.port1.gamepad.b \nnes.input.port1.gamepad.a %s\n", val);
+            CHECK(strstr(live, want) != NULL);
+            snprintf(want, sizeof(want), "\nnes.input.port1.gamepad.rapid_a \nnes.input.port1.gamepad.rapid_b %s\n", valB);
+            CHECK(strstr(live, want) != NULL && live[strlen(live) - 1] == '\n' && live[0] != '-');
+            game.turbo[1] = false;
+            PadBind keep = game.b[NES_BTN_A];
+            game.b[NES_BTN_A] = game.b[NES_BTN_B];   /* A remapped to what B has */
+            k = PadMap_MednafenWords(&game, pb, sizeof(pb), pw, 40);
+            CHECK(PadMap_LiveText(pw, k, live, sizeof(live)) > 0);
+            snprintf(want, sizeof(want), "nes.input.port1.gamepad.b %s\nnes.input.port1.gamepad.a %s\n", valB, valB);
+            CHECK(strstr(live, want) != NULL && strstr(live, "nes.input.port1.gamepad.rapid_b \n") != NULL);
+            game.b[NES_BTN_A] = keep;
+            CHECK(PadMap_LiveText(pw, k, live, 16) == -1 && PadMap_LiveText(pw, 0, live, sizeof(live)) == 0 && !live[0]);
+        }
         /* the default map hands its words over too: after a turbo game the plain a / b come back, rapid_* empty */
         {
             NesPadMap def;

@@ -302,6 +302,42 @@ static void LaunchEnv_Session(const GameEntry *game, bool withMenu, bool withSta
     stateLoadPath[0] = '\0';
 }
 
+/* The pad map words of a Mednafen game (its launch and LivePad_Write): NES / SNES / Mega Drive, the controller
+ * mapping of Settings > Controller (padmap.h), when the player made one (the NES: the game's own, Suspend Menu >
+ * Controller). Bound to each player's pad connected now (ctl_ui.h). The saved joydev is only the layout
+ * the map was recorded in: bus (USB vs Bluetooth) and axis count differ. 0 for the other systems. */
+static int Launch_PadWords(const GameEntry *game, char *buf, size_t cap, char **words, int max)
+{
+    const PadSys *launchPad = !strcmp(game->mednafen, "nes") ? &PADSYS_NES : !strcmp(game->mednafen, "snes") ? &PADSYS_SNES
+                          : !strcmp(game->mednafen, "md") ? &PADSYS_MD : NULL;
+    if (!launchPad) return 0;
+    const PadSysMap *padMap1 = launchPad == &PADSYS_NES ? Pad_GameMap() : launchPad == &PADSYS_SNES ? &snesPad : &mdPad;
+    int n = Ctl_MednafenWords(launchPad, padMap1, buf, cap, words, max);
+    /* without a map of its own the Mega Drive still plays with the six-button pad (X Y Z, Mode) */
+    if (!n) n = PadMap_MednafenTypeWords(launchPad, 1, buf, cap, words, max);
+    /* the NES's default map: its words too, or the turbo (empty a / b) of the game before would stay */
+    if (!n && launchPad == &PADSYS_NES) n = PadMap_MednafenDefaultWords(buf, cap, words, max);
+    return n;
+}
+
+/* Suspend Menu > Controller closed on a running Mednafen game: the map it has now (Launch_PadWords, as at launch)
+ * goes to <its home>/nso-padmap.live, which the paused game applies as it resumes (the patched Mednafen's
+ * input.cpp, NSO_PADMAP_LIVE): remaps and Turbo without a restart. */
+static void LivePad_Write(const GameEntry *game)
+{
+    static char buf[12288], text[16384];
+    char *words[8 * PAD_MAX_BTN + 16], path[1260], tmp[1270];
+    if (!game || !game->mednafen || !game->mednafen[0]) return;
+    int n = Launch_PadWords(game, buf, sizeof(buf), words, (int)(sizeof(words) / sizeof(words[0])));
+    if (n <= 0 || PadMap_LiveText(words, n, text, sizeof(text)) <= 0) return;
+    snprintf(path, sizeof(path), "%s/nso-padmap.live", GetDataPath(TextFormat("saves/%s/mednafen", game->mednafen)));
+    snprintf(tmp, sizeof(tmp), "%s.tmp", path);
+    if (!Cfg_WriteAll(tmp, text) || rename(tmp, path) != 0) {
+        remove(tmp);
+        fprintf(stderr, "NSO: cannot write %s\n", path);
+    }
+}
+
 /* Mednafen: its home and states folder, the pad map words, CRT Effect, the rewind buffer and the
  * argument list (mednafenArgv points into a static buffer). False when the command line does not fit. */
 static bool LaunchEnv_Mednafen(const GameEntry *game, const char *menuDir, const char *mednafenRom, char *mednafenHome,
@@ -309,8 +345,8 @@ static bool LaunchEnv_Mednafen(const GameEntry *game, const char *menuDir, const
 {
     char mednafenStates[1240];
     static char mednafenArgs[16384], padArgs[12288];   /* up to 4 players' maps */
-    char *padWords[8 * PAD_MAX_BTN + 16];
-    int padCount = 0;
+    char *padWords[8 * PAD_MAX_BTN + 16], padLive[1260];
+    int padCount;
     /* Mednafen keeps its config and saves under saves/<module>/mednafen. */
     snprintf(mednafenHome, homeCap, "%s", GetDataPath(TextFormat("saves/%s/mednafen", game->mednafen)));
     snprintf(mednafenStates, sizeof(mednafenStates), "%s/mcs", mednafenHome);
@@ -318,20 +354,11 @@ static bool LaunchEnv_Mednafen(const GameEntry *game, const char *menuDir, const
     /* "Show controls in game": the caption bar is drawn over the game (rewind.h): at its start and
      * while rewinding. The window is always full size. */
     bool showBar = sysSettings[currentSystem].showControls;
-    /* NES / SNES / Mega Drive: the controller mapping of Settings > Controller (padmap.h), when the player made one.
-     * Bound to each player's pad connected now (ctl_ui.h). The saved joydev is only the layout
-     * the map was recorded in: bus (USB vs Bluetooth) and axis count differ. */
-    const PadSys *launchPad = !strcmp(game->mednafen, "nes") ? &PADSYS_NES : !strcmp(game->mednafen, "snes") ? &PADSYS_SNES
-                          : !strcmp(game->mednafen, "md") ? &PADSYS_MD : NULL;
-    if (launchPad) {
-        const PadSysMap *padMap1 = launchPad == &PADSYS_NES ? Pad_GameMap() : launchPad == &PADSYS_SNES ? &snesPad : &mdPad;
-        const int padMax = (int)(sizeof(padWords) / sizeof(padWords[0]));
-        padCount = Ctl_MednafenWords(launchPad, padMap1, padArgs, sizeof(padArgs), padWords, padMax);
-        /* without a map of its own the Mega Drive still plays with the six-button pad (X Y Z, Mode) */
-        if (!padCount) padCount = PadMap_MednafenTypeWords(launchPad, 1, padArgs, sizeof(padArgs), padWords, padMax);
-        /* the NES's default map: its words too, or the turbo (empty a / b) of the game before would stay */
-        if (!padCount && launchPad == &PADSYS_NES) padCount = PadMap_MednafenDefaultWords(padArgs, sizeof(padArgs), padWords, padMax);
-    }
+    /* NES / SNES / Mega Drive: the controller mapping (Launch_PadWords); also handed over live (LivePad_Write). */
+    padCount = Launch_PadWords(game, padArgs, sizeof(padArgs), padWords, (int)(sizeof(padWords) / sizeof(padWords[0])));
+    snprintf(padLive, sizeof(padLive), "%s/nso-padmap.live", mednafenHome);
+    remove(padLive);   /* never the last run's */
+    NsoSetEnv("NSO_PADMAP_LIVE", padLive);
     /* CRT Effect: Mednafen's own OpenGL path runs shaders/crtgeom.glsl ("nsocrt" shader of the patched
      * Mednafen). Its beam scanlines follow the Scanlines toggle (NSO_CRTGEOM_SCAN). */
     char crtShader[1200];
@@ -404,6 +431,7 @@ static void LaunchEnv_Clear(const GameEntry *game, bool mednafenSet, bool withSt
         NsoSetEnv("MEDNAFEN_HOME", NULL);
         NsoSetEnv("NSO_EMU_STATE_DIR", NULL);
         NsoSetEnv("NSO_REWIND_SHM", NULL);
+        NsoSetEnv("NSO_PADMAP_LIVE", NULL);
     }
     if (withStates) {
         NsoSetEnv("NSO_STATE_DIR", NULL);

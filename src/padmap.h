@@ -610,6 +610,22 @@ static inline int PadMap_MednafenWordsPort(const PadSys *sys, const PadSysMap *m
     return n;
 }
 
+/* The live hand-over of a running Mednafen game's map (gamelaunch.h LivePad_Write; the patched Mednafen reads
+ * $NSO_PADMAP_LIVE): the launch's words as "setting value" lines (the option without its '-'; an empty value
+ * unbinds). Its length, -1 when out does not fit. */
+static inline int PadMap_LiveText(char *const *words, int n, char *out, size_t cap)
+{
+    size_t used = 0;
+    if (!cap) return -1;
+    out[0] = '\0';
+    for (int i = 0; i + 1 < n; i += 2) {
+        int w = snprintf(out + used, cap - used, "%s %s\n", words[i] + (words[i][0] == '-'), words[i + 1]);
+        if (w < 0 || (size_t)w >= cap - used) return -1;
+        used += (size_t)w;
+    }
+    return (int)used;
+}
+
 static inline int PadMap_MednafenWordsSys(const PadSys *sys, const PadSysMap *m, char *buf, size_t cap, char **words, int max)
 {
     return PadMap_MednafenWordsPort(sys, m, 1, buf, cap, words, max);

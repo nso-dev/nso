@@ -1870,20 +1870,24 @@ static void Embed_UseMenuPadMap(void)
     Embed_SetPadMap(ps && own ? Ctl_GameMap(ps, own) : NULL, kind);
 }
 
+static void LivePad_Write(const GameEntry *game);   /* gamelaunch.h */
+
 /* Suspend Menu > Controller (NES games with their own map): padgame_ui.h's screen edits the game's map; B goes
- * back to the Suspend Menu. In-process games (SMBR) play with the new map at once; Mednafen gets it on the next
- * launch (its bindings are command-line words). The Suspend Menu takes over a frame after the screen closed, so
+ * back to the Suspend Menu. In-process games (SMBR) play with the new map at once; a Mednafen game gets it as the
+ * screen closes (LivePad_Write) and applies it when it resumes. The Suspend Menu takes over a frame after the screen closed, so
  * the B that closed it is not also its Back. */
 static void EmbedPad_Tick(bool up, bool down, bool left, bool right, bool ok, bool back)
 {
     static bool open;
+    const GameEntry *g = launchingGameIdx >= 0 && launchingGameIdx < ActiveGameCount() ? &ActiveGames()[launchingGameIdx] : NULL;
     if (!Embed_PadOpen()) {
-        if (open && padOpen) PadUi_Close();   /* the Suspend Menu went away under it */
+        if (open && padOpen) { PadUi_Close(); LivePad_Write(g); }   /* the Suspend Menu went away under it */
         open = false;
         return;
     }
     if (!open) { PadUi_OpenGame(); open = true; return; }   /* just chosen in the Suspend Menu */
     if (!padOpen) {
+        LivePad_Write(g);
         open = false;
         Embed_PadDone();
         Embed_UseMenuPadMap();
