@@ -316,13 +316,17 @@ static bool LaunchEnv_Mednafen(const GameEntry *game, const char *menuDir, const
     /* "Show controls in game": the caption bar is drawn over the game (rewind.h): at its start and
      * while rewinding. The window is always full size. */
     bool showBar = sysSettings[currentSystem].showControls;
-    /* NES / SNES: the controller mapping of Settings > Controller (padmap.h), when the player made one */
-    if (strcmp(game->mednafen, "nes") == 0 || strcmp(game->mednafen, "snes") == 0) {
-        /* Bound to each player's pad connected now (ctl_ui.h). The saved joydev is only the layout
-         * the map was recorded in: bus (USB vs Bluetooth) and axis count differ. */
-        bool nes = strcmp(game->mednafen, "nes") == 0;
-        padCount = Ctl_MednafenWords(nes ? &PADSYS_NES : &PADSYS_SNES, nes ? Pad_GameMap() : &snesPad,
-                                     padArgs, sizeof(padArgs), padWords, (int)(sizeof(padWords) / sizeof(padWords[0])));
+    /* NES / SNES / Mega Drive: the controller mapping of Settings > Controller (padmap.h), when the player made one.
+     * Bound to each player's pad connected now (ctl_ui.h). The saved joydev is only the layout
+     * the map was recorded in: bus (USB vs Bluetooth) and axis count differ. */
+    const PadSys *launchPad = !strcmp(game->mednafen, "nes") ? &PADSYS_NES : !strcmp(game->mednafen, "snes") ? &PADSYS_SNES
+                          : !strcmp(game->mednafen, "md") ? &PADSYS_MD : NULL;
+    if (launchPad) {
+        const PadSysMap *padMap1 = launchPad == &PADSYS_NES ? Pad_GameMap() : launchPad == &PADSYS_SNES ? &snesPad : &mdPad;
+        const int padMax = (int)(sizeof(padWords) / sizeof(padWords[0]));
+        padCount = Ctl_MednafenWords(launchPad, padMap1, padArgs, sizeof(padArgs), padWords, padMax);
+        /* without a map of its own the Mega Drive still plays with the six-button pad (X Y Z, Mode) */
+        if (!padCount) padCount = PadMap_MednafenTypeWords(launchPad, 1, padArgs, sizeof(padArgs), padWords, padMax);
     }
     /* CRT Effect: Mednafen's own OpenGL path runs shaders/crtgeom.glsl ("nsocrt" shader of the patched
      * Mednafen). Its beam scanlines follow the Scanlines toggle (NSO_CRTGEOM_SCAN). */

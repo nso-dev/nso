@@ -27,6 +27,8 @@
  * GameCube (gamecube.map.<button>.*): up|down|left|right (D-pad), stickup|stickdown|stickleft|stickright,
  * start|a|b|x|y|z|l|r, lanalog|ranalog (the analog L / R triggers), cup|cdown|cleft|cright (C-stick).
  * The Settings menu stores the map the same way; it is not handed to an emulator yet.
+ * Mega Drive (md.map.<button>.*): the six-button pad, up|down|left|right|a|b|c|x|y|z|start|mode. Mednafen takes it
+ * as md.input.port<N> gamepad6 and md.input.port<N>.gamepad6.<button> (PadSys.padType).
  * Pure helpers (no window): unit-tested in padmap_test.c. */
 #ifndef NSO_PADMAP_H
 #define NSO_PADMAP_H
@@ -57,6 +59,9 @@ enum { GC_BTN_UP, GC_BTN_DOWN, GC_BTN_LEFT, GC_BTN_RIGHT,
        GC_BTN_START, GC_BTN_A, GC_BTN_B, GC_BTN_X, GC_BTN_Y, GC_BTN_Z,
        GC_BTN_L, GC_BTN_R, GC_BTN_LA, GC_BTN_RA,
        GC_BTN_CUP, GC_BTN_CDOWN, GC_BTN_CLEFT, GC_BTN_CRIGHT, GC_BTN_COUNT };
+/* Mega Drive, six-button pad: D-pad, A B C, X Y Z, Start, Mode. */
+enum { MD_BTN_UP, MD_BTN_DOWN, MD_BTN_LEFT, MD_BTN_RIGHT, MD_BTN_A, MD_BTN_B, MD_BTN_C,
+       MD_BTN_X, MD_BTN_Y, MD_BTN_Z, MD_BTN_START, MD_BTN_MODE, MD_BTN_COUNT };
 #define PAD_MAX_BTN 22
 enum { PAD_JS_NONE = 0, PAD_JS_BUTTON = 1, PAD_JS_AXIS_NEG = 2, PAD_JS_AXIS_POS = 3 };
 
@@ -76,13 +81,15 @@ typedef PadSysMap NesPadMap;
 
 /* One controller system: config prefix and Mednafen module (id), its buttons (config names, in
  * the order they are asked for; the first gameCount are the console's own, the games and ports
- * get only those), the defaults, which of them are A and B (the holds) and ZR (-1 if none). */
+ * get only those), the defaults, which of them are A and B (the holds) and ZR (-1 if none), and the
+ * Mednafen pad type that has these buttons (NULL = "gamepad", the module's default type). */
 typedef struct {
     const char *id;
     int count, gameCount;
     const char *const *names;
     const PadBind *def;
     int btnA, btnB, btnZR;
+    const char *padType;
 } PadSys;
 
 static const char *const PADMAP_NES_NAMES[NES_BTN_COUNT] = { "up", "down", "left", "right", "select", "start", "b", "a" };
@@ -92,6 +99,7 @@ static const char *const PADMAP_N64_NAMES[N64_BTN_COUNT] = { "up", "down", "left
 static const char *const PADMAP_GC_NAMES[GC_BTN_COUNT] = { "up", "down", "left", "right", "stickup", "stickdown", "stickleft", "stickright",
                                                             "start", "a", "b", "x", "y", "z", "l", "r", "lanalog", "ranalog",
                                                             "cup", "cdown", "cleft", "cright" };
+static const char *const PADMAP_MD_NAMES[MD_BTN_COUNT] = { "up", "down", "left", "right", "a", "b", "c", "x", "y", "z", "start", "mode" };
 
 /* Keys that can be bound: raylib key, SDL scancode (= USB HID usage, what Mednafen
  * stores), SDL name (what the NESRecomp ports store). Escape, Backspace (rewind),
@@ -204,10 +212,10 @@ static const PadBind PADMAP_N64_DEF[N64_BTN_COUNT] = {
     { KEY_C, GAMEPAD_BUTTON_LEFT_TRIGGER_1, 0, 0 }, { KEY_V, GAMEPAD_BUTTON_RIGHT_TRIGGER_1, 0, 0 },
     { KEY_I, -1, 0, 0 }, { KEY_K, -1, 0, 0 }, { KEY_J, -1, 0, 0 }, { KEY_L, -1, 0, 0 },
 };
-static const PadSys PADSYS_NES = { "nes", NES_BTN_COUNT, NES_BTN_COUNT, PADMAP_NES_NAMES, PADMAP_NES_DEF, NES_BTN_A, NES_BTN_B, -1 };
-static const PadSys PADSYS_SNES = { "snes", SNES_BTN_COUNT, SNES_BTN_R + 1, PADMAP_SNES_NAMES, PADMAP_SNES_DEF, SNES_BTN_A, SNES_BTN_B, SNES_BTN_ZR };
+static const PadSys PADSYS_NES = { "nes", NES_BTN_COUNT, NES_BTN_COUNT, PADMAP_NES_NAMES, PADMAP_NES_DEF, NES_BTN_A, NES_BTN_B, -1, NULL };
+static const PadSys PADSYS_SNES = { "snes", SNES_BTN_COUNT, SNES_BTN_R + 1, PADMAP_SNES_NAMES, PADMAP_SNES_DEF, SNES_BTN_A, SNES_BTN_B, SNES_BTN_ZR, NULL };
 
-static const PadSys PADSYS_N64 = { "n64", N64_BTN_COUNT, N64_BTN_COUNT, PADMAP_N64_NAMES, PADMAP_N64_DEF, N64_BTN_A, N64_BTN_B, -1 };
+static const PadSys PADSYS_N64 = { "n64", N64_BTN_COUNT, N64_BTN_COUNT, PADMAP_N64_NAMES, PADMAP_N64_DEF, N64_BTN_A, N64_BTN_B, -1, NULL };
 
 static const PadBind PADMAP_GC_DEF[GC_BTN_COUNT] = {
     { 0, GAMEPAD_BUTTON_LEFT_FACE_UP, 0, 0 }, { 0, GAMEPAD_BUTTON_LEFT_FACE_DOWN, 0, 0 },
@@ -221,7 +229,20 @@ static const PadBind PADMAP_GC_DEF[GC_BTN_COUNT] = {
     { 0, GAMEPAD_BUTTON_LEFT_TRIGGER_2, 0, 0 }, { 0, GAMEPAD_BUTTON_RIGHT_TRIGGER_2, 0, 0 },
     { KEY_I, -1, 0, 0 }, { KEY_K, -1, 0, 0 }, { KEY_J, -1, 0, 0 }, { KEY_L, -1, 0, 0 },
 };
-static const PadSys PADSYS_GC = { "gamecube", GC_BTN_COUNT, GC_BTN_COUNT, PADMAP_GC_NAMES, PADMAP_GC_DEF, GC_BTN_A, GC_BTN_B, -1 };
+static const PadSys PADSYS_GC = { "gamecube", GC_BTN_COUNT, GC_BTN_COUNT, PADMAP_GC_NAMES, PADMAP_GC_DEF, GC_BTN_A, GC_BTN_B, -1, NULL };
+
+/* Mega Drive: A B C on the pad's lower face buttons (Y, B, A), X Y Z on L, X, R; the keys are the usual emulator rows
+ * (A S D / Q W E). */
+static const PadBind PADMAP_MD_DEF[MD_BTN_COUNT] = {
+    { KEY_UP, GAMEPAD_BUTTON_LEFT_FACE_UP, 0, 0 }, { KEY_DOWN, GAMEPAD_BUTTON_LEFT_FACE_DOWN, 0, 0 },
+    { KEY_LEFT, GAMEPAD_BUTTON_LEFT_FACE_LEFT, 0, 0 }, { KEY_RIGHT, GAMEPAD_BUTTON_LEFT_FACE_RIGHT, 0, 0 },
+    { KEY_A, GAMEPAD_BUTTON_RIGHT_FACE_LEFT, 0, 0 }, { KEY_S, GAMEPAD_BUTTON_RIGHT_FACE_DOWN, 0, 0 },
+    { KEY_D, GAMEPAD_BUTTON_RIGHT_FACE_RIGHT, 0, 0 },
+    { KEY_Q, GAMEPAD_BUTTON_LEFT_TRIGGER_1, 0, 0 }, { KEY_W, GAMEPAD_BUTTON_RIGHT_FACE_UP, 0, 0 },
+    { KEY_E, GAMEPAD_BUTTON_RIGHT_TRIGGER_1, 0, 0 },
+    { KEY_ENTER, GAMEPAD_BUTTON_MIDDLE_RIGHT, 0, 0 }, { KEY_RIGHT_SHIFT, GAMEPAD_BUTTON_MIDDLE_LEFT, 0, 0 },
+};
+static const PadSys PADSYS_MD = { "md", MD_BTN_COUNT, MD_BTN_COUNT, PADMAP_MD_NAMES, PADMAP_MD_DEF, MD_BTN_C, MD_BTN_B, -1, "gamepad6" };   /* the holds: C and B sit on the pad's A and B */
 
 /* NSO's own menus ask a system's map for the same actions as the games: the
  * directions and A / B, plus the button that opens Details (X, or C-up on the
@@ -501,16 +522,33 @@ static inline void PadMap_MednafenValue(const PadBind *b, const char *joyId, cha
     }
 }
 
+/* The two words that put the system's pad type on a Mednafen port ("-md.input.port1", "gamepad6") into buf;
+ * 0 when the system uses the default type or buf is too small. */
+static inline int PadMap_MednafenTypeWords(const PadSys *sys, int port, char *buf, size_t cap, char **words, int max)
+{
+    size_t a, b;
+    if (!sys->padType || max < 2 || port < 1) return 0;
+    a = (size_t)snprintf(buf, cap, "-%s.input.port%d", sys->id, port) + 1;
+    b = strlen(sys->padType) + 1;
+    if (a + b > cap) return 0;
+    memcpy(buf + a, sys->padType, b);
+    words[0] = buf;
+    words[1] = buf + a;
+    return 2;
+}
+
 /* Command-line words for the custom mapping of one Mednafen port (1..) (16 words for the NES:
- * option, value, ...) into buf; 0 when the mapping is the default or buf is too small. */
+ * option, value, ...; a non-default pad type adds its own two first) into buf; 0 when the mapping is the
+ * default or buf is too small. */
 static inline int PadMap_MednafenWordsPort(const PadSys *sys, const PadSysMap *m, int port, char *buf, size_t cap, char **words, int max)
 {
     size_t used = 0;
-    int n = 0;
-    if (!m->custom || max < sys->gameCount * 2 || port < 1) return 0;
+    int n = PadMap_MednafenTypeWords(sys, port, buf, cap, words, max);
+    if (!m->custom || max < (sys->gameCount + (sys->padType != NULL)) * 2 || port < 1 || (sys->padType && !n)) return 0;
+    if (n) used = (size_t)(words[1] - buf) + strlen(words[1]) + 1;
     for (int i = 0; i < sys->gameCount; i++) {
         char opt[64], val[160];
-        snprintf(opt, sizeof(opt), "-%s.input.port%d.gamepad.%s", sys->id, port, sys->names[i]);
+        snprintf(opt, sizeof(opt), "-%s.input.port%d.%s.%s", sys->id, port, sys->padType ? sys->padType : "gamepad", sys->names[i]);
         PadMap_MednafenValue(&m->b[i], m->joyId, val, sizeof(val));
         if (used + strlen(opt) + strlen(val) + 2 > cap) return 0;
         words[n++] = buf + used;

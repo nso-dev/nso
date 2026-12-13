@@ -273,6 +273,64 @@ int main(void)
         }
     }
 
+    /* Mega Drive: the six-button pad, Mednafen's md gamepad6 */
+    {
+        PadSysMap mm, mr;
+        char path[] = "/tmp/padmap_md_test.cfg", text[4096];
+        FILE *f;
+        size_t n;
+        CHECK(PADSYS_MD.count == MD_BTN_COUNT && MD_BTN_COUNT == 12 && PADSYS_MD.btnA == MD_BTN_C && PADSYS_MD.btnB == MD_BTN_B);
+        CHECK(!strcmp(PADMAP_MD_NAMES[MD_BTN_MODE], "mode") && !strcmp(PADMAP_MD_NAMES[MD_BTN_Z], "z") && PadMap_NameIndex(&PADSYS_MD, "c") == MD_BTN_C);
+        PadMap_Defaults(&PADSYS_MD, &mm);
+        CHECK(mm.b[MD_BTN_A].key == KEY_A && mm.b[MD_BTN_B].key == KEY_S && mm.b[MD_BTN_C].key == KEY_D);
+        CHECK(mm.b[MD_BTN_X].key == KEY_Q && mm.b[MD_BTN_Y].key == KEY_W && mm.b[MD_BTN_Z].key == KEY_E);
+        CHECK(mm.b[MD_BTN_START].key == KEY_ENTER && mm.b[MD_BTN_MODE].key == KEY_RIGHT_SHIFT);
+        CHECK(mm.b[MD_BTN_START].pad == GAMEPAD_BUTTON_MIDDLE_RIGHT && mm.b[MD_BTN_MODE].pad == GAMEPAD_BUTTON_MIDDLE_LEFT);
+        for (int i = 0; i < MD_BTN_COUNT; i++)   /* every button has its own pad button */
+            for (int j = i + 1; j < MD_BTN_COUNT; j++) CHECK(mm.b[i].pad != mm.b[j].pad && mm.b[i].key != mm.b[j].key);
+        CHECK(PadMap_MenuIndex(&PADSYS_MD, PAD_MENU_DETAILS) == MD_BTN_X && PadMap_MenuIndex(&PADSYS_MD, PAD_MENU_SORT) == MD_BTN_Y);
+        CHECK(PadMap_MednafenWordsSys(&PADSYS_MD, &mm, buf, sizeof(buf), w, 40) == 0);   /* default: nothing handed over */
+        CHECK(PadMap_MednafenTypeWords(&PADSYS_MD, 1, buf, sizeof(buf), w, 40) == 2);
+        CHECK(!strcmp(w[0], "-md.input.port1") && !strcmp(w[1], "gamepad6"));
+        CHECK(PadMap_MednafenTypeWords(&PADSYS_NES, 1, buf, sizeof(buf), w, 40) == 0);   /* the default type needs no word */
+        CHECK(PadMap_MednafenTypeWords(&PADSYS_MD, 1, buf, 10, w, 40) == 0);
+        mm.custom = true;
+        mm.b[MD_BTN_Z].key = KEY_G;
+        PadMap_Unbind(&mm.b[MD_BTN_MODE]);
+        mm.b[MD_BTN_C].jsKind = PAD_JS_BUTTON; mm.b[MD_BTN_C].jsIdx = 4;
+        snprintf(mm.joyId, sizeof(mm.joyId), "00031234abcd81110004000d00000000");
+        {
+            int k = PadMap_MednafenWordsPort(&PADSYS_MD, &mm, 2, buf, sizeof(buf), w, 40);
+            CHECK(k == 26 && !strcmp(w[0], "-md.input.port2") && !strcmp(w[1], "gamepad6"));
+            CHECK(!strcmp(w[2], "-md.input.port2.gamepad6.up") && !strcmp(w[3], "keyboard 0x0 82"));
+            CHECK(!strcmp(w[14], "-md.input.port2.gamepad6.c") && strstr(w[15], "button_4") != NULL);
+            CHECK(!strcmp(w[20], "-md.input.port2.gamepad6.z") && !strcmp(w[21], "keyboard 0x0 10"));
+            CHECK(!strcmp(w[24], "-md.input.port2.gamepad6.mode") && !strcmp(w[25], ""));
+            CHECK(PadMap_MednafenWordsSys(&PADSYS_MD, &mm, buf, sizeof(buf), w, 25) == 0);   /* too few words */
+            CHECK(PadMap_MednafenWordsSys(&PADSYS_MD, &mm, buf, 40, w, 40) == 0);           /* too small a buffer */
+        }
+        remove(path);
+        CHECK(PadMap_Save(&PADSYS_MD, &mm, path));
+        f = fopen(path, "r");
+        CHECK(f != NULL);
+        n = f ? fread(text, 1, sizeof(text) - 1, f) : 0;
+        if (f) fclose(f);
+        text[n] = '\0';
+        CHECK(strstr(text, "md.map.z.key=G\n") && strstr(text, "md.map.mode.key=none\n") && strstr(text, "md.map.mode.pad=none\n"));
+        CHECK(strstr(text, "md.map.c.js=b4\n") && strstr(text, "md.map.start.pad=start\n"));
+        PadMap_Load(&PADSYS_MD, &mr, text);
+        CHECK(mr.custom && !memcmp(mr.b, mm.b, sizeof(mm.b)) && PadMap_Unbound(&mr.b[MD_BTN_MODE]));
+        CHECK(PadMap_Clear(&PADSYS_MD, path));
+        f = fopen(path, "r");
+        n = f ? fread(text, 1, sizeof(text) - 1, f) : 0;
+        if (f) fclose(f);
+        text[n] = '\0';
+        CHECK(!strstr(text, "md.map"));
+        PadMap_Load(&PADSYS_MD, &mr, text);
+        CHECK(!mr.custom && mr.b[MD_BTN_Z].key == KEY_E);
+        remove(path);
+    }
+
     /* N64: D-pad, stick directions, Start, A, B, Z, L, R, C buttons; nothing for Mednafen */
     {
         PadSysMap nm, nr;

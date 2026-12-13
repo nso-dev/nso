@@ -123,20 +123,24 @@ static bool SysIsN64(int sys) {
 static bool SysIsGamecube(int sys) {
     return strcmp(systems[sys].platform->id, "gamecube") == 0;
 }
+static bool SysIsMd(int sys) {
+    return strcmp(systems[sys].platform->id, "megadrive") == 0;
+}
 static bool SysIdIsRetro(const char *id) {
     return id && (strcmp(id, "nes") == 0 || strcmp(id, "snes") == 0
                   || strcmp(id, "megadrive") == 0);
 }
-/* The systems with a controller screen (padui.h): NES, SNES, N64 and GameCube. */
+/* The systems with a controller screen (padui.h): NES, SNES, Mega Drive, N64 and GameCube. */
 static bool SysHasPad(int sys) {
-    return SysIsNes(sys) || SysIsSnes(sys) || SysIsN64(sys) || SysIsGamecube(sys);
+    return SysIsNes(sys) || SysIsSnes(sys) || SysIsMd(sys) || SysIsN64(sys) || SysIsGamecube(sys);
 }
 static StrId PadEntryLabel(int sys) {
-    return SysIsGamecube(sys) ? S_PC_ENTRY_GC : SysIsN64(sys) ? S_PC_ENTRY_N64
+    return SysIsGamecube(sys) ? S_PC_ENTRY_GC : SysIsN64(sys) ? S_PC_ENTRY_N64 : SysIsMd(sys) ? S_PC_ENTRY_MD
          : SysIsSnes(sys) ? S_PC_ENTRY_SNES : S_PC_ENTRY;
 }
-/* 0 NES, 1 SNES, 2 N64, 3 GameCube — the PadUi_Open / PadUi_Select kind. */
+/* 0 NES, 1 SNES, 2 N64, 3 GameCube, 4 Mega Drive — the PadUi_Open / PadUi_Select kind. */
 static int PadUi_KindOf(int sys) {
+    if (SysIsMd(sys)) return 4;
     if (SysIsGamecube(sys)) return 3;
     if (SysIsN64(sys)) return 2;
     if (SysIsSnes(sys)) return 1;
