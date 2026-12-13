@@ -495,85 +495,119 @@ static void DrawRetroThumb(Rectangle r, bool snes, bool scanlines, bool allowSho
     }
 }
 
-static void SidebarPanelRetro_Draw(Font font, Color red) {
+/* Settings panel vertical rhythm, in fractions of the screen height: rows are ~5.8% tall, stacked
+ * with a small gap inside a section; each later section is a heading followed by its rows. */
+#define SB_ROW_H     0.058f
+#define SB_ROW_STEP  0.076f   /* row top to next row top inside a section */
+#define SB_HEAD_GAP  0.042f   /* heading centre to the top of its first row */
+
+/* Retro rows: a checkbox row, or the Integer Scaling value row. y is the row centre. */
+static void SidebarRetroRow_Draw(Font font, Color red, float y, int id, StrId label, bool on) {
     float sw = (float)GetScreenWidth(), sh = (float)GetScreenHeight();
-    const SysSettings *st = &sysSettings[currentSystem];
-    bool snes = strcmp(systems[currentSystem].platform->id, "snes") == 0;
-    float hx = sw * 0.446f, cx = sw * 0.455f, bx = sw * 0.481f, bw = sw * 0.390f;
-    float th = fmaxf(2.0f, sh * 0.0028f);
-    float hsize = (float)font.baseSize * 0.85f, osize = (float)font.baseSize * 1.2f;
-    Color pink = { 238, 139, 144, 255 }, curFill = { 223, 233, 231, 255 };
-
-    DrawFitText(font, T(S_SET_SCREEN), (Vector2){ hx, sh * 0.092f }, hsize, sw - hx, WHITE);
-    DrawFitText(font, T(S_SET_CTRL_DISPLAY), (Vector2){ hx, sh * 0.774f }, hsize, sw - hx, WHITE);
-
-    float r = sh * 0.016f;
-    /* Same thumbnail size as the pre-ba98df1 Game Screen cards. */
-    float ch = sh * 0.155f;
-    Rectangle frame = { bx, sh * 0.132f, sw * 0.112f + 2.0f * th, ch };
-    DrawRectangleLinesEx(frame, th * 0.6f, WHITE);
-    Rectangle thumb = { frame.x + th, frame.y + th, sw * 0.112f, ch - 2.0f * th };
-    DrawRetroThumb(thumb, snes, st->scanlines, SysIsNes(currentSystem) || SysIsSnes(currentSystem));
-
-    /* NES: Integer Scaling under Scanlines, a value instead of a checkbox */
-    bool nes = SysIsNes(currentSystem);
-    const int nRows = nes ? 4 : 3;
-    const int ids[4] = { SB_RETRO_PIXEL, SB_RETRO_SCANLINES, nes ? SB_RETRO_SCALE : SB_RETRO_CRTGEOM, SB_RETRO_CRTGEOM };
-    const StrId labels[4] = { S_SET_PIXEL, S_SET_SCANLINES, nes ? S_SET_SCALE : S_SET_CRTGEOM, S_SET_CRTGEOM };
-    const bool on[4] = { st->pixel, st->scanlines, nes ? false : st->crtgeom, st->crtgeom };
-    /* Raised to sit under the small thumb without a large gap. */
-    const float rowStep = nes ? 0.10f : 0.12f;
-    float bh = sh * 0.069f;
-    for (int k = 0; k < nRows; k++) {
-        float y = sh * (0.36f + rowStep * (float)k);
-        bool cur = (ids[k] == sidebar.setRow);
-        Rectangle box = { bx, y - bh * 0.5f, bw * 0.99f, bh };
-        if (cur) DrawRectangleRec(box, curFill);
-        else DrawRectangleLinesEx(box, th * 0.6f, WHITE);
-        const char *lab = T(labels[k]);
-        DrawFitText(font, lab, (Vector2){ sw * 0.504f, y }, osize, bw - sw * 0.03f, cur ? pink : WHITE);
-        if (ids[k] == SB_RETRO_SCALE) {
-            const char *val = st->scale == 0 ? T(S_SET_SCALE_OFF) : st->scale == 1 ? T(S_SET_SCALE_ORIG)
-                            : TextFormat("%dx", st->scale);
-            Vector2 m = MeasureTextEx(font, val, osize, 1.0f);
-            DrawFitText(font, val, (Vector2){ box.x + box.width - m.x - sw * 0.015f, y }, osize, m.x + 1.0f, cur ? pink : WHITE);
-            continue;
-        }
-        Rectangle cb = { cx - r, y - r, r * 2.0f, r * 2.0f };
-        if (on[k]) {
-            DrawRectangleRec(cb, red);
-            DrawLineEx((Vector2){ cb.x + r * 0.45f, y + r * 0.05f }, (Vector2){ cx - r * 0.15f, y + r * 0.5f }, th * 1.3f, WHITE);
-            DrawLineEx((Vector2){ cx - r * 0.15f, y + r * 0.5f }, (Vector2){ cb.x + r * 1.6f, y - r * 0.5f }, th * 1.3f, WHITE);
-        } else {
-            DrawRectangleLinesEx(cb, th * 0.7f, WHITE);
-        }
-    }
-
-    /* Control Display: one checkbox row (same box as the N64 panel). */
-    float y = sh * 0.844f;
-    bool cur = (sidebar.setRow == SB_SET_CONTROLS);
+    float cx = sw * 0.455f, bx = sw * 0.481f, bw = sw * 0.390f, bh = sh * SB_ROW_H;
+    float th = fmaxf(2.0f, sh * 0.0028f), r = sh * 0.016f;
+    float osize = (float)font.baseSize * 1.2f;
+    Color pink = { 238, 139, 144, 255 };
+    bool cur = (id == sidebar.setRow);
     Rectangle box = { bx, y - bh * 0.5f, bw * 0.99f, bh };
-    if (cur) DrawRectangleRec(box, curFill);
+    if (cur) DrawRectangleRec(box, (Color){ 223, 233, 231, 255 });
     else DrawRectangleLinesEx(box, th * 0.6f, WHITE);
-    DrawFitText(font, T(S_SET_CONTROLS), (Vector2){ sw * 0.504f, y }, osize, bw - sw * 0.03f, cur ? pink : WHITE);
+    DrawFitText(font, T(label), (Vector2){ sw * 0.504f, y }, osize, bw - sw * 0.03f, cur ? pink : WHITE);
+    if (id == SB_SET_PAD) return;   /* the controller entry has no checkbox */
+    if (id == SB_RETRO_SCALE) {
+        int scale = sysSettings[currentSystem].scale;
+        const char *val = scale == 0 ? T(S_SET_SCALE_OFF) : scale == 1 ? T(S_SET_SCALE_ORIG)
+                        : TextFormat("%dx", scale);
+        Vector2 m = MeasureTextEx(font, val, osize, 1.0f);
+        DrawFitText(font, val, (Vector2){ box.x + box.width - m.x - sw * 0.015f, y }, osize, m.x + 1.0f, cur ? pink : WHITE);
+        return;
+    }
     Rectangle cb = { cx - r, y - r, r * 2.0f, r * 2.0f };
-    if (st->showControls) {
+    if (on) {
         DrawRectangleRec(cb, red);
         DrawLineEx((Vector2){ cb.x + r * 0.45f, y + r * 0.05f }, (Vector2){ cx - r * 0.15f, y + r * 0.5f }, th * 1.3f, WHITE);
         DrawLineEx((Vector2){ cx - r * 0.15f, y + r * 0.5f }, (Vector2){ cb.x + r * 1.6f, y - r * 0.5f }, th * 1.3f, WHITE);
     } else {
         DrawRectangleLinesEx(cb, th * 0.7f, WHITE);
     }
+}
+
+static void SidebarPanelRetro_Draw(Font font, Color red) {
+    float sw = (float)GetScreenWidth(), sh = (float)GetScreenHeight();
+    const SysSettings *st = &sysSettings[currentSystem];
+    bool snes = SysIsSnes(currentSystem);
+    bool nes = SysIsNes(currentSystem);
+    float hx = sw * 0.446f, bx = sw * 0.481f;
+    float th = fmaxf(2.0f, sh * 0.0028f);
+    float hsize = (float)font.baseSize * 0.85f;
+    /* NES (6 rows) is the tallest: tighter gaps. SNES / Mega Drive spread the same rhythm a little. */
+    const float secGap = nes ? 0.056f : 0.076f;    /* previous row bottom -> next heading centre */
+    const float headGap = nes ? 0.044f : 0.062f;   /* heading centre -> next row top */
+
+    DrawFitText(font, T(S_SET_SCREEN), (Vector2){ hx, sh * 0.084f }, hsize, sw - hx, WHITE);
+
+    /* Compact thumbnail (0.125 sh tall, same proportions as the old 0.155 one). */
+    const float thumbScale = 0.125f / 0.155f;
+    float ch = sh * 0.125f;
+    float fw = (sw * 0.112f + 2.0f * th) * thumbScale;
+    Rectangle frame = { bx, sh * 0.114f, fw, ch };
+    DrawRectangleLinesEx(frame, th * 0.6f, WHITE);
+    Rectangle thumb = { frame.x + th, frame.y + th, fw - 2.0f * th, ch - 2.0f * th };
+    DrawRetroThumb(thumb, snes, st->scanlines, SysIsNes(currentSystem) || snes);
+
+    /* Game Screen rows: NES adds Integer Scaling under Scanlines, a value instead of a checkbox */
+    const int nRows = nes ? 4 : 3;
+    const int ids[4] = { SB_RETRO_PIXEL, SB_RETRO_SCANLINES, nes ? SB_RETRO_SCALE : SB_RETRO_CRTGEOM, SB_RETRO_CRTGEOM };
+    const StrId labels[4] = { S_SET_PIXEL, S_SET_SCANLINES, nes ? S_SET_SCALE : S_SET_CRTGEOM, S_SET_CRTGEOM };
+    const bool on[4] = { st->pixel, st->scanlines, nes ? false : st->crtgeom, st->crtgeom };
+    float top = 0.265f;   /* top of the first row */
+    for (int k = 0; k < nRows; k++, top += SB_ROW_STEP)
+        SidebarRetroRow_Draw(font, red, sh * (top + SB_ROW_H * 0.5f), ids[k], labels[k], on[k]);
+    top += SB_ROW_H - SB_ROW_STEP;   /* bottom of the last Game Screen row */
+
+    /* Control Display, then the controller entry (NES / SNES). */
+    float hy = top + secGap;
+    DrawFitText(font, T(S_SET_CTRL_DISPLAY), (Vector2){ hx, sh * hy }, hsize, sw - hx, WHITE);
+    top = hy + headGap;
+    SidebarRetroRow_Draw(font, red, sh * (top + SB_ROW_H * 0.5f), SB_SET_CONTROLS, S_SET_CONTROLS, st->showControls);
+    top += SB_ROW_H;
 
     if (SysHasPad(currentSystem)) {
-        float phy = sh * 0.900f, py = sh * 0.958f;
-        bool pcur = (sidebar.setRow == SB_SET_PAD);
-        Rectangle pbox = { bx, py - bh * 0.5f, bw * 0.99f, bh };
-        DrawFitText(font, T(S_PC_HEAD), (Vector2){ hx, phy }, hsize, sw - hx, WHITE);
-        if (pcur) DrawRectangleRec(pbox, curFill);
-        else DrawRectangleLinesEx(pbox, th * 0.6f, WHITE);
-        DrawFitText(font, T(PadEntryLabel(currentSystem)), (Vector2){ sw * 0.504f, py }, osize,
-                    bw - sw * 0.03f, pcur ? pink : WHITE);
+        hy = top + secGap;
+        DrawFitText(font, T(S_PC_HEAD), (Vector2){ hx, sh * hy }, hsize, sw - hx, WHITE);
+        top = hy + headGap;
+        SidebarRetroRow_Draw(font, red, sh * (top + SB_ROW_H * 0.5f), SB_SET_PAD, PadEntryLabel(currentSystem), false);
+    }
+}
+
+/* N64 / GameCube rows: radio (versions) or checkbox, or the controller entry (mark < 0). y is the centre. */
+static void SidebarPanelRow_Draw(Font font, Color red, float y, int id, StrId label, int mark, bool on) {
+    float sw = (float)GetScreenWidth(), sh = (float)GetScreenHeight();
+    float cx = sw * 0.46f, bx = sw * 0.485f, bw = sw * 0.387f, bh = sh * SB_ROW_H;
+    float th = fmaxf(2.0f, sh * 0.0028f), r = sh * 0.016f;
+    float osize = (float)font.baseSize * 1.2f;
+    bool cur = (id == sidebar.setRow);
+    Rectangle box = { bx, y - bh * 0.5f, bw, bh };
+    if (cur) DrawRectangleRec(box, WHITE);
+    else DrawRectangleLinesEx(box, th, WHITE);
+    DrawFitText(font, T(label), (Vector2){ bx + sw * 0.0225f, y }, osize, bw - sw * 0.03f, cur ? red : WHITE);
+    if (mark < 0) return;
+    if (mark > 0) {
+        if (on) {
+            DrawCircleV((Vector2){ cx, y }, r, WHITE);
+            DrawCircleV((Vector2){ cx, y }, r * 0.62f, red);
+        } else {
+            IconArc((Vector2){ cx, y }, r, r, 0.0f, 360.0f, th, WHITE);
+        }
+        return;
+    }
+    Rectangle cb = { cx - r, y - r, r * 2.0f, r * 2.0f };
+    if (on) {
+        DrawRectangleRec(cb, red);
+        DrawLineEx((Vector2){ cb.x + r * 0.45f, y + r * 0.05f }, (Vector2){ cx - r * 0.15f, y + r * 0.5f }, th * 1.3f, WHITE);
+        DrawLineEx((Vector2){ cx - r * 0.15f, y + r * 0.5f }, (Vector2){ cb.x + r * 1.6f, y - r * 0.5f }, th * 1.3f, WHITE);
+    } else {
+        DrawRectangleLinesEx(cb, th, WHITE);
     }
 }
 
@@ -582,77 +616,26 @@ static void SidebarPanel_Draw(Font font, Color red) {
     if (SysIsRetro(currentSystem)) { SidebarPanelRetro_Draw(font, red); return; }
     float sw = (float)GetScreenWidth(), sh = (float)GetScreenHeight();
     const SysSettings *st = &sysSettings[currentSystem];
-    float hx = sw * 0.449f, cx = sw * 0.46f, bx = sw * 0.485f, bw = sw * 0.387f, bh = sh * 0.066f;
-    float th = fmaxf(2.0f, sh * 0.0028f);
-    float hsize = (float)font.baseSize * 0.85f, osize = (float)font.baseSize * 1.2f;   /* video sizes */
-    struct { StrId head; float hy; } heads[] = {
-        { S_SET_VERSIONS, 0.212f }, { S_SET_RUMBLE, 0.500f }, { S_SET_CONTROLS, 0.696f } };
-    struct { StrId label; float y; bool radio; bool on; } rows[SB_SET_CONTROLS + 1] = {
-        { S_SET_VER_NA, 0.280f, true, st->versions == 0 },
-        { S_SET_VER_NA_EU, 0.373f, true, st->versions == 1 },
-        { S_SET_ENABLED, 0.569f, false, st->rumble },
-        { S_SET_SHOW, 0.766f, false, st->showControls } };
-
-    for (int k = 0; k < 3; k++) {
-        DrawFitText(font, T(heads[k].head), (Vector2){ hx, sh * heads[k].hy }, hsize, sw - hx, WHITE);
-    }
-    for (int k = 0; k <= SB_SET_CONTROLS; k++) {
-        float y = sh * rows[k].y;
-        bool cur = (k == sidebar.setRow);
-        Rectangle box = { bx, y - bh * 0.5f, bw, bh };
-        if (cur) DrawRectangleRec(box, WHITE);
-        else DrawRectangleLinesEx(box, th, WHITE);
-        DrawFitText(font, T(rows[k].label), (Vector2){ bx + sw * 0.0225f, y }, osize,
-                    bw - sw * 0.03f, cur ? red : WHITE);
-
-        float r = sh * 0.016f;
-        if (rows[k].radio) {
-            if (rows[k].on) {
-                DrawCircleV((Vector2){ cx, y }, r, WHITE);
-                DrawCircleV((Vector2){ cx, y }, r * 0.62f, red);
-            } else {
-                IconArc((Vector2){ cx, y }, r, r, 0.0f, 360.0f, th, WHITE);
-            }
-        } else {
-            Rectangle cb = { cx - r, y - r, r * 2.0f, r * 2.0f };
-            if (rows[k].on) {
-                DrawRectangleRec(cb, red);
-                DrawLineEx((Vector2){ cb.x + r * 0.45f, y + r * 0.05f }, (Vector2){ cx - r * 0.15f, y + r * 0.5f },
-                           th * 1.3f, WHITE);
-                DrawLineEx((Vector2){ cx - r * 0.15f, y + r * 0.5f }, (Vector2){ cb.x + r * 1.6f, y - r * 0.5f },
-                           th * 1.3f, WHITE);
-            } else {
-                DrawRectangleLinesEx(cb, th, WHITE);
-            }
+    float hx = sw * 0.449f;
+    float hsize = (float)font.baseSize * 0.85f;
+    const float secGap = 0.050f;   /* previous row bottom -> next heading centre */
+    struct { StrId head; int id; StrId label; int mark; bool on; } secs[] = {
+        { S_SET_VERSIONS, SB_SET_VER_NA,    S_SET_VER_NA,  1, st->versions == 0 },
+        { 0,              SB_SET_VER_NA_EU, S_SET_VER_NA_EU, 1, st->versions == 1 },
+        { S_SET_RUMBLE,   SB_SET_RUMBLE,   S_SET_ENABLED, 0, st->rumble },
+        { S_SET_CONTROLS, SB_SET_CONTROLS, S_SET_SHOW,    0, st->showControls },
+        { S_SET_SCREEN,   SB_SET_CRTGEOM,  S_SET_CRTGEOM, 0, st->crtgeom },
+        { S_PC_HEAD,      SB_SET_PAD,      PadEntryLabel(currentSystem), -1, false } };
+    float hy = 0.098f, top = 0.0f;   /* heading centre, then top of the next row */
+    for (int k = 0; k < 6; k++) {
+        if (secs[k].id == SB_SET_PAD && !SysHasPad(currentSystem)) break;
+        if (k == 1) top += SB_ROW_STEP;   /* second version row, same section */
+        else {
+            if (k > 0) hy = top + SB_ROW_H + secGap;
+            DrawFitText(font, T(secs[k].head), (Vector2){ hx, sh * hy }, hsize, sw - hx, WHITE);
+            top = hy + SB_HEAD_GAP;
         }
-    }
-    {   /* Game Screen: CRT Effect (N64 / GameCube games drawn by NSO; the others keep their window) */
-        float hy = 0.828f, y = sh * 0.880f, r = sh * 0.016f;
-        bool cur = (sidebar.setRow == SB_SET_CRTGEOM);
-        DrawFitText(font, T(S_SET_SCREEN), (Vector2){ hx, sh * hy }, hsize, sw - hx, WHITE);
-        Rectangle box = { bx, y - bh * 0.5f, bw, bh };
-        Rectangle cb = { cx - r, y - r, r * 2.0f, r * 2.0f };
-        if (cur) DrawRectangleRec(box, WHITE);
-        else DrawRectangleLinesEx(box, th, WHITE);
-        DrawFitText(font, T(S_SET_CRTGEOM), (Vector2){ bx + sw * 0.0225f, y }, osize, bw - sw * 0.03f, cur ? red : WHITE);
-        if (st->crtgeom) {
-            DrawRectangleRec(cb, red);
-            DrawLineEx((Vector2){ cb.x + r * 0.45f, y + r * 0.05f }, (Vector2){ cx - r * 0.15f, y + r * 0.5f }, th * 1.3f, WHITE);
-            DrawLineEx((Vector2){ cx - r * 0.15f, y + r * 0.5f }, (Vector2){ cb.x + r * 1.6f, y - r * 0.5f }, th * 1.3f, WHITE);
-        } else {
-            DrawRectangleLinesEx(cb, th, WHITE);
-        }
-    }
-    if (SysHasPad(currentSystem)) {
-        float hy = 0.928f, y = sh * 0.978f, r = sh * 0.016f;
-        bool cur = (sidebar.setRow == SB_SET_PAD);
-        DrawFitText(font, T(S_PC_HEAD), (Vector2){ hx, sh * hy }, hsize, sw - hx, WHITE);
-        Rectangle box = { bx, y - bh * 0.5f, bw, bh };
-        if (cur) DrawRectangleRec(box, WHITE);
-        else DrawRectangleLinesEx(box, th, WHITE);
-        DrawFitText(font, T(PadEntryLabel(currentSystem)), (Vector2){ bx + sw * 0.0225f, y }, osize,
-                    bw - sw * 0.03f, cur ? red : WHITE);
-        (void)r;
+        SidebarPanelRow_Draw(font, red, sh * (top + SB_ROW_H * 0.5f), secs[k].id, secs[k].label, secs[k].mark, secs[k].on);
     }
 }
 
