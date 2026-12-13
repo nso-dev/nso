@@ -68,7 +68,7 @@ NSO uses that default at runtime and does not rewrite your config.
 
 ## What's new (Novidades)
 
-Version 0.2.2 adds the SMBR NES PC port alongside emulated NES, SNES, and Mega Drive games. The full feature list is in
+Version 0.2.3 adds the SMBR NES PC port, a per-game CRT Effect switch, NES Integer Scaling and a per-game NES controller remap screen alongside emulated NES, SNES, and Mega Drive games. The full feature list is in
 [CHANGELOG.md](CHANGELOG.md). The screenshots below are NSO's own interface
 on a clean install, without ROMs or covers (missing covers show a "?").
 

@@ -2,8 +2,13 @@
 
 All notable changes to NSO. Newest first. Versions follow the Git tags.
 
-## [Unreleased]
+## [0.2.3] - 2026-12-13
 
+- **Left opens the sidebar.** Left on the leftmost tile of any grid row, or on an empty grid, opens the
+  sidebar.
+- **Code structure.** main.c is split into module headers and its long functions into per-step helpers,
+  raylib's own helpers replace hand-rolled ones, dead code and old files are gone, and docs/CODING_STANDARD.md
+  records the rules.
 - **NES: Integer Scaling.** Settings > Game Screen has an "Integer Scaling" row under Scanlines (Off,
   Original, 2x, 4x; nso.cfg nes.scale). Off keeps Pixel Perfect as before; Original / 2x / 4x draw that
   whole-number scale centred (clamped to the largest that fits), for Mednafen NES games and SMBR.

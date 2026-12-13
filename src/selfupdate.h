@@ -14,7 +14,7 @@
  * Only the release build (NSO_RELEASE) installs: a dev tree never overwrites itself, except into
  * NSO_UPDATE_DIR (tests). NSO_UPDATE_API overrides the API URL (file:// or http:// mock for tests). ---- */
 #ifndef NSO_VERSION
-#define NSO_VERSION "0.2.2"
+#define NSO_VERSION "0.2.3"
 #endif
 static bool nsoQuit = false;
 typedef enum { UPD_IDLE = 0, UPD_CHECKING, UPD_LATEST, UPD_OFFLINE, UPD_AVAILABLE, UPD_INSTALLING, UPD_RESTARTING } UpdState;

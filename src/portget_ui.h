@@ -13,7 +13,7 @@ typedef enum { PG_IDLE = 0, PG_BUSY, PG_FAIL } PgState;
 static PgState pgState[PG_MAX];
 static NsoProc pgProc[PG_MAX];
 #ifndef NSO_VERSION
-#define NSO_VERSION "0.2.2"
+#define NSO_VERSION "0.2.3"
 #endif
 static const char *PortGet_Script =
     "set -e\n"

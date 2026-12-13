@@ -419,7 +419,7 @@ static void build_release(const char *version)
         "dist/ports/nso-smbr-source.flags", NULL
     };
     if (!version || !version[0]) version = getenv("VERSION");
-    if (!version || !version[0]) version = "0.2.2";
+    if (!version || !version[0]) version = "0.2.3";
     if (strlen(version) > 100) PANIC("version string too long");
     for (size_t i = 0; version[i]; ++i) {
         unsigned char c = (unsigned char)version[i];
