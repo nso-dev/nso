@@ -1,5 +1,5 @@
 /* padui.h - Settings > Controller (NES, SNES, Mega Drive, N64 and GameCube): NES, SNES, Mega Drive and N64 are
- * drawn in white line art (raylib primitives); GameCube uses the reference line-art image with a lit white
+ * drawn in white line art (raylib primitives); GameCube and Mega Drive use a reference line-art image with a lit white
  * button for every pressed control, and Mednafen-style sequential mapping. Included by main.c after the
  * scrape page; uses its statics. The screen is a third page below Image scraping:
  * the Settings page scrolls down to it like it does to the scrape rows.
@@ -1147,20 +1147,21 @@ static const Vector2 gcUnderR[58] = {
 };
 
 
-static Texture2D gcLinesTex;
-static bool gcLinesTried;
+static Texture2D gcLinesTex, mdLinesTex;
+static bool gcLinesTried, mdLinesTried;
 
-static void PadUi_LoadGcLines(void) {
+/* Load a line-art picture once (white on transparent) with mipmaps, so it stays crisp at any size. */
+static void PadUi_LoadLines(Texture2D *tex, bool *tried, const char *path) {
     Image img;
-    if (gcLinesTried) return;
-    gcLinesTried = true;
-    img = LoadImage(GetDataPath("assets/images/ui/gamecube-lines.png"));
+    if (*tried) return;
+    *tried = true;
+    img = LoadImage(GetDataPath(path));
     if (!img.data) return;
-    gcLinesTex = LoadTextureFromImage(img);
+    *tex = LoadTextureFromImage(img);
     UnloadImage(img);
-    if (gcLinesTex.id) {
-        GenTextureMipmaps(&gcLinesTex);
-        SetTextureFilter(gcLinesTex, TEXTURE_FILTER_TRILINEAR);
+    if (tex->id) {
+        GenTextureMipmaps(tex);
+        SetTextureFilter(*tex, TEXTURE_FILTER_TRILINEAR);
     }
 }
 
@@ -1172,7 +1173,7 @@ static void DrawGamecubeController(float x, float y, float w, const bool lit[PAD
     float thM = th * 0.8f, thL = fmaxf(1.0f, th * 0.55f);
     Vector2 buf[256];
 
-    PadUi_LoadGcLines();
+    PadUi_LoadLines(&gcLinesTex, &gcLinesTried, "assets/images/ui/gamecube-lines.png");
     if (gcLinesTex.id) {
         DrawTexturePro(gcLinesTex,
                        (Rectangle){ 0, 0, (float)gcLinesTex.width, (float)gcLinesTex.height },
@@ -1250,142 +1251,37 @@ static void DrawGamecubeController(float x, float y, float w, const bool lit[PAD
 
 /* ---- Mega Drive ---- */
 
-/* A Catmull-Rom curve through the reference points ref[0..n) (closed, or open with the end points doubled),
- * seg samples per span, mapped through view v into out; the sample count. */
-static int PadSpline(PadView v, const Vector2 *ref, int n, int seg, bool closed, Vector2 *out) {
-    int m = 0, spans = closed ? n : n - 1;
-    for (int i = 0; i < spans; i++) {
-        Vector2 p[4];
-        for (int k = 0; k < 4; k++) {
-            int j = i - 1 + k;
-            j = closed ? (j % n + n) % n : j < 0 ? 0 : j >= n ? n - 1 : j;
-            p[k] = PadV(v, ref[j].x, ref[j].y);
-        }
-        for (int j = 0; j < seg; j++) out[m++] = GetSplinePointCatmullRom(p[0], p[1], p[2], p[3], (float)j / (float)seg);
-    }
-    if (!closed) out[m++] = PadV(v, ref[n - 1].x, ref[n - 1].y);
-    return m;
-}
-
-/* The six-button Mega Drive pad in white line art, drawn in a 800 x 336 reference box (x, y its top-left, w its
- * width), symmetric about x = 400: the crescent body (arched top, rounded grips sweeping down into two lower lobes,
- * a deep arch between them) with the top cap's seam, Start as a horizontal pill in the middle, Mode as a low bump
- * on the upper-right shoulder, the left dish with the D-pad (a recessed ring, the disc and its flared cross) and the
- * right dish with the face: X Y Z (smaller) on a rising curve above A B C. Lit buttons are filled white. Line
- * weights follow the NES controller's. */
-#define PADMD_W 800.0f
-#define PADMD_H 336.0f
+/* The six-button pad: its line art (white on transparent, 1121 x 616) is drawn as a texture into the box (x, y its
+ * top-left, w its width); lit buttons are filled white over it at their places in the picture. */
+#define PADMD_W 1121.0f
+#define PADMD_H 616.0f
 
 static void DrawMegaDriveController(float x, float y, float w, const bool lit[PAD_MAX_BTN], Color c) {
-    float s = w / PADMD_W;
-    PadView v = { x + 70.0f * s, y + 145.0f * s, s };   /* PadV(rx, ry) = (x + rx s, y + (ry - 20) s) */
-    const PadView id = { 70.0f, 165.0f, 1.0f };         /* the reference's own units */
-    float th = fmaxf(1.5f, 1.3f * w / 340.0f), thM = th * 0.8f, thL = fmaxf(1.0f, th * 0.55f);
-    static const Vector2 half[] = { {400,28}, {560,38}, {690,72}, {770,140}, {792,215}, {765,300}, {700,345}, {620,338},
-                                    {555,295}, {480,262} };   /* the right half of the outline, top to bottom centre */
-    const int nh = (int)(sizeof(half) / sizeof(half[0])), seg = 12;
-    Vector2 body[2 * 10], ref[2 * 10 * 12], pts[2 * 10 * 12], tmp[64];
-    int n, nr;
+    const float s = w / PADMD_W;
+    /* Picture units: each face button's centre and inner radius, the D-pad's centre and the half length and
+     * half width of its arms (the line itself is 8 wide, so fills reach 4 past the inner edge). */
+    static const struct { int btn; float x, y, r; } face[6] = {
+        { MD_BTN_A, 749.8f, 384.0f, 42.7f }, { MD_BTN_B, 859.0f, 336.7f, 42.7f }, { MD_BTN_C, 973.5f, 302.3f, 42.2f },
+        { MD_BTN_X, 717.6f, 279.8f, 36.9f }, { MD_BTN_Y, 814.3f, 231.0f, 37.3f }, { MD_BTN_Z, 913.9f, 202.8f, 35.0f } };
+    const float dx = 289.0f, dy = 306.5f, len = 106.0f, hw = 28.5f;
+    const Rectangle arm[4] = {   /* Up, Down, Left, Right */
+        { dx - hw, dy - len, 2 * hw, len - hw }, { dx - hw, dy + hw, 2 * hw, len - hw },
+        { dx - len, dy - hw, len - hw, 2 * hw }, { dx + hw, dy - hw, len - hw, 2 * hw } };
 
-    /* body: the right half, the centre of the bottom arch, the mirrored left half */
-    for (int i = 0; i < nh; i++) body[i] = half[i];
-    body[nh] = (Vector2){ 400.0f, 255.0f };
-    for (int i = nh - 1; i >= 1; i--) body[2 * nh - i] = (Vector2){ PADMD_W - half[i].x, half[i].y };
-    nr = PadSpline(id, body, 2 * nh, seg, true, ref);
-    n = PadSpline(v, body, 2 * nh, seg, true, pts);
-    PadLoop(pts, n, th, c);
+    PadUi_LoadLines(&mdLinesTex, &mdLinesTried, "assets/images/ui/megadrive-lines.png");
+    if (mdLinesTex.id)
+        DrawTexturePro(mdLinesTex, (Rectangle){ 0, 0, (float)mdLinesTex.width, (float)mdLinesTex.height },
+                       (Rectangle){ x, y, w, w * (PADMD_H / PADMD_W) }, (Vector2){ 0, 0 }, 0.0f, c);
 
-    /* the top cap's seam, just inside the rim */
-    {
-        static const Vector2 seam[] = { {185,76}, {290,56}, {400,50}, {510,56}, {615,76} };
-        n = PadSpline(v, seam, 5, 10, false, tmp);
-        PadPoly(tmp, n, thL, c);
-    }
-
-    /* Mode: a flat bump on the upper-right shoulder, a lens just inside the outline (filled when lit) */
-    {
-        Vector2 in[64], out[64];
-        int k = 0;
-        for (int i = 0; i < nr; i++)
-            if (ref[i].x > 700.0f && ref[i].x < 752.0f && ref[i].y < 135.0f) { out[k] = PadV(v, ref[i].x, ref[i].y); in[k++] = ref[i]; }
-        for (int i = 0; i < k; i++) {   /* inward by up to 13 units, none at the ends */
-            Vector2 a = in[i > 0 ? i - 1 : i], b = in[i < k - 1 ? i + 1 : i], p = in[i];
-            float tx = b.x - a.x, ty = b.y - a.y, l = hypotf(tx, ty), d = 13.0f * sinf(PI * (float)i / (float)(k - 1));
-            float nx = -ty / l, ny = tx / l;
-            if (nx * (400.0f - p.x) + ny * (200.0f - p.y) < 0.0f) { nx = -nx; ny = -ny; }
-            in[i] = (Vector2){ p.x + nx * d, p.y + ny * d };
-        }
-        if (lit[MD_BTN_MODE])
-            for (int i = 0; i + 1 < k; i++) {
-                Vector2 a = PadV(v, in[i].x, in[i].y), b = PadV(v, in[i + 1].x, in[i + 1].y);
-                PadTri(out[i], out[i + 1], b, c);
-                PadTri(out[i], b, a, c);
-            }
-        for (int i = 0; i < k; i++) in[i] = PadV(v, in[i].x, in[i].y);
-        PadPoly(in, k, thM, c);
-    }
-
-    /* Start: a horizontal pill in the middle */
-    PadCapsule(PadV(v, 368.0f, 150.0f), PadV(v, 432.0f, 150.0f), 11.0f * s, thM, lit[MD_BTN_START], c);
-
-    /* the two dishes: tilted ovals, the left one the right one's mirror image */
-    for (int side = 0; side < 2; side++) {
-        Vector2 dish[24];
-        for (int i = 0; i < 24; i++) {
-            float t = 2.0f * PI * (float)i / 24.0f, ex = 134.0f * cosf(t), ey = 96.0f * sinf(t);
-            float rot = -12.0f * DEG2RAD, px = ex * cosf(rot) - ey * sinf(rot), py = ex * sinf(rot) + ey * cosf(rot);
-            dish[i] = (Vector2){ side ? 612.0f + px : 188.0f - px, 186.0f + py };
-        }
-        n = PadSpline(v, dish, 24, 4, true, pts);
-        PadLoop(pts, n, thL, c);
-    }
-
-    /* D-pad: the recessed ring, the disc with four diagonal ticks, the cross with flared arms, a triangle in each arm */
-    {
-        const float cx = 188.0f, cy = 186.0f, hl = 46.0f, wb = 15.0f, we = 20.0f, ch = 4.0f;
-        const float px[12] = { -we, we, wb, hl, hl, wb, we, -we, -wb, -hl, -hl, -wb };
-        const float py[12] = { -hl, -hl, -wb, -we, we, wb, hl, hl, wb, we, -we, -wb };
-        static const bool end[12] = { 1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0 };
-        Vector2 cross[20];
-        PadCircle(PadV(v, cx, cy), 68.0f * s, thL, c);
-        PadCircle(PadV(v, cx, cy), 56.0f * s, thM, c);
-        for (int d = 0; d < 4; d++) {
-            float ux = d & 1 ? 0.7071f : -0.7071f, uy = d & 2 ? 0.7071f : -0.7071f;
-            DrawLineEx(PadV(v, cx + ux * 56.0f, cy + uy * 56.0f), PadV(v, cx + ux * 68.0f, cy + uy * 68.0f), thL, c);
-        }
-        n = 0;
-        for (int i = 0; i < 12; i++) {
-            if (!end[i]) { cross[n++] = PadV(v, cx + px[i], cy + py[i]); continue; }
-            int pi = (i + 11) % 12, ni = (i + 1) % 12;
-            float dx1 = px[pi] - px[i], dy1 = py[pi] - py[i], dx2 = px[ni] - px[i], dy2 = py[ni] - py[i];
-            float l1 = hypotf(dx1, dy1), l2 = hypotf(dx2, dy2);
-            cross[n++] = PadV(v, cx + px[i] + dx1 / l1 * ch, cy + py[i] + dy1 / l1 * ch);
-            cross[n++] = PadV(v, cx + px[i] + dx2 / l2 * ch, cy + py[i] + dy2 / l2 * ch);
-        }
-        PadLoop(cross, n, thM, c);
-        for (int d = 0; d < 4; d++) {   /* Up, Down, Left, Right */
-            static const int dx[4] = { 0, 0, -1, 1 }, dy[4] = { -1, 1, 0, 0 };
-            const float apex = 38.0f, base = 24.0f, hw = 8.0f;
-            float ux = (float)dx[d], uy = (float)dy[d];
-            Vector2 tri[3] = {
-                PadV(v, cx + ux * apex, cy + uy * apex),
-                PadV(v, cx + ux * base - uy * hw, cy + uy * base + ux * hw),
-                PadV(v, cx + ux * base + uy * hw, cy + uy * base - ux * hw) };
-            PadRoundPolyG(tri, 3, 2.0f * s, thM, lit[d], c);
-        }
-    }
-
-    /* the face: A B C (large) below, X Y Z (0.77 of them) above and a little to the right, both rows rising to the right */
-    {
-        static const struct { int btn; float x, y, r; } face[6] = {
-            { MD_BTN_A, 535, 228, 28 }, { MD_BTN_B, 600, 216, 28 }, { MD_BTN_C, 665, 196, 28 },
-            { MD_BTN_X, 573, 163, 21.5f }, { MD_BTN_Y, 630, 149, 21.5f }, { MD_BTN_Z, 687, 127, 21.5f } };
-        for (int i = 0; i < 6; i++) {
-            Vector2 bc = PadV(v, face[i].x, face[i].y);
-            if (lit[face[i].btn]) DrawCircleV(bc, face[i].r * s, c);
-            PadCircle(bc, face[i].r * s, thM, c);
-        }
-    }
+    for (int i = 0; i < 4; i++)
+        if (lit[MD_BTN_UP + i])
+            DrawRectangleRec((Rectangle){ x + arm[i].x * s, y + arm[i].y * s, arm[i].width * s, arm[i].height * s }, c);
+    for (int i = 0; i < 6; i++)
+        if (lit[face[i].btn]) DrawCircleV((Vector2){ x + face[i].x * s, y + face[i].y * s }, (face[i].r + 4.0f) * s, c);
+    if (lit[MD_BTN_START])   /* the pill (98 x 29 inside) */
+        DrawRectangleRounded((Rectangle){ x + 507.0f * s, y + 253.0f * s, 106.0f * s, 37.0f * s }, 1.0f, 24, c);
+    if (lit[MD_BTN_MODE])   /* the picture has no Mode button: a pill in the top cap's right half */
+        DrawRectangleRounded((Rectangle){ x + 585.0f * s, y + 30.0f * s, 105.0f * s, 22.0f * s }, 1.0f, 24, c);
 }
 
 /* The prompt's name of the step-th button of the open system. */
@@ -1419,6 +1315,8 @@ static bool padLit[PAD_MAX_BTN];
 static void PadUi_Unload(void) {
     if (gcLinesTex.id) { UnloadTexture(gcLinesTex); gcLinesTex = (Texture2D){ 0 }; }
     gcLinesTried = false;
+    if (mdLinesTex.id) { UnloadTexture(mdLinesTex); mdLinesTex = (Texture2D){ 0 }; }
+    mdLinesTried = false;
     if (padRT.id) { UnloadRenderTexture(padRT); padRT = (RenderTexture2D){ 0 }; }
     padRTW = 0;
     padRTH = 0;

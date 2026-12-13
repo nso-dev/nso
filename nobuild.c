@@ -206,7 +206,7 @@ static void build_assets_pack(void)
     static const Cstr assets[] = {
         "assets/fonts/NotoSansCJKkr-Regular.otf", "assets/fonts/SymbolsNerdFont-Regular.ttf",
         "assets/fonts/LICENSE-NotoSansCJK.txt", "assets/fonts/LICENSE-NerdFonts.txt",
-        "assets/images/ui/download.png", "assets/images/ui/gamecube-lines.png", "assets/images/ui/gear.png",
+        "assets/images/ui/download.png", "assets/images/ui/gamecube-lines.png", "assets/images/ui/megadrive-lines.png", "assets/images/ui/gear.png",
         "assets/images/ui/gear1.png", "assets/images/ui/pad-gamecube.png", "assets/images/ui/pad-n64.png",
         "assets/images/ui/pad-nes.png", "assets/images/ui/pad-snes.png", "assets/images/systems/nes/nes.png",
         "assets/images/systems/snes/snes.png", "assets/images/systems/n64/n64.png",
