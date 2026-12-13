@@ -48,6 +48,7 @@ static NesPadMap nesPad, snesPad, n64Pad, gcPad, mdPad;    /* the map of each sy
  * nesPad. gamePadPrefix "" = the running game has none (gamelaunch.h Pad_GameBegin). */
 static PadSysMap gamePad;
 static char gamePadPrefix[192];
+static bool gamePadTurbo;   /* the running game is a Mednafen one: its A and B can fire rapidly (Y) */
 static const char *padPrefix = NULL;   /* the open screen's config prefix: NULL = the system's map */
 static const PadSys *padSys = &PADSYS_NES;   /* the system whose screen is open */
 static PadSysMap *padMapP = &nesPad;
@@ -95,6 +96,13 @@ static void Pad_SaveMap(void) {
     Lang_ConfigPath(cfg, sizeof(cfg));
     PADCUR.custom = true;
     if (!PadMap_SaveAs(padSys, padPrefix, padMapP, cfg)) fprintf(stderr, "NSO: cannot save %s\n", cfg);
+}
+
+/* A Mednafen game's turbo flags (Y on its A or B row): saved at once, the map's own keys untouched. */
+static void Pad_SaveTurbo(void) {
+    char cfg[2112];
+    Lang_ConfigPath(cfg, sizeof(cfg));
+    if (!PadMap_SaveTurbo(padSys, padPrefix, padMapP, cfg)) fprintf(stderr, "NSO: cannot save %s\n", cfg);
 }
 
 /* Esc must not close NSO while this screen is open: leaving takes a 0.9 second hold of B. */
@@ -434,7 +442,10 @@ static void PadUi_Input(bool up, bool down, bool ok, bool back, bool left) {
  * the ring drawn on its B glyph; main.c's DrawInfoBarEx uses both. */
 static const char *PadUi_BarText(void) {
     if (!padOpen) return NULL;
-    if (padPrefix) return padListen ? T(S_PC_BAR_MAP) : T(S_PG_BAR);   /* a game's map (padgame_ui.h) */
+    if (padPrefix) {   /* a game's map (padgame_ui.h) */
+        bool turbo = gamePadTurbo && (padFocus == NES_BTN_A || padFocus == NES_BTN_B);
+        return padListen ? T(S_PC_BAR_MAP) : T(turbo ? S_PG_BAR_TURBO : S_PG_BAR);
+    }
     return padListen ? T(S_PC_BAR_MAP) : T(S_PC_BAR);
 }
 /* True while the B that left the screen is still held (it is not Back on the Settings page). */

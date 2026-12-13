@@ -76,6 +76,7 @@ typedef struct {
     PadBind b[PAD_MAX_BTN];
     char joyId[40];      /* 32 hex digits, "" = unknown */
     bool custom;         /* some <id>.map.* key is in the config: hand the mapping to the games */
+    bool turbo[2];       /* NES: A / B fire rapidly (<prefix>.turbo_a / turbo_b; Mednafen rapid_a / rapid_b) */
 } PadSysMap;
 typedef PadSysMap NesPadMap;
 
@@ -350,6 +351,17 @@ static inline const char *PadMap_Legend(const char *sys, const char *slug, int b
     return NULL;
 }
 
+/* NES turbo (a game's A / B fire rapidly): the slot of button i (0 = A, 1 = B), -1 for any other button. */
+static inline int PadMap_TurboSlot(const PadSys *sys, int i)
+{
+    return sys == &PADSYS_NES && i == NES_BTN_A ? 0 : sys == &PADSYS_NES && i == NES_BTN_B ? 1 : -1;
+}
+
+static inline void PadMap_TurboKey(const char *id, int slot, char *key, size_t n)
+{
+    snprintf(key, n, "%s.turbo_%c", id, slot ? 'b' : 'a');
+}
+
 /* Config text -> mapping; a missing or unreadable key keeps its default. prefix: the keys' prefix
  * (NULL = sys->id, the system's map; "nes.game.<slug>" = one game's own map). */
 static inline void PadMap_LoadAs(const PadSys *sys, const char *prefix, PadSysMap *m, const char *text)
@@ -382,6 +394,10 @@ static inline void PadMap_LoadAs(const PadSys *sys, const char *prefix, PadSysMa
     }
     snprintf(key, sizeof(key), "%s.map.joydev", id);
     if (text && Cfg_Get(text, key, v, sizeof(v)) && strlen(v) == 32) memcpy(m->joyId, v, 33);
+    for (int s = 0; prefix && text && s < 2; s++) {
+        PadMap_TurboKey(id, s, key, sizeof(key));
+        m->turbo[s] = Cfg_Get(text, key, v, sizeof(v)) && !strcmp(v, "1");
+    }
 }
 
 static inline void PadMap_Load(const PadSys *sys, PadSysMap *m, const char *text) { PadMap_LoadAs(sys, NULL, m, text); }
@@ -390,12 +406,31 @@ static inline void PadMap_Load(const PadSys *sys, PadSysMap *m, const char *text
 static inline bool PadMap_LoadGame(const PadSys *sys, const char *prefix, const PadSysMap *global, PadSysMap *m, const char *text)
 {
     PadMap_LoadAs(sys, prefix, m, text);
-    if (m->custom) return true;
-    *m = *global;
-    return false;
+    bool own = m->custom, turbo[2] = { m->turbo[0], m->turbo[1] };
+    if (!own) {
+        *m = *global;
+        memcpy(m->turbo, turbo, sizeof(turbo));
+    }
+    if (turbo[0] || turbo[1]) m->custom = true;   /* Mednafen gets the map: its rapid_a / rapid_b words come with it */
+    return own;
 }
 
 static inline void PadMap_NesLoad(NesPadMap *m, const char *text) { PadMap_Load(&PADSYS_NES, m, text); }
+
+/* A game's turbo flags: "1" when on, the key removed when off (the map keys are left alone). */
+static inline bool PadMap_SaveTurbo(const PadSys *sys, const char *prefix, const PadSysMap *m, const char *cfgPath)
+{
+    char key[256];
+    char *text = Cfg_ReadAll(cfgPath);
+    bool ok = text != NULL;
+    for (int s = 0; ok && s < 2; s++) {
+        PadMap_TurboKey(prefix ? prefix : sys->id, s, key, sizeof(key));
+        ok = Cfg_SetKey(&text, key, m->turbo[s] ? "1" : NULL);
+    }
+    ok = ok && Cfg_WriteAll(cfgPath, text);
+    free(text);
+    return ok;
+}
 
 static inline bool PadMap_SaveAs(const PadSys *sys, const char *prefix, const PadSysMap *m, const char *cfgPath)
 {
@@ -423,7 +458,7 @@ static inline bool PadMap_Save(const PadSys *sys, const PadSysMap *m, const char
 
 static inline bool PadMap_NesSave(const NesPadMap *m, const char *cfgPath) { return PadMap_Save(&PADSYS_NES, m, cfgPath); }
 
-/* Back to the default: every <prefix>.map.* key leaves the config (the whole file: no size limit). */
+/* Back to the default: every <prefix>.map.* and turbo key leaves the config (the whole file: no size limit). */
 static inline bool PadMap_ClearAs(const PadSys *sys, const char *prefix, const char *cfgPath)
 {
     char key[256];
@@ -431,8 +466,9 @@ static inline bool PadMap_ClearAs(const PadSys *sys, const char *prefix, const c
     char *text = Cfg_ReadAll(cfgPath);
     bool ok = text != NULL;
     if (ok && !text[0]) { free(text); return true; }   /* missing or empty: nothing to clear */
-    for (int i = 0; ok && i < sys->count * 3 + 1; i++) {
-        if (i == sys->count * 3) snprintf(key, sizeof(key), "%s.map.joydev", id);
+    for (int i = 0; ok && i < sys->count * 3 + 3; i++) {
+        if (i >= sys->count * 3 + 1) PadMap_TurboKey(id, i - sys->count * 3 - 1, key, sizeof(key));
+        else if (i == sys->count * 3) snprintf(key, sizeof(key), "%s.map.joydev", id);
         else snprintf(key, sizeof(key), "%s.map.%s.%s", id, sys->names[i / 3], i % 3 == 0 ? "key" : i % 3 == 1 ? "pad" : "js");
         ok = Cfg_SetKey(&text, key, NULL);
     }
@@ -537,26 +573,39 @@ static inline int PadMap_MednafenTypeWords(const PadSys *sys, int port, char *bu
     return 2;
 }
 
-/* Command-line words for the custom mapping of one Mednafen port (1..) (16 words for the NES:
+/* One "-option value" pair at buf + *used: its two words into words[*n], then *used / *n advance. */
+static inline bool PadMap_AddWords(const char *opt, const char *val, char *buf, size_t cap, size_t *used, char **words, int *n)
+{
+    size_t lo = strlen(opt) + 1, lv = strlen(val) + 1;
+    if (*used + lo + lv > cap) return false;
+    words[(*n)++] = memcpy(buf + *used, opt, lo);
+    *used += lo;
+    words[(*n)++] = memcpy(buf + *used, val, lv);
+    *used += lv;
+    return true;
+}
+
+/* Command-line words for the custom mapping of one Mednafen port (1..) (16 words for the NES, then 4 more:
  * option, value, ...; a non-default pad type adds its own two first) into buf; 0 when the mapping is the
- * default or buf is too small. */
+ * default or buf is too small. The NES's A and B come as a / rapid_a and b / rapid_b: Mednafen keeps what a
+ * launch sets, so the turbo one gets the binding and the other "" (a turbo button must not also fire plain,
+ * and a rapid_* of the last game must not stay). */
 static inline int PadMap_MednafenWordsPort(const PadSys *sys, const PadSysMap *m, int port, char *buf, size_t cap, char **words, int max)
 {
     size_t used = 0;
     int n = PadMap_MednafenTypeWords(sys, port, buf, cap, words, max);
-    if (!m->custom || max < (sys->gameCount + (sys->padType != NULL)) * 2 || port < 1 || (sys->padType && !n)) return 0;
+    int total = sys->gameCount + (sys == &PADSYS_NES ? 2 : 0);
+    if (!m->custom || max < (total + (sys->padType != NULL)) * 2 || port < 1 || (sys->padType && !n)) return 0;
     if (n) used = (size_t)(words[1] - buf) + strlen(words[1]) + 1;
-    for (int i = 0; i < sys->gameCount; i++) {
+    for (int j = 0; j < total; j++) {
+        bool rapid = j >= sys->gameCount;
+        int i = rapid ? (j == sys->gameCount ? NES_BTN_A : NES_BTN_B) : j, slot = PadMap_TurboSlot(sys, i);
         char opt[64], val[160];
-        snprintf(opt, sizeof(opt), "-%s.input.port%d.%s.%s", sys->id, port, sys->padType ? sys->padType : "gamepad", sys->names[i]);
+        snprintf(opt, sizeof(opt), "-%s.input.port%d.%s.%s%s", sys->id, port, sys->padType ? sys->padType : "gamepad",
+                 rapid ? "rapid_" : "", sys->names[i]);
         PadMap_MednafenValue(&m->b[i], m->joyId, val, sizeof(val));
-        if (used + strlen(opt) + strlen(val) + 2 > cap) return 0;
-        words[n++] = buf + used;
-        memcpy(buf + used, opt, strlen(opt) + 1);
-        used += strlen(opt) + 1;
-        words[n++] = buf + used;
-        memcpy(buf + used, val, strlen(val) + 1);
-        used += strlen(val) + 1;
+        if (slot >= 0 && m->turbo[slot] != rapid) val[0] = '\0';
+        if (!PadMap_AddWords(opt, val, buf, cap, &used, words, &n)) return 0;
     }
     return n;
 }
@@ -564,6 +613,21 @@ static inline int PadMap_MednafenWordsPort(const PadSys *sys, const PadSysMap *m
 static inline int PadMap_MednafenWordsSys(const PadSys *sys, const PadSysMap *m, char *buf, size_t cap, char **words, int max)
 {
     return PadMap_MednafenWordsPort(sys, m, 1, buf, cap, words, max);
+}
+
+/* The NES with no map to hand over (the default one): only rapid_a / rapid_b of port 1 set to "", so a turbo
+ * game's setting does not stay in Mednafen's config for this one (4 words into buf; 0 when it does not fit). */
+static inline int PadMap_MednafenRapidOff(char *buf, size_t cap, char **words, int max)
+{
+    size_t used = 0;
+    int n = 0;
+    if (max < 4) return 0;
+    for (int s = 0; s < 2; s++) {
+        char opt[64];
+        snprintf(opt, sizeof(opt), "-nes.input.port1.gamepad.rapid_%c", s ? 'b' : 'a');
+        if (!PadMap_AddWords(opt, "", buf, cap, &used, words, &n)) return 0;
+    }
+    return n;
 }
 
 static inline int PadMap_MednafenWords(const NesPadMap *m, char *buf, size_t cap, char **words, int max)

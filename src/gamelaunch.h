@@ -92,8 +92,10 @@ static const char *GameSlug(const GameEntry *game, char *slug, size_t cap) {
 static void Pad_GameBegin(const GameEntry *game) {
     char slug[128], cfg[2112];
     gamePadPrefix[0] = '\0';
+    gamePadTurbo = false;
     if (!SysIsNes(currentSystem) || !GameHasPadOverride(game)) return;
     snprintf(gamePadPrefix, sizeof(gamePadPrefix), "nes.game.%s", GameSlug(game, slug, sizeof(slug)));
+    gamePadTurbo = game->mednafen && game->mednafen[0];
     Lang_ConfigPath(cfg, sizeof(cfg));
     char *text = Cfg_ReadAll(cfg);
     PadMap_LoadGame(&PADSYS_NES, gamePadPrefix, &nesPad, &gamePad, text);
@@ -327,6 +329,8 @@ static bool LaunchEnv_Mednafen(const GameEntry *game, const char *menuDir, const
         padCount = Ctl_MednafenWords(launchPad, padMap1, padArgs, sizeof(padArgs), padWords, padMax);
         /* without a map of its own the Mega Drive still plays with the six-button pad (X Y Z, Mode) */
         if (!padCount) padCount = PadMap_MednafenTypeWords(launchPad, 1, padArgs, sizeof(padArgs), padWords, padMax);
+        /* the NES's default map hands nothing over, but no turbo of the game before may stay */
+        if (!padCount && launchPad == &PADSYS_NES) padCount = PadMap_MednafenRapidOff(padArgs, sizeof(padArgs), padWords, padMax);
     }
     /* CRT Effect: Mednafen's own OpenGL path runs shaders/crtgeom.glsl ("nsocrt" shader of the patched
      * Mednafen). Its beam scanlines follow the Scanlines toggle (NSO_CRTGEOM_SCAN). */

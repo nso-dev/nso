@@ -160,9 +160,9 @@ int main(void)
     CHECK(strcmp(val, "keyboard 0x0 46") == 0);
     {
         int n = PadMap_MednafenWords(&m, buf, sizeof(buf), w, 40);
-        CHECK(n == 16 && strcmp(w[0], "-nes.input.port1.gamepad.up") == 0 && strcmp(w[1], "") == 0);
+        CHECK(n == 20 && strcmp(w[0], "-nes.input.port1.gamepad.up") == 0 && strcmp(w[1], "") == 0);
         CHECK(strcmp(w[14], "-nes.input.port1.gamepad.a") == 0 && strstr(w[15], "button_5") != NULL);
-        CHECK(PadMap_MednafenWords(&m, buf, 40, w, 40) == 0 && PadMap_MednafenWords(&m, buf, sizeof(buf), w, 15) == 0);
+        CHECK(PadMap_MednafenWords(&m, buf, 40, w, 40) == 0 && PadMap_MednafenWords(&m, buf, sizeof(buf), w, 19) == 0);
     }
 
     /* the ports' config.ini: only player 1's two sections change */
@@ -435,10 +435,10 @@ int main(void)
         snprintf(pm.joyId, sizeof(pm.joyId), "00051234abcd00010004000d00000001");
         pm.b[NES_BTN_A].jsKind = PAD_JS_BUTTON; pm.b[NES_BTN_A].jsIdx = 0;
         int k = PadMap_MednafenWordsPort(&PADSYS_NES, &pm, 2, pb, sizeof(pb), pw, 40);
-        CHECK(k == 16 && strcmp(pw[0], "-nes.input.port2.gamepad.up") == 0);
+        CHECK(k == 20 && strcmp(pw[0], "-nes.input.port2.gamepad.up") == 0);
         CHECK(strcmp(pw[14], "-nes.input.port2.gamepad.a") == 0 && strstr(pw[15], "joystick 0x00051234abcd00010004000d00000001 button_0"));
         CHECK(PadMap_MednafenWordsPort(&PADSYS_NES, &pm, 0, pb, sizeof(pb), pw, 40) == 0);
-        CHECK(PadMap_MednafenWordsSys(&PADSYS_NES, &pm, pb, sizeof(pb), pw, 40) == 16 && strcmp(pw[0], "-nes.input.port1.gamepad.up") == 0);
+        CHECK(PadMap_MednafenWordsSys(&PADSYS_NES, &pm, pb, sizeof(pb), pw, 40) == 20 && strcmp(pw[0], "-nes.input.port1.gamepad.up") == 0);
     }
 
     /* Do Not Set Button: a game's unbound button saves as "none" and loads unbound, never the system's binding */
@@ -463,7 +463,7 @@ int main(void)
         char pb[2048], *pw[40], val[160];
         PadMap_MednafenValue(&back.b[NES_BTN_B], back.joyId, val, sizeof(val));
         CHECK(val[0] == '\0');   /* Mednafen: nothing bound */
-        CHECK(PadMap_MednafenWords(&back, pb, sizeof(pb), pw, 40) == 16 && !strcmp(pw[12], "-nes.input.port1.gamepad.b") && !pw[13][0]);
+        CHECK(PadMap_MednafenWords(&back, pb, sizeof(pb), pw, 40) == 20 && !strcmp(pw[12], "-nes.input.port1.gamepad.b") && !pw[13][0]);
         unlink(path);
         rmdir(dir);
     }
@@ -477,6 +477,72 @@ int main(void)
         CHECK(PadMap_Unbound(&m.b[NES_BTN_B]));
         CHECK(m.b[NES_BTN_A].pad == GAMEPAD_BUTTON_RIGHT_FACE_UP && m.b[NES_BTN_A].jsKind == PAD_JS_BUTTON && m.b[NES_BTN_A].jsIdx == 3);
         CHECK(m.b[NES_BTN_UP].jsKind == PAD_JS_BUTTON && m.b[NES_BTN_UP].jsIdx == 11);
+    }
+    /* NES turbo: a game's A / B saved as "1" (removed when off), kept with the system's map, cleared by Reset */
+    {
+        char dir[] = "/tmp/padmap_turbo_XXXXXX", path[256], text[16384], pb[4096], *pw[40];
+        const char *pre = "nes.game.contra";
+        NesPadMap global, game, back;
+        CHECK(mkdtemp(dir) != NULL);
+        snprintf(path, sizeof(path), "%s/nso.cfg", dir);
+        PadMap_NesDefaults(&global);
+        global.b[NES_BTN_A].key = KEY_C;
+        game = global;
+        game.turbo[0] = true;
+        CHECK(PadMap_SaveTurbo(&PADSYS_NES, pre, &game, path));
+        FILE *f = fopen(path, "r");
+        size_t n = f ? fread(text, 1, sizeof(text) - 1, f) : 0;
+        if (f) fclose(f);
+        text[n] = '\0';
+        CHECK(!strcmp(text, "nes.game.contra.turbo_a=1\n"));   /* B off: no key, and no map keys */
+        CHECK(!PadMap_LoadGame(&PADSYS_NES, pre, &global, &back, text));   /* no map of its own: the system's, with turbo */
+        CHECK(back.turbo[0] && !back.turbo[1] && back.custom && back.b[NES_BTN_A].key == KEY_C);
+        game.turbo[1] = true;
+        CHECK(PadMap_SaveTurbo(&PADSYS_NES, pre, &game, path));
+        f = fopen(path, "r");
+        n = f ? fread(text, 1, sizeof(text) - 1, f) : 0;
+        if (f) fclose(f);
+        text[n] = '\0';
+        PadMap_LoadAs(&PADSYS_NES, pre, &back, text);
+        CHECK(back.turbo[0] && back.turbo[1] && !back.custom);
+        /* Mednafen: A / B on rapid_a / rapid_b, the plain one emptied; the other game's off clears rapid_* */
+        game.turbo[1] = false;
+        game.custom = true;
+        char val[160], valB[160];
+        PadMap_MednafenValue(&game.b[NES_BTN_A], game.joyId, val, sizeof(val));
+        PadMap_MednafenValue(&game.b[NES_BTN_B], game.joyId, valB, sizeof(valB));
+        int k = PadMap_MednafenWords(&game, pb, sizeof(pb), pw, 40);
+        CHECK(k == 20 && !strcmp(pw[12], "-nes.input.port1.gamepad.b") && !strcmp(pw[13], valB) && valB[0]);
+        CHECK(!strcmp(pw[14], "-nes.input.port1.gamepad.a") && !pw[15][0]);
+        CHECK(!strcmp(pw[16], "-nes.input.port1.gamepad.rapid_a") && !strcmp(pw[17], val) && val[0]);
+        CHECK(!strcmp(pw[18], "-nes.input.port1.gamepad.rapid_b") && !pw[19][0]);
+        game.turbo[0] = false;
+        game.turbo[1] = true;
+        k = PadMap_MednafenWords(&game, pb, sizeof(pb), pw, 40);
+        CHECK(k == 20 && !strcmp(pw[14], "-nes.input.port1.gamepad.a") && !strcmp(pw[15], val));
+        CHECK(!strcmp(pw[12], "-nes.input.port1.gamepad.b") && !pw[13][0]);
+        CHECK(!strcmp(pw[16], "-nes.input.port1.gamepad.rapid_a") && !pw[17][0]);
+        CHECK(!strcmp(pw[18], "-nes.input.port1.gamepad.rapid_b") && !strcmp(pw[19], valB));
+        game.turbo[1] = false;
+        k = PadMap_MednafenWords(&game, pb, sizeof(pb), pw, 40);
+        CHECK(k == 20 && !strcmp(pw[15], val) && !pw[17][0] && pw[13][0] && !pw[19][0]);   /* off: a / b set, rapid_* cleared */
+        /* the default map: just the two rapid_* cleared */
+        CHECK(PadMap_MednafenRapidOff(pb, sizeof(pb), pw, 40) == 4 && !strcmp(pw[0], "-nes.input.port1.gamepad.rapid_a") && !pw[1][0]
+              && !strcmp(pw[2], "-nes.input.port1.gamepad.rapid_b") && !pw[3][0]);
+        CHECK(PadMap_MednafenRapidOff(pb, 20, pw, 40) == 0 && PadMap_MednafenRapidOff(pb, sizeof(pb), pw, 3) == 0);
+        /* Reset drops the turbo keys with the map's, leaving the rest of the file */
+        CHECK(PadMap_SaveTurbo(&PADSYS_NES, pre, &(PadSysMap){ .turbo = { true, true } }, path));
+        CHECK(Cfg_SaveKey(path, "language", "en"));
+        CHECK(PadMap_ClearAs(&PADSYS_NES, pre, path));
+        f = fopen(path, "r");
+        n = f ? fread(text, 1, sizeof(text) - 1, f) : 0;
+        if (f) fclose(f);
+        text[n] = '\0';
+        CHECK(!strcmp(text, "language=en\n"));
+        PadMap_LoadGame(&PADSYS_NES, pre, &global, &back, text);
+        CHECK(!back.turbo[0] && !back.turbo[1] && !back.custom);
+        unlink(path);
+        rmdir(dir);
     }
     /* per-game legends, else NULL (the plain button name) */
     CHECK(!strcmp(PadMap_Legend("nes", "super-mario-bros", NES_BTN_A), "Jump"));

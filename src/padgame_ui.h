@@ -7,8 +7,9 @@
  *
  * Up / Down / Left / Right move the focus; A asks for one button (padui.h's capture: a key or a pad button,
  * Esc or ten idle seconds cancel, holding it 0.9 s keeps the old one); X unbinds it (Do Not Set Button, saved
- * as "none": it does not fall back to the system's map); holding ZR (Left Shift) drops the game's keys
- * (nes.game.<slug>.map.*), so it follows the NES map again; B goes back to the Suspend Menu. Every change is
+ * as "none": it does not fall back to the system's map); Y on A or B toggles Turbo (a Mednafen game only: its
+ * nes.game.<slug>.turbo_a / turbo_b, a TURBO tag on the row; Mednafen's rapid_a / rapid_b); holding ZR (Left Shift) drops the game's keys
+ * (nes.game.<slug>.map.*, turbo), so it follows the NES map again; B goes back to the Suspend Menu. Every change is
  * saved to nso.cfg at once. Included by main.c after padui.h. */
 #ifndef NSO_PADGAME_UI_H
 #define NSO_PADGAME_UI_H
@@ -48,6 +49,12 @@ static void PadGame_Input(bool up, bool down, bool left, bool right, bool ok, bo
         PadMap_Unbind(&PADCUR.b[padFocus]);
         Pad_SaveMap();
     }
+    int slot = gamePadTurbo ? PadMap_TurboSlot(padSys, padFocus) : -1;
+    if (slot >= 0 && (IsKeyPressed(KEY_Y) || (IsGamepadAvailable(nsoNavPad) && IsGamepadButtonPressed(nsoNavPad, NSO_BTN_Y)))) {
+        Sfx_Play(SFX_CLICK);
+        PADCUR.turbo[slot] = !PADCUR.turbo[slot];
+        Pad_SaveTurbo();
+    }
     PadUi_ResetTick();
 }
 
@@ -84,6 +91,17 @@ static void PadGame_Box(Font font, float x, float w, float y0, float rh, int fir
         DrawTextEx(font, bind, (Vector2){ roundf(badge.x + (bw - bm.x) * 0.5f), roundf(cy - bm.y * 0.5f) }, bs, 1.0f,
                    Fade(cur ? WHITE : dark, a));
         float room = w - bw - 3.0f * pad, s = fs;
+        int slot = gamePadTurbo ? PadMap_TurboSlot(&PADSYS_NES, btn) : -1;
+        if (slot >= 0 && PADCUR.turbo[slot]) {   /* TURBO tag on the row's far side */
+            const char *tag = T(S_PG_TURBO);
+            float ts = fs * 0.5f;
+            Vector2 tm = MeasureTextEx(font, tag, ts, 1.0f);
+            Rectangle tr = { 0, cy - bh * 0.4f, tm.x + pad, bh * 0.8f };
+            tr.x = left ? row.x + pad : row.x + w - pad - tr.width;
+            DrawRectangleRoundedLinesEx(tr, 0.5f, 12, fmaxf(1.0f, th), ink);
+            DrawTextEx(font, tag, (Vector2){ roundf(tr.x + (tr.width - tm.x) * 0.5f), roundf(cy - tm.y * 0.5f) }, ts, 1.0f, ink);
+            room -= tr.width + pad;
+        }
         Vector2 m = MeasureTextEx(font, act, s, 1.0f);
         if (m.x > room) { s *= room / m.x; m = MeasureTextEx(font, act, s, 1.0f); }
         float tx = left ? badge.x - pad - m.x : badge.x + bw + pad;
