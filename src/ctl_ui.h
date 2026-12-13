@@ -663,7 +663,7 @@ static void Ctl_TipQueue(const char *name, int player, int type, bool gone) {
     CtlTip *t;
     if (ctlTipN >= (int)(sizeof ctlTipQ / sizeof ctlTipQ[0])) return;
     t = &ctlTipQ[ctlTipN++];
-    snprintf(t->name, sizeof t->name, "%s", name ? name : "");
+    snprintf(t->name, sizeof t->name, "%.*s", (int)sizeof t->name - 1, name ? name : "");
     t->player = player;
     t->type = type;
     t->gone = gone;

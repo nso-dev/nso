@@ -561,7 +561,7 @@ static inline int UpdTar_Sink(void *ctx, const uint8_t *p, size_t n)
 static inline void UpdTar_Init(UpdUntar *t, const char *root)
 {
     memset(t, 0, sizeof(*t));
-    snprintf(t->root, sizeof(t->root), "%s", root);
+    snprintf(t->root, sizeof(t->root), "%.*s", (int)sizeof(t->root) - 1, root);
     t->fd = -1;
 }
 

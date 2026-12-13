@@ -229,7 +229,7 @@ void CrtSession_Begin(const char *gamePath, const char *defPath, const char *run
 
 void CrtSession_SetEffect(const char *cfgPath, const char *key, bool sysOn, bool live, bool perGame)
 {
-    snprintf(crtSession.cfgPath, sizeof(crtSession.cfgPath), "%s", cfgPath ? cfgPath : "");
+    snprintf(crtSession.cfgPath, sizeof(crtSession.cfgPath), "%.*s", (int)sizeof(crtSession.cfgPath) - 1, cfgPath ? cfgPath : "");
     snprintf(crtSession.effectKey, sizeof(crtSession.effectKey), "%s", key ? key : "");
     crtSession.sysOn = sysOn;
     crtSession.live = live;
