@@ -615,19 +615,14 @@ static inline int PadMap_MednafenWordsSys(const PadSys *sys, const PadSysMap *m,
     return PadMap_MednafenWordsPort(sys, m, 1, buf, cap, words, max);
 }
 
-/* The NES with no map to hand over (the default one): only rapid_a / rapid_b of port 1 set to "", so a turbo
- * game's setting does not stay in Mednafen's config for this one (4 words into buf; 0 when it does not fit). */
-static inline int PadMap_MednafenRapidOff(char *buf, size_t cap, char **words, int max)
+/* The NES with no map to hand over (the default one): the default map's words, so a game before it with turbo
+ * (rapid_* set, a plain a / b emptied) leaves nothing in Mednafen's config, which keeps what a launch sets. */
+static inline int PadMap_MednafenDefaultWords(char *buf, size_t cap, char **words, int max)
 {
-    size_t used = 0;
-    int n = 0;
-    if (max < 4) return 0;
-    for (int s = 0; s < 2; s++) {
-        char opt[64];
-        snprintf(opt, sizeof(opt), "-nes.input.port1.gamepad.rapid_%c", s ? 'b' : 'a');
-        if (!PadMap_AddWords(opt, "", buf, cap, &used, words, &n)) return 0;
-    }
-    return n;
+    PadSysMap m;
+    PadMap_Defaults(&PADSYS_NES, &m);
+    m.custom = true;
+    return PadMap_MednafenWordsSys(&PADSYS_NES, &m, buf, cap, words, max);
 }
 
 static inline int PadMap_MednafenWords(const NesPadMap *m, char *buf, size_t cap, char **words, int max)

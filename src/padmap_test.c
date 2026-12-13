@@ -526,10 +526,17 @@ int main(void)
         game.turbo[1] = false;
         k = PadMap_MednafenWords(&game, pb, sizeof(pb), pw, 40);
         CHECK(k == 20 && !strcmp(pw[15], val) && !pw[17][0] && pw[13][0] && !pw[19][0]);   /* off: a / b set, rapid_* cleared */
-        /* the default map: just the two rapid_* cleared */
-        CHECK(PadMap_MednafenRapidOff(pb, sizeof(pb), pw, 40) == 4 && !strcmp(pw[0], "-nes.input.port1.gamepad.rapid_a") && !pw[1][0]
-              && !strcmp(pw[2], "-nes.input.port1.gamepad.rapid_b") && !pw[3][0]);
-        CHECK(PadMap_MednafenRapidOff(pb, 20, pw, 40) == 0 && PadMap_MednafenRapidOff(pb, sizeof(pb), pw, 3) == 0);
+        /* the default map hands its words over too: after a turbo game the plain a / b come back, rapid_* empty */
+        {
+            NesPadMap def;
+            char dv[160];
+            PadMap_NesDefaults(&def);
+            PadMap_MednafenValue(&def.b[NES_BTN_B], def.joyId, dv, sizeof(dv));
+            k = PadMap_MednafenDefaultWords(pb, sizeof(pb), pw, 40);
+            CHECK(k == 20 && !strcmp(pw[12], "-nes.input.port1.gamepad.b") && !strcmp(pw[13], dv) && dv[0]);
+            CHECK(!strcmp(pw[18], "-nes.input.port1.gamepad.rapid_b") && !pw[19][0] && !pw[17][0]);
+            CHECK(PadMap_MednafenDefaultWords(pb, 20, pw, 40) == 0 && PadMap_MednafenDefaultWords(pb, sizeof(pb), pw, 19) == 0);
+        }
         /* Reset drops the turbo keys with the map's, leaving the rest of the file */
         CHECK(PadMap_SaveTurbo(&PADSYS_NES, pre, &(PadSysMap){ .turbo = { true, true } }, path));
         CHECK(Cfg_SaveKey(path, "language", "en"));

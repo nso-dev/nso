@@ -329,8 +329,8 @@ static bool LaunchEnv_Mednafen(const GameEntry *game, const char *menuDir, const
         padCount = Ctl_MednafenWords(launchPad, padMap1, padArgs, sizeof(padArgs), padWords, padMax);
         /* without a map of its own the Mega Drive still plays with the six-button pad (X Y Z, Mode) */
         if (!padCount) padCount = PadMap_MednafenTypeWords(launchPad, 1, padArgs, sizeof(padArgs), padWords, padMax);
-        /* the NES's default map hands nothing over, but no turbo of the game before may stay */
-        if (!padCount && launchPad == &PADSYS_NES) padCount = PadMap_MednafenRapidOff(padArgs, sizeof(padArgs), padWords, padMax);
+        /* the NES's default map: its words too, or the turbo (empty a / b) of the game before would stay */
+        if (!padCount && launchPad == &PADSYS_NES) padCount = PadMap_MednafenDefaultWords(padArgs, sizeof(padArgs), padWords, padMax);
     }
     /* CRT Effect: Mednafen's own OpenGL path runs shaders/crtgeom.glsl ("nsocrt" shader of the patched
      * Mednafen). Its beam scanlines follow the Scanlines toggle (NSO_CRTGEOM_SCAN). */

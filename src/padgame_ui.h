@@ -49,7 +49,12 @@ static void PadGame_Input(bool up, bool down, bool left, bool right, bool ok, bo
         PadMap_Unbind(&PADCUR.b[padFocus]);
         Pad_SaveMap();
     }
+    /* Turbo needs a binding to fire: on an unbound button it would only leave the game with no A / B at all. */
     int slot = gamePadTurbo ? PadMap_TurboSlot(padSys, padFocus) : -1;
+    if (slot >= 0 && PadMap_Unbound(&PADCUR.b[padFocus])) {
+        if (PADCUR.turbo[slot]) { PADCUR.turbo[slot] = false; Pad_SaveTurbo(); }
+        slot = -1;
+    }
     if (slot >= 0 && (IsKeyPressed(KEY_Y) || (IsGamepadAvailable(nsoNavPad) && IsGamepadButtonPressed(nsoNavPad, NSO_BTN_Y)))) {
         Sfx_Play(SFX_CLICK);
         PADCUR.turbo[slot] = !PADCUR.turbo[slot];
