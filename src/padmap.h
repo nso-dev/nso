@@ -308,6 +308,27 @@ static inline bool PadMap_JsParse(const char *s, int *kind, int *idx)
     return true;
 }
 
+/* "Do Not Set Button" (Suspend Menu > Controller): no key, no pad button, no raw control. Saved as "none" on all
+ * three keys, so a game's unbound button stays unbound (it does not fall back to the system's map). */
+static inline void PadMap_Unbind(PadBind *b) { *b = (PadBind){ 0, -1, PAD_JS_NONE, 0 }; }
+static inline bool PadMap_Unbound(const PadBind *b) { return !b->key && b->pad < 0 && b->jsKind == PAD_JS_NONE; }
+
+/* Per-game action legends of the Suspend Menu's controller screen, keyed by system id and game slug
+ * (gamelaunch.h GameSlug); NULL: the plain button name. */
+typedef struct { const char *sys, *slug; const char *act[NES_BTN_COUNT]; } PadLegend;
+static const PadLegend PADMAP_LEGENDS[] = {
+    { "nes", "super-mario-bros", { "Climb", "Crouch / Enter Pipe", "Move Left", "Move Right",
+                                   "Select Mode", "Pause", "Run / Fireball", "Jump" } },
+};
+
+static inline const char *PadMap_Legend(const char *sys, const char *slug, int btn)
+{
+    if (!sys || !slug || btn < 0 || btn >= NES_BTN_COUNT) return NULL;
+    for (size_t i = 0; i < sizeof(PADMAP_LEGENDS) / sizeof(PADMAP_LEGENDS[0]); i++)
+        if (!strcmp(PADMAP_LEGENDS[i].sys, sys) && !strcmp(PADMAP_LEGENDS[i].slug, slug)) return PADMAP_LEGENDS[i].act[btn];
+    return NULL;
+}
+
 /* Config text -> mapping; a missing or unreadable key keeps its default. prefix: the keys' prefix
  * (NULL = sys->id, the system's map; "nes.game.<slug>" = one game's own map). */
 static inline void PadMap_LoadAs(const PadSys *sys, const char *prefix, PadSysMap *m, const char *text)
@@ -435,10 +456,10 @@ static inline const char *PadMap_CButtonSdl(const char *name)
  * onlyTaught: the slot has no default position (the C buttons), only what was taught counts. */
 typedef bool (*PadMapRawFn)(void *ctx, const char *sdl, bool onlyTaught, int *kind, int *idx);
 
-/* A system's buttons from one pad's mapping: every button the pad's standard layout carries (the
- * system's default raylib button, named by PADMAP_PADS) takes that slot's js control and keeps the raylib
- * button, so the games read what Map Controller taught (or the pad's own defaults) whatever system
- * runs. Keys are kept as they are. The C buttons follow their taught slots only. */
+/* A system's buttons from one pad's mapping: every button bound to a pad button of the standard layout
+ * (named by PADMAP_PADS) takes that slot's js control, so the games read what Map Controller taught (or
+ * the pad's own defaults) whatever system runs. Keys are kept as they are. The C buttons follow their
+ * taught slots only. A button with no pad button where the system has one (Do Not Set) stays unbound. */
 static inline void PadMap_DeriveJs(const PadSys *sys, PadSysMap *m, PadMapRawFn fn, void *ctx)
 {
     for (int i = 0; sys && m && fn && i < sys->count; i++) {
@@ -446,17 +467,16 @@ static inline void PadMap_DeriveJs(const PadSys *sys, PadSysMap *m, PadMapRawFn 
         char sdl[24] = "";
         bool only = false;
         int kind, idx;
-        if (def->pad >= 0) {
-            const PadBtnInfo *info = PadMap_PadInfo(def->pad);
+        if (m->b[i].pad >= 0) {
+            const PadBtnInfo *info = PadMap_PadInfo(m->b[i].pad);
             if (info) snprintf(sdl, sizeof(sdl), "%s", info->sdl);
             size_t l = strlen(sdl);
             if (l && sdl[l - 1] == '+') sdl[l - 1] = '\0';
-        } else {
+        } else if (def->pad < 0) {
             snprintf(sdl, sizeof(sdl), "%s", PadMap_CButtonSdl(sys->names[i]));
             only = true;
         }
         if (!sdl[0] || !fn(ctx, sdl, only, &kind, &idx)) continue;
-        if (def->pad >= 0) m->b[i].pad = def->pad;
         m->b[i].jsKind = kind;
         m->b[i].jsIdx = idx;
     }

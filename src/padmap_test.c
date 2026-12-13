@@ -9,6 +9,15 @@
 static int fails = 0;
 #define CHECK(c) do { if (!(c)) { fprintf(stderr, "FAIL %s:%d %s\n", __FILE__, __LINE__, #c); fails++; } } while (0)
 
+/* A taught pad for PadMap_DeriveJs: "y" (the Nintendo X) is button 3, "dpup" button 11, the rest button 0. */
+static bool TaughtRaw(void *ctx, const char *sdl, bool onlyTaught, int *kind, int *idx)
+{
+    (void)ctx; (void)onlyTaught;
+    *kind = PAD_JS_BUTTON;
+    *idx = !strcmp(sdl, "y") ? 3 : !strcmp(sdl, "dpup") ? 11 : 0;
+    return true;
+}
+
 int main(void)
 {
     NesPadMap m, r;
@@ -373,6 +382,49 @@ int main(void)
         CHECK(PadMap_MednafenWordsPort(&PADSYS_NES, &pm, 0, pb, sizeof(pb), pw, 40) == 0);
         CHECK(PadMap_MednafenWordsSys(&PADSYS_NES, &pm, pb, sizeof(pb), pw, 40) == 16 && strcmp(pw[0], "-nes.input.port1.gamepad.up") == 0);
     }
+
+    /* Do Not Set Button: a game's unbound button saves as "none" and loads unbound, never the system's binding */
+    {
+        char dir[] = "/tmp/padmap_unbind_XXXXXX", path[256], text[16384];
+        NesPadMap global, game, back;
+        CHECK(mkdtemp(dir) != NULL);
+        snprintf(path, sizeof(path), "%s/nso.cfg", dir);
+        PadMap_NesDefaults(&global);
+        game = global;
+        PadMap_Unbind(&game.b[NES_BTN_B]);
+        CHECK(PadMap_Unbound(&game.b[NES_BTN_B]) && !PadMap_Unbound(&game.b[NES_BTN_A]));
+        CHECK(PadMap_SaveAs(&PADSYS_NES, "nes.game.super-mario-bros", &game, path));
+        FILE *f = fopen(path, "r");
+        size_t n = f ? fread(text, 1, sizeof(text) - 1, f) : 0;
+        if (f) fclose(f);
+        text[n] = '\0';
+        CHECK(strstr(text, "nes.game.super-mario-bros.map.b.key=none\n") && strstr(text, "nes.game.super-mario-bros.map.b.pad=none\n")
+              && strstr(text, "nes.game.super-mario-bros.map.b.js=none\n"));
+        CHECK(PadMap_LoadGame(&PADSYS_NES, "nes.game.super-mario-bros", &global, &back, text));
+        CHECK(PadMap_Unbound(&back.b[NES_BTN_B]) && back.b[NES_BTN_A].key == KEY_X);
+        char pb[2048], *pw[40], val[160];
+        PadMap_MednafenValue(&back.b[NES_BTN_B], back.joyId, val, sizeof(val));
+        CHECK(val[0] == '\0');   /* Mednafen: nothing bound */
+        CHECK(PadMap_MednafenWords(&back, pb, sizeof(pb), pw, 40) == 16 && !strcmp(pw[12], "-nes.input.port1.gamepad.b") && !pw[13][0]);
+        unlink(path);
+        rmdir(dir);
+    }
+    /* a taught pad: an unbound button stays unbound, a remapped one follows its own pad button */
+    {
+        PadSysMap m;
+        PadMap_NesDefaults(&m);
+        PadMap_Unbind(&m.b[NES_BTN_B]);
+        m.b[NES_BTN_A].pad = GAMEPAD_BUTTON_RIGHT_FACE_UP;   /* A on the pad's X */
+        PadMap_DeriveJs(&PADSYS_NES, &m, TaughtRaw, NULL);
+        CHECK(PadMap_Unbound(&m.b[NES_BTN_B]));
+        CHECK(m.b[NES_BTN_A].pad == GAMEPAD_BUTTON_RIGHT_FACE_UP && m.b[NES_BTN_A].jsKind == PAD_JS_BUTTON && m.b[NES_BTN_A].jsIdx == 3);
+        CHECK(m.b[NES_BTN_UP].jsKind == PAD_JS_BUTTON && m.b[NES_BTN_UP].jsIdx == 11);
+    }
+    /* per-game legends, else NULL (the plain button name) */
+    CHECK(!strcmp(PadMap_Legend("nes", "super-mario-bros", NES_BTN_A), "Jump"));
+    CHECK(!strcmp(PadMap_Legend("nes", "super-mario-bros", NES_BTN_B), "Run / Fireball"));
+    CHECK(PadMap_Legend("nes", "zelda", NES_BTN_A) == NULL && PadMap_Legend("snes", "super-mario-bros", NES_BTN_A) == NULL);
+    CHECK(PadMap_Legend("nes", "super-mario-bros", NES_BTN_COUNT) == NULL && PadMap_Legend(NULL, NULL, 0) == NULL);
 
     if (fails) { fprintf(stderr, "%d failure(s)\n", fails); return 1; }
     puts("padmap_test: ok");

@@ -1843,6 +1843,7 @@ static void Lang_ConfigPath(char *dst, size_t n) {
 #include "gamesel_ui.h"
 #include "padui.h"
 #include "ctl_ui.h"
+#include "padgame_ui.h"
 #include "upd_ui.h"
 
 /* The map of a system (padmap.h) is the games' buttons; NSO's own menus do not read it (one input on
@@ -1869,29 +1870,28 @@ static void Embed_UseMenuPadMap(void)
     Embed_SetPadMap(ps && own ? Ctl_GameMap(ps, own) : NULL, kind);
 }
 
-/* Suspend Menu > Controller (NES games with their own map): padui.h's screen edits the game's map; holding B
- * goes back to the Suspend Menu. In-process games (SMBR) play with the new map at once; Mednafen gets it on the
- * next launch (its bindings are command-line words). */
-static void EmbedPad_Tick(void)
+/* Suspend Menu > Controller (NES games with their own map): padgame_ui.h's screen edits the game's map; B goes
+ * back to the Suspend Menu. In-process games (SMBR) play with the new map at once; Mednafen gets it on the next
+ * launch (its bindings are command-line words). The Suspend Menu takes over a frame after the screen closed, so
+ * the B that closed it is not also its Back. */
+static void EmbedPad_Tick(bool up, bool down, bool left, bool right, bool ok, bool back)
 {
-    if (!Embed_PadOpen()) return;
-    if (!padOpen) { PadUi_OpenGame(); return; }   /* just chosen in the Suspend Menu */
-    PadUi_Input(false, false, false, false, false);
-    if (padOpen) return;
-    Embed_PadDone();
-    Embed_UseMenuPadMap();
-}
-
-/* The controller page, moved from its place below the Settings page to the right of the Suspend Menu. */
-static void EmbedPad_Draw(Font font)
-{
-    if (!padOpen || !Embed_PadOpen()) return;
-    float sw = (float)GetScreenWidth(), sh = (float)GetScreenHeight();
-    PadUi_Prepare();
-    rlPushMatrix();
-    rlTranslatef(sw * 0.08f, -sh * PADUI_PAGE_Y, 0.0f);
-    PadUi_Draw(font, BLACK);
-    rlPopMatrix();
+    static bool open;
+    if (!Embed_PadOpen()) {
+        if (open && padOpen) PadUi_Close();   /* the Suspend Menu went away under it */
+        open = false;
+        return;
+    }
+    if (!open) { PadUi_OpenGame(); open = true; return; }   /* just chosen in the Suspend Menu */
+    if (!padOpen) {
+        open = false;
+        Embed_PadDone();
+        Embed_UseMenuPadMap();
+        return;
+    }
+    PadGame_Input(up || IsKeyPressed(KEY_UP), down || IsKeyPressed(KEY_DOWN), left || IsKeyPressed(KEY_LEFT),
+                  right || IsKeyPressed(KEY_RIGHT), ok || IsKeyPressed(KEY_A) || IsKeyPressed(KEY_ENTER),
+                  back || IsKeyPressed(KEY_B));
 }
 
 /* Settings panel; scrolls down only to the controller mapping page. */
@@ -1900,7 +1900,7 @@ static void SidebarPanels_DrawContent(Font font, Color red) {
     rlPushMatrix();
     rlTranslatef(0.0f, -sbPanelShift, 0.0f);
     SidebarPanel_Draw(font, red);
-    if (SysPadInSidebar(currentSystem) && sbPanelShift > sh * 1.0f) PadUi_Draw(font, red);
+    if (SysHasPad(currentSystem) && sbPanelShift > sh * 1.0f) PadUi_Draw(font, red);
     rlPopMatrix();
 }
 
@@ -1910,7 +1910,7 @@ static void SidebarPanels_Draw(Font font, Color red, float a) {
     float target = padOpen ? sh * PADUI_PAGE_Y : 0.0f;
     sbPanelShift += (target - sbPanelShift) * fminf(1.0f, GetFrameTime() * 16.0f);
     if (fabsf(sbPanelShift - target) < 0.5f) sbPanelShift = target;
-    if (SysPadInSidebar(currentSystem) && sbPanelShift > sh * 1.0f) PadUi_Prepare();   /* its texture, outside the translation */
+    if (SysHasPad(currentSystem) && sbPanelShift > sh * 1.0f) PadUi_Prepare();   /* its texture, outside the translation */
     if (a >= 1.0f) { SidebarPanels_DrawContent(font, red); return; }
 
     int w = GetScreenWidth(), h = GetScreenHeight();
@@ -3413,7 +3413,7 @@ static void DrawScreen(Font font, Color Mosaicbg, bool gridHold, bool gameOwnsSc
         if (Embed_MenuOpacity() > 0.0f) EnsureBlurResources(GetScreenWidth(), GetScreenHeight());
         if (Rewind_IsLocal() && Rewind_HidesGame()) ClearBackground(BLACK);   /* the rewind screen draws it */
         else Embed_Draw(font, ActiveEmbedScreen(), text, blurShaderOk ? blurShader : (Shader){ 0 }, blurDirLoc);
-        EmbedPad_Draw(font);
+        if (Embed_PadOpen()) PadGame_Draw(font, Embed_MenuOpacity());
         if (Rewind_IsLocal() && Embed_MenuOpacity() <= 0.0f)
             Rewind_Draw(font, T(S_RW_SUSPEND), T(S_RW_REWIND), T(S_RW_SELECT), T(S_RW_APPLY), T(S_RW_BACK));
         DrawInfoBarEx(font, padOpen && Embed_PadOpen() ? PadUi_BarText()
@@ -4009,7 +4009,7 @@ int main(int argc, char **argv) {
 
         if (Home_XFadeActive()) Home_XFadeStep(dt);
         Home_ApplyDeferredOverlay();
-        if (currentState == EMBED && !GameEnterActive() && !GameExitActive()) EmbedPad_Tick();
+        if (currentState == EMBED && !GameEnterActive() && !GameExitActive()) EmbedPad_Tick(gpUp, gpDown, gpLeft, gpRight, gpConfirm, gpBack);
         if (GameEnterActive()) {
             GameEnter_Step(dt);
         } else if (GameExitActive()) {

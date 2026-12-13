@@ -7,10 +7,12 @@ All notable changes to NSO. Newest first. Versions follow the Git tags.
 - **NES: Integer Scaling.** Settings > Game Screen has an "Integer Scaling" row under Scanlines (Off,
   Original, 2x, 4x; nso.cfg nes.scale). Off keeps Pixel Perfect as before; Original / 2x / 4x draw that
   whole-number scale centred (clamped to the largest that fits), for Mednafen NES games and SMBR.
-- **NES: Controller in the Suspend Menu, per game.** The NES controller screen moved from Settings to the
-  Suspend Menu of Mednafen NES games and SMBR. A mapping made there is that game's own (nso.cfg
-  nes.game.<title>.map.*) over the NES map; holding ZR drops it and the game follows the NES map again.
-  SMBR plays with it at once; Mednafen on the next launch.
+- **NES: Controller in the Suspend Menu, per game.** Settings keeps the NES controller (the system's map);
+  the Suspend Menu of Mednafen NES games and SMBR has the game's own map (nso.cfg nes.game.<title>.map.*)
+  on a Switch Online style remap screen: the NES controller centred, leader lines to action rows with the
+  game's legends (Super Mario Bros: Jump, Run / Fireball, ...; other games the button names). A remaps one
+  button, X unbinds it (Do Not Set Button: stays unbound, never the NES map's), holding ZR drops the game's
+  map, B goes back. SMBR plays with it at once; Mednafen on the next launch.
 - **CRT Effect, per game.** "CRT Geometry" is now "CRT Effect". Every game that can run it has a "CRT Effect"
   item in the Suspend Menu, whatever the system toggle says, and its screen starts with an On / Off switch
   for that game (inherits the system's until you flip it; Reset goes back). In-process games change at

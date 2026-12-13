@@ -63,6 +63,8 @@ static bool padExitWait = true;    /* a B held when the screen opened (or a mapp
 static PadSysMap padWork;          /* the map being entered; replaces the system's map only when complete */
 static bool padOpen = false;
 static bool padListen = false;     /* mapping: prompting for button padStep */
+static bool padOne = false;        /* ... that one button only (padgame_ui.h) */
+static int padFocus = -1;          /* a button lit steadily (padgame_ui.h's focused row), -1 = none */
 static int padStep = 0;            /* the button (index into padSys->names) being asked for */
 static double padListenT = 0.0;
 static bool padWaitRelease = false; /* mapping waits for every input to be released */
@@ -110,6 +112,7 @@ static void PadUi_ListenBegin(void) {
     char dev[40];
     padWork = PADCUR;
     padStep = 0;
+    padOne = false;
     padListen = true;
     padListenT = GetTime();
     padWaitRelease = true;
@@ -125,6 +128,7 @@ static void PadUi_ListenBegin(void) {
 static void PadUi_Close(void) {
     PadUi_ListenEnd();
     padOpen = false;
+    padFocus = -1;
     padRing = 0.0f;
     padRingA = 0.0f;
     padRingZ = 0.0f;
@@ -230,7 +234,7 @@ static void PadUi_Assigned(double now, bool skipped) {
     padPendT = 0.0;
     padPendStd = -1;
     padPendKind = PAD_JS_NONE;
-    if (++padStep >= padSys->count) {
+    if (padOne || ++padStep >= padSys->count) {
         PADCUR = padWork;
         Pad_SaveMap();
         PadUi_ListenEnd();
@@ -426,6 +430,7 @@ static void PadUi_Input(bool up, bool down, bool ok, bool back, bool left) {
  * the ring drawn on its B glyph; main.c's DrawInfoBarEx uses both. */
 static const char *PadUi_BarText(void) {
     if (!padOpen) return NULL;
+    if (padPrefix) return padListen ? T(S_PC_BAR_MAP) : T(S_PG_BAR);   /* a game's map (padgame_ui.h) */
     return padListen ? T(S_PC_BAR_MAP) : T(S_PC_BAR);
 }
 /* True while the B that left the screen is still held (it is not Back on the Settings page). */
@@ -1300,7 +1305,7 @@ static void PadUi_Prepare(void) {
     PadUi_Geom(&bw, &boxH, &bx, &cy);
     for (int i = 0; i < PAD_MAX_BTN; i++) padLit[i] = false;
     if (padOpen && padListen) padLit[padStep] = ((int)(GetTime() * PADUI_BLINK_HZ * 2.0) & 1) == 0;   /* blinks */
-    else for (int i = 0; i < padSys->count; i++) padLit[i] = padOpen && PadUi_Lit(i);
+    else for (int i = 0; i < padSys->count; i++) padLit[i] = padOpen && (PadUi_Lit(i) || i == padFocus);
     /* Only a button's own bindings light it. The controls that hold to remap / go back (the pad's A / B,
      * the A / B keys) are NSO's, not the game's: with a remapped pad they are other buttons' controls. */
     for (int i = 0; i < PAD_MAX_BTN; i++) if (padLit[i]) key |= 1u << i;

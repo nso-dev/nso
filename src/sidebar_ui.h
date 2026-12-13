@@ -131,10 +131,6 @@ static bool SysIdIsRetro(const char *id) {
 static bool SysHasPad(int sys) {
     return SysIsNes(sys) || SysIsSnes(sys) || SysIsN64(sys) || SysIsGamecube(sys);
 }
-/* Its Settings entry: NES has it in the Suspend Menu instead (a per-game map over the system's). */
-static bool SysPadInSidebar(int sys) {
-    return SysHasPad(sys) && !SysIsNes(sys);
-}
 static StrId PadEntryLabel(int sys) {
     return SysIsGamecube(sys) ? S_PC_ENTRY_GC : SysIsN64(sys) ? S_PC_ENTRY_N64
          : SysIsSnes(sys) ? S_PC_ENTRY_SNES : S_PC_ENTRY;
@@ -385,7 +381,7 @@ static int SetRows(int out[8]) {
     } else {
         for (int r = SB_SET_VER_NA; r <= SB_SET_CRTGEOM; r++) out[n++] = r;
     }
-    if (SysPadInSidebar(currentSystem)) out[n++] = SB_SET_PAD;
+    if (SysHasPad(currentSystem)) out[n++] = SB_SET_PAD;
     return n;
 }
 
@@ -569,7 +565,7 @@ static void SidebarPanelRetro_Draw(Font font, Color red) {
         DrawRectangleLinesEx(cb, th * 0.7f, WHITE);
     }
 
-    if (SysPadInSidebar(currentSystem)) {
+    if (SysHasPad(currentSystem)) {
         float phy = sh * 0.900f, py = sh * 0.958f;
         bool pcur = (sidebar.setRow == SB_SET_PAD);
         Rectangle pbox = { bx, py - bh * 0.5f, bw * 0.99f, bh };
@@ -647,7 +643,7 @@ static void SidebarPanel_Draw(Font font, Color red) {
             DrawRectangleLinesEx(cb, th, WHITE);
         }
     }
-    if (SysPadInSidebar(currentSystem)) {
+    if (SysHasPad(currentSystem)) {
         float hy = 0.928f, y = sh * 0.978f, r = sh * 0.016f;
         bool cur = (sidebar.setRow == SB_SET_PAD);
         DrawFitText(font, T(S_PC_HEAD), (Vector2){ hx, sh * hy }, hsize, sw - hx, WHITE);

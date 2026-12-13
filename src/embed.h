@@ -3056,7 +3056,7 @@ void Embed_Draw(Font font, EmbedScreen screen, const char *const text[EMBED_TXT_
     float ox = roundf(-28.0f * k * (1.0f - a));
     float fs = roundf(54.0f * k), divX = roundf(978.0f * k) + ox;
     DrawRectangleRec((Rectangle){ divX, roundf(40.0f * k), fmaxf(1.0f, roundf(2.0f * k)), roundf(1000.0f * k) },
-                     Fade(panel, a));
+                     Fade(panel, a * (1.0f - Embed_MenuEase(embed.padT))));   /* none under the controller screen */
     int visibleRow = 0;
     const float ce = Embed_MenuEase(fmaxf(fmaxf(embed.crtT, embed.portsetT), embed.padT)), aMain = a * (1.0f - ce);   /* the main list gives way to the sub-screen */
     for (int i = 0; i < EMBED_MENU_COUNT && aMain > 0.0f; i++) {
