@@ -1250,77 +1250,141 @@ static void DrawGamecubeController(float x, float y, float w, const bool lit[PAD
 
 /* ---- Mega Drive ---- */
 
-/* The six-button Mega Drive pad in white line art, drawn in a 800 x 340 reference box (x, y its top-left, w its
- * width): the bean-shaped body (a closed Catmull-Rom curve), the D-pad in its ring with a triangle in each arm,
- * Start as a slanted pill, Mode as a tab on the upper edge, and the face in two slanted rows: X Y Z above, A B C
- * below. Lit buttons are filled white. Line weights follow the NES controller's. */
+/* A Catmull-Rom curve through the reference points ref[0..n) (closed, or open with the end points doubled),
+ * seg samples per span, mapped through view v into out; the sample count. */
+static int PadSpline(PadView v, const Vector2 *ref, int n, int seg, bool closed, Vector2 *out) {
+    int m = 0, spans = closed ? n : n - 1;
+    for (int i = 0; i < spans; i++) {
+        Vector2 p[4];
+        for (int k = 0; k < 4; k++) {
+            int j = i - 1 + k;
+            j = closed ? (j % n + n) % n : j < 0 ? 0 : j >= n ? n - 1 : j;
+            p[k] = PadV(v, ref[j].x, ref[j].y);
+        }
+        for (int j = 0; j < seg; j++) out[m++] = GetSplinePointCatmullRom(p[0], p[1], p[2], p[3], (float)j / (float)seg);
+    }
+    if (!closed) out[m++] = PadV(v, ref[n - 1].x, ref[n - 1].y);
+    return m;
+}
+
+/* The six-button Mega Drive pad in white line art, drawn in a 800 x 336 reference box (x, y its top-left, w its
+ * width), symmetric about x = 400: the crescent body (arched top, rounded grips sweeping down into two lower lobes,
+ * a deep arch between them) with the top cap's seam, Start as a horizontal pill in the middle, Mode as a low bump
+ * on the upper-right shoulder, the left dish with the D-pad (a recessed ring, the disc and its flared cross) and the
+ * right dish with the face: X Y Z (smaller) on a rising curve above A B C. Lit buttons are filled white. Line
+ * weights follow the NES controller's. */
 #define PADMD_W 800.0f
-#define PADMD_H 340.0f
+#define PADMD_H 336.0f
 
 static void DrawMegaDriveController(float x, float y, float w, const bool lit[PAD_MAX_BTN], Color c) {
     float s = w / PADMD_W;
-    PadView v = { x + 70.0f * s, y + 165.0f * s, s };   /* PadV(rx, ry) = (x + rx s, y + ry s) */
+    PadView v = { x + 70.0f * s, y + 145.0f * s, s };   /* PadV(rx, ry) = (x + rx s, y + (ry - 20) s) */
+    const PadView id = { 70.0f, 165.0f, 1.0f };         /* the reference's own units */
     float th = fmaxf(1.5f, 1.3f * w / 340.0f), thM = th * 0.8f, thL = fmaxf(1.0f, th * 0.55f);
-    static const Vector2 body[] = { {120,50}, {400,44}, {680,50}, {770,105}, {790,200}, {760,290}, {690,325}, {600,300},
-                                    {520,255}, {400,245}, {280,255}, {200,300}, {110,325}, {40,290}, {10,200}, {30,105} };
-    const int nb = (int)(sizeof(body) / sizeof(body[0])), seg = 12;
-    Vector2 pts[16 * 12], cross[20];
-    int n = 0;
+    static const Vector2 half[] = { {400,28}, {560,38}, {690,72}, {770,140}, {792,215}, {765,300}, {700,345}, {620,338},
+                                    {555,295}, {480,262} };   /* the right half of the outline, top to bottom centre */
+    const int nh = (int)(sizeof(half) / sizeof(half[0])), seg = 12;
+    Vector2 body[2 * 10], ref[2 * 10 * 12], pts[2 * 10 * 12], tmp[64];
+    int n, nr;
 
-    for (int i = 0; i < nb; i++) {   /* the curve through the control points, closed */
-        Vector2 p[4];
-        for (int k = 0; k < 4; k++) p[k] = PadV(v, body[(i + nb - 1 + k) % nb].x, body[(i + nb - 1 + k) % nb].y);
-        for (int j = 0; j < seg; j++) pts[n++] = GetSplinePointCatmullRom(p[0], p[1], p[2], p[3], (float)j / (float)seg);
-    }
+    /* body: the right half, the centre of the bottom arch, the mirrored left half */
+    for (int i = 0; i < nh; i++) body[i] = half[i];
+    body[nh] = (Vector2){ 400.0f, 255.0f };
+    for (int i = nh - 1; i >= 1; i--) body[2 * nh - i] = (Vector2){ PADMD_W - half[i].x, half[i].y };
+    nr = PadSpline(id, body, 2 * nh, seg, true, ref);
+    n = PadSpline(v, body, 2 * nh, seg, true, pts);
     PadLoop(pts, n, th, c);
 
-    /* Mode: a tab on the upper edge, rounded at the top (filled when lit) */
+    /* the top cap's seam, just inside the rim */
     {
-        Vector2 path[32];
-        int m = 0;
-        path[m++] = PadV(v, 470.0f, 47.0f);
-        m = PadBend(path, m, PadV(v, 470.0f, 32.0f), PadV(v, 470.0f, 22.0f), PadV(v, 480.0f, 22.0f));
-        m = PadBend(path, m, PadV(v, 525.0f, 22.0f), PadV(v, 535.0f, 22.0f), PadV(v, 535.0f, 32.0f));
-        path[m++] = PadV(v, 535.0f, 47.0f);
-        if (lit[MD_BTN_MODE]) for (int i = 1; i + 1 < m; i++) PadTri(path[0], path[i], path[i + 1], c);
-        PadPoly(path, m, th, c);
+        static const Vector2 seam[] = { {185,76}, {290,56}, {400,50}, {510,56}, {615,76} };
+        n = PadSpline(v, seam, 5, 10, false, tmp);
+        PadPoly(tmp, n, thL, c);
     }
 
-    /* D-pad: the ring with its four diagonal spokes, the plus-shaped pad, a triangle in each arm */
+    /* Mode: a flat bump on the upper-right shoulder, a lens just inside the outline (filled when lit) */
     {
-        const float cx = 175.0f, cy = 170.0f;
-        PadCircle(PadV(v, cx, cy), 66.0f * s, thL, c);
+        Vector2 in[64], out[64];
+        int k = 0;
+        for (int i = 0; i < nr; i++)
+            if (ref[i].x > 700.0f && ref[i].x < 752.0f && ref[i].y < 135.0f) { out[k] = PadV(v, ref[i].x, ref[i].y); in[k++] = ref[i]; }
+        for (int i = 0; i < k; i++) {   /* inward by up to 13 units, none at the ends */
+            Vector2 a = in[i > 0 ? i - 1 : i], b = in[i < k - 1 ? i + 1 : i], p = in[i];
+            float tx = b.x - a.x, ty = b.y - a.y, l = hypotf(tx, ty), d = 13.0f * sinf(PI * (float)i / (float)(k - 1));
+            float nx = -ty / l, ny = tx / l;
+            if (nx * (400.0f - p.x) + ny * (200.0f - p.y) < 0.0f) { nx = -nx; ny = -ny; }
+            in[i] = (Vector2){ p.x + nx * d, p.y + ny * d };
+        }
+        if (lit[MD_BTN_MODE])
+            for (int i = 0; i + 1 < k; i++) {
+                Vector2 a = PadV(v, in[i].x, in[i].y), b = PadV(v, in[i + 1].x, in[i + 1].y);
+                PadTri(out[i], out[i + 1], b, c);
+                PadTri(out[i], b, a, c);
+            }
+        for (int i = 0; i < k; i++) in[i] = PadV(v, in[i].x, in[i].y);
+        PadPoly(in, k, thM, c);
+    }
+
+    /* Start: a horizontal pill in the middle */
+    PadCapsule(PadV(v, 368.0f, 150.0f), PadV(v, 432.0f, 150.0f), 11.0f * s, thM, lit[MD_BTN_START], c);
+
+    /* the two dishes: tilted ovals, the left one the right one's mirror image */
+    for (int side = 0; side < 2; side++) {
+        Vector2 dish[24];
+        for (int i = 0; i < 24; i++) {
+            float t = 2.0f * PI * (float)i / 24.0f, ex = 134.0f * cosf(t), ey = 96.0f * sinf(t);
+            float rot = -12.0f * DEG2RAD, px = ex * cosf(rot) - ey * sinf(rot), py = ex * sinf(rot) + ey * cosf(rot);
+            dish[i] = (Vector2){ side ? 612.0f + px : 188.0f - px, 186.0f + py };
+        }
+        n = PadSpline(v, dish, 24, 4, true, pts);
+        PadLoop(pts, n, thL, c);
+    }
+
+    /* D-pad: the recessed ring, the disc with four diagonal ticks, the cross with flared arms, a triangle in each arm */
+    {
+        const float cx = 188.0f, cy = 186.0f, hl = 46.0f, wb = 15.0f, we = 20.0f, ch = 4.0f;
+        const float px[12] = { -we, we, wb, hl, hl, wb, we, -we, -wb, -hl, -hl, -wb };
+        const float py[12] = { -hl, -hl, -wb, -we, we, wb, hl, hl, wb, we, -we, -wb };
+        static const bool end[12] = { 1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0 };
+        Vector2 cross[20];
+        PadCircle(PadV(v, cx, cy), 68.0f * s, thL, c);
+        PadCircle(PadV(v, cx, cy), 56.0f * s, thM, c);
         for (int d = 0; d < 4; d++) {
             float ux = d & 1 ? 0.7071f : -0.7071f, uy = d & 2 ? 0.7071f : -0.7071f;
-            DrawLineEx(PadV(v, cx + ux * 42.0f, cy + uy * 42.0f), PadV(v, cx + ux * 60.0f, cy + uy * 60.0f), thL, c);
+            DrawLineEx(PadV(v, cx + ux * 56.0f, cy + uy * 56.0f), PadV(v, cx + ux * 68.0f, cy + uy * 68.0f), thL, c);
         }
-        n = PadCross(v, cx, cy, 19.0f, 48.0f, 4.0f, cross);
+        n = 0;
+        for (int i = 0; i < 12; i++) {
+            if (!end[i]) { cross[n++] = PadV(v, cx + px[i], cy + py[i]); continue; }
+            int pi = (i + 11) % 12, ni = (i + 1) % 12;
+            float dx1 = px[pi] - px[i], dy1 = py[pi] - py[i], dx2 = px[ni] - px[i], dy2 = py[ni] - py[i];
+            float l1 = hypotf(dx1, dy1), l2 = hypotf(dx2, dy2);
+            cross[n++] = PadV(v, cx + px[i] + dx1 / l1 * ch, cy + py[i] + dy1 / l1 * ch);
+            cross[n++] = PadV(v, cx + px[i] + dx2 / l2 * ch, cy + py[i] + dy2 / l2 * ch);
+        }
         PadLoop(cross, n, thM, c);
         for (int d = 0; d < 4; d++) {   /* Up, Down, Left, Right */
             static const int dx[4] = { 0, 0, -1, 1 }, dy[4] = { -1, 1, 0, 0 };
-            const float apex = 40.0f, base = 26.0f, half = 9.0f;
+            const float apex = 38.0f, base = 24.0f, hw = 8.0f;
             float ux = (float)dx[d], uy = (float)dy[d];
             Vector2 tri[3] = {
                 PadV(v, cx + ux * apex, cy + uy * apex),
-                PadV(v, cx + ux * base - uy * half, cy + uy * base + ux * half),
-                PadV(v, cx + ux * base + uy * half, cy + uy * base - ux * half) };
+                PadV(v, cx + ux * base - uy * hw, cy + uy * base + ux * hw),
+                PadV(v, cx + ux * base + uy * hw, cy + uy * base - ux * hw) };
             PadRoundPolyG(tri, 3, 2.0f * s, thM, lit[d], c);
         }
     }
 
-    /* Start: a slanted pill */
-    PadCapsule(PadV(v, 372.0f, 145.0f), PadV(v, 428.0f, 125.0f), 11.0f * s, thM, lit[MD_BTN_START], c);
-
-    /* the face: X Y Z above, A B C below, each row slanting up to the right */
+    /* the face: A B C (large) below, X Y Z (0.77 of them) above and a little to the right, both rows rising to the right */
     {
-        static const int btn[2][3] = { { MD_BTN_X, MD_BTN_Y, MD_BTN_Z }, { MD_BTN_A, MD_BTN_B, MD_BTN_C } };
-        const float r = 27.0f * s;
-        for (int row = 0; row < 2; row++)
-            for (int k = 0; k < 3; k++) {
-                Vector2 bc = PadV(v, 525.0f + 70.0f * (float)k, (row ? 218.0f : 143.0f) - 24.0f * (float)k);
-                if (lit[btn[row][k]]) DrawCircleV(bc, r, c);
-                PadCircle(bc, r, thM, c);
-            }
+        static const struct { int btn; float x, y, r; } face[6] = {
+            { MD_BTN_A, 535, 228, 28 }, { MD_BTN_B, 600, 216, 28 }, { MD_BTN_C, 665, 196, 28 },
+            { MD_BTN_X, 573, 163, 21.5f }, { MD_BTN_Y, 630, 149, 21.5f }, { MD_BTN_Z, 687, 127, 21.5f } };
+        for (int i = 0; i < 6; i++) {
+            Vector2 bc = PadV(v, face[i].x, face[i].y);
+            if (lit[face[i].btn]) DrawCircleV(bc, face[i].r * s, c);
+            PadCircle(bc, face[i].r * s, thM, c);
+        }
     }
 }
 
