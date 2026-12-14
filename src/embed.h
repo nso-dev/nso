@@ -888,7 +888,20 @@ static void Embed_SyncHostSize(void)
     Embed_PortsetSyncWideNow();   /* the window's aspect options changed: the port's widescreen switch follows */
 }
 
-static NsomodFrame Embed_CallFrame(const NsomodInput *in) { return Embed_CallFrameApi(embed.api, in); }
+/* NES turbo (padmap.h): the game's A / B with turbo fire rapidly while held, counted in the frames the game runs. */
+static NsomodFrame Embed_CallFrame(const NsomodInput *in)
+{
+    static unsigned turboFrame;
+    NsomodInput t;
+    if (embedPadMap && embedPadKind == 0 && (embedPadMap->turbo[0] || embedPadMap->turbo[1])) {
+        t = *in;
+        t.a = PadMap_TurboPress(t.a, embedPadMap->turbo[0], turboFrame);
+        t.b = PadMap_TurboPress(t.b, embedPadMap->turbo[1], turboFrame);
+        turboFrame++;
+        in = &t;
+    }
+    return Embed_CallFrameApi(embed.api, in);
+}
 
 static void Embed_AdoptFrameSize(int w, int h, int aspX, int aspY)
 {

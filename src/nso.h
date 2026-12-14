@@ -72,10 +72,14 @@ static inline bool GameHasCrtSwitch(const GameEntry *game)
     if (game->mednafen && game->mednafen[0]) return true;
     return GameIsSmbr(game);
 }
-/* The Suspend Menu's Controller (a per-game NES map over the system's): Mednafen NES games and SMBR. */
+/* The Suspend Menu's Controller (a per-game NES map over the system's, with Turbo): Mednafen NES games and the NES modules. */
+static inline bool GameIsNesModule(const GameEntry *game)
+{
+    return game && game->embeddedModule && game->dir && strncmp(game->dir, "systems/nes/", 12) == 0;
+}
 static inline bool GameHasPadOverride(const GameEntry *game)
 {
-    return game && ((game->mednafen && strcmp(game->mednafen, "nes") == 0) || GameIsSmbr(game));
+    return game && ((game->mednafen && strcmp(game->mednafen, "nes") == 0) || GameIsNesModule(game));
 }
 
 void Nso_PlatformInit(PlatformEntry *p);

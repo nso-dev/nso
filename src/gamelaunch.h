@@ -95,7 +95,7 @@ static void Pad_GameBegin(const GameEntry *game) {
     gamePadTurbo = false;
     if (!SysIsNes(currentSystem) || !GameHasPadOverride(game)) return;
     snprintf(gamePadPrefix, sizeof(gamePadPrefix), "nes.game.%s", GameSlug(game, slug, sizeof(slug)));
-    gamePadTurbo = game->mednafen && game->mednafen[0];
+    gamePadTurbo = true;
     Lang_ConfigPath(cfg, sizeof(cfg));
     char *text = Cfg_ReadAll(cfg);
     PadMap_LoadGame(&PADSYS_NES, gamePadPrefix, &nesPad, &gamePad, text);

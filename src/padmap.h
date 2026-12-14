@@ -357,6 +357,13 @@ static inline int PadMap_TurboSlot(const PadSys *sys, int i)
     return sys == &PADSYS_NES && i == NES_BTN_A ? 0 : sys == &PADSYS_NES && i == NES_BTN_B ? 1 : -1;
 }
 
+/* A turbo button on frame `frame` of the game: held, it is pressed for PADMAP_TURBO_FRAMES frames, released for as many. */
+#define PADMAP_TURBO_FRAMES 3
+static inline bool PadMap_TurboPress(bool held, bool turbo, unsigned frame)
+{
+    return held && (!turbo || (frame / PADMAP_TURBO_FRAMES) % 2 == 0);
+}
+
 static inline void PadMap_TurboKey(const char *id, int slot, char *key, size_t n)
 {
     snprintf(key, n, "%s.turbo_%c", id, slot ? 'b' : 'a');

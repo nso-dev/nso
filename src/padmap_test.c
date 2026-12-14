@@ -478,6 +478,11 @@ int main(void)
         CHECK(m.b[NES_BTN_A].pad == GAMEPAD_BUTTON_RIGHT_FACE_UP && m.b[NES_BTN_A].jsKind == PAD_JS_BUTTON && m.b[NES_BTN_A].jsIdx == 3);
         CHECK(m.b[NES_BTN_UP].jsKind == PAD_JS_BUTTON && m.b[NES_BTN_UP].jsIdx == 11);
     }
+    /* turbo in a port: a held button is pressed 3 frames, released 3, and a plain button never gaps */
+    CHECK(PadMap_TurboPress(true, true, 0) && PadMap_TurboPress(true, true, 2) && !PadMap_TurboPress(true, true, 3));
+    CHECK(!PadMap_TurboPress(true, true, 5) && PadMap_TurboPress(true, true, 6));
+    CHECK(PadMap_TurboPress(true, false, 3) && !PadMap_TurboPress(false, true, 0));
+
     /* NES turbo: a game's A / B saved as "1" (removed when off), kept with the system's map, cleared by Reset */
     {
         char dir[] = "/tmp/padmap_turbo_XXXXXX", path[256], text[16384], pb[4096], *pw[40];
