@@ -105,7 +105,7 @@ int main(void)
     free(text);
     CrtSession_End();
 
-    /* a saved switch is read at the next launch; a game that is not live (Mednafen, hooked ports) keeps what it started with */
+    /* a saved switch is read at the next launch; a game that is not live (hooked ports) keeps what it started with */
     CHECK(CrtEffect_Save(cfg, key, 1));
     CrtSession_Begin(path, NULL, NULL);
     CrtSession_SetEffect(cfg, key, false, false, true);

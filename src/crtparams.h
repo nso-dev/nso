@@ -9,9 +9,9 @@
  * The effect itself has a per-game switch too: nso.cfg "crteffect.<system>.<title slug>" = on | off, unset
  * inherits the system's CRT Effect toggle (CrtEffect_Resolve).
  *
- * Mednafen runs as its own process: NSO writes the resolved values to a small "run" file
- * (13 numbers: the twelve values, then angleSet) that the patched Mednafen re-reads whenever
- * the file changes (tools/mednafen-nsocrt.patch). */
+ * A hooked port runs as its own process: NSO writes the resolved values to a small "run" file
+ * (13 numbers: the twelve values, then angleSet) that the port's patched renderer re-reads whenever
+ * the file changes (the tools/ nsocrt patches). */
 #ifndef NSO_CRTPARAMS_H
 #define NSO_CRTPARAMS_H
 #include <stdbool.h>
@@ -80,10 +80,10 @@ static inline int CrtEffect_Parse(const char *value)
 typedef struct {
     bool active;                          /* the running game can use CRT Effect: its Suspend Menu item shows (on or off) */
     bool on;                              /* CRT Effect is on for this game: its own switch, else the system's */
-    bool live;                            /* in-process game: a change shows at once (Mednafen / hooked ports: next launch) */
+    bool live;                            /* in-process game: a change shows at once (hooked ports: next launch) */
     bool shown;                           /* what the running game draws; follows "on" when live, else fixed at launch */
     bool sysOn;                           /* the system's toggle */
-    bool perGame;                         /* the Suspend Menu has the per-game switch (Mednafen games, SMBR) */
+    bool perGame;                         /* the Suspend Menu has the per-game switch (NES module games) */
     signed char effect;                   /* the game's own switch (-1 inherits) */
     char gamePath[2048], defPath[2048], runPath[2048], cfgPath[2048], effectKey[160];
     signed char game[CRTP_COUNT], def[CRTP_COUNT];
@@ -94,7 +94,7 @@ typedef struct {
 extern CrtSession crtSession;
 
 void CrtSession_End(void);
-/* defPath / runPath may be NULL (runPath: only Mednafen has one). Loads the steps and resolves them. */
+/* defPath / runPath may be NULL (runPath: only a hooked port has one). Loads the steps and resolves them. */
 void CrtSession_Begin(const char *gamePath, const char *defPath, const char *runPath);
 /* After Begin: the game's own on / off switch is read from cfgPath (nso.cfg) under key; sysOn is the system's
  * toggle. live: the running game follows a change at once. */

@@ -16,25 +16,19 @@
  * are uniforms (End menu > CRT Geometry, crtparams.h) whose stock values are
  * upstream's, and `const vec2 angle` stays upstream's until the user sets one.
  *
- * One source, three users (selected by the macro the host prepends):
- *   NSO_VERT   vertex stage  (Mednafen's ARB GLSL path, GLSL 1.10/1.20)
- *   (nothing)  fragment stage of the same
- *   NSO_RAYLIB both stages for raylib (#version 330); the host sets it (with
- *              NSO_VERT for the vertex stage). Also used by Ship of Harkinian's ImGui draw-list
- *              hook (tools/soh-nsocrt.patch), which binds ImGui's vertex slots to these names. The fragment colour is tinted by
- *              raylib's vertex colour (fades) like a normal DrawTexturePro.
+ * GLSL 330, one source for both stages: the host prepends "#version 330" and, for the
+ * vertex stage, "#define NSO_VERT" (raylib's LoadShaderFromMemory, crtgeom.h). Also used by
+ * Ship of Harkinian's ImGui draw-list hook (tools/soh-nsocrt.patch), which binds ImGui's
+ * vertex slots to these names. The fragment colour is tinted by raylib's vertex colour
+ * (fades) like a normal DrawTexturePro.
  */
 
-#ifdef NSO_RAYLIB
 #ifdef NSO_VERT
 #define varying out
 #else
 #define varying in
 #endif
 #define TEX2D_RAW(c) texture(Tex0, (c))
-#else
-#define TEX2D_RAW(c) texture2D(Tex0, (c))
-#endif
 
 uniform sampler2D Tex0;
 uniform vec2 TexSize;     /* texture size in texels */
@@ -72,13 +66,11 @@ varying vec2 vUV;
 varying vec3 vStretch;
 varying vec2 vSin;
 varying vec2 vCos;
-#ifdef NSO_RAYLIB
 in vec3 vertexPosition;
 in vec2 vertexTexCoord;
 in vec4 vertexColor;
 uniform mat4 mvp;
 varying vec4 vColor;
-#endif
 
 float intersectV(vec2 xy, vec2 sa, vec2 ca) {
     float A = dot(xy, xy) + curvD * curvD;
@@ -122,14 +114,9 @@ vec3 maxscale(vec2 sa, vec2 ca, vec2 aspect) {
 void main() {
     const vec2 angle = vec2(0.0, -0.01);   /* tilt, radians: upstream's, kept unless the user set one */
     vec2 tilt = angleSet > 0.5 ? vec2(0.0, angleY) : angle;
-#ifdef NSO_RAYLIB
     gl_Position = mvp * vec4(vertexPosition, 1.0);
     vColor = vertexColor;
     vec2 tc = vertexTexCoord;
-#else
-    gl_Position = ftransform();
-    vec2 tc = gl_MultiTexCoord0.xy;
-#endif
     vSin = sin(tilt);
     vCos = cos(tilt);
     vStretch = maxscale(vSin, vCos, SCREEN_ASPECT);
@@ -138,19 +125,12 @@ void main() {
 }
 #else
 /* -------------------------------------------------------------- fragment */
-#ifdef NSO_RAYLIB
 in vec2 vUV;
 in vec3 vStretch;
 in vec2 vSin;
 in vec2 vCos;
 in vec4 vColor;
 out vec4 finalColor;
-#else
-varying vec2 vUV;
-varying vec3 vStretch;
-varying vec2 vSin;
-varying vec2 vCos;
-#endif
 
 vec3 sat(vec3 rgb, float adjustment) {
     const vec3 Wt = vec3(0.2125, 0.7154, 0.0721);
@@ -263,10 +243,6 @@ void main() {
 
     if (xy.x < 0.0 || xy.x > 1.0 || xy.y < 0.0 || xy.y > 1.0) mul_res = vec3(0.0);
 
-#ifdef NSO_RAYLIB
     finalColor = vec4(mul_res * vColor.rgb, vColor.a);
-#else
-    gl_FragColor = vec4(mul_res, 1.0);
-#endif
 }
 #endif

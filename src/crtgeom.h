@@ -1,6 +1,5 @@
 /* crtgeom.h - NSO "CRT Effect" for what NSO draws itself (embedded games, the
- * rewind overlay): shaders/crtgeom.glsl, built for raylib (NSO_RAYLIB variant).
- * Mednafen (NES/SNES) runs the same file through its own patched shader path.
+ * rewind overlay): shaders/crtgeom.glsl, built with raylib's LoadShaderFromMemory.
  *
  * The shader is derived from MAME-PSGS (Apache-2.0, Marco Gomez); see the file. */
 #ifndef NSO_CRTGEOM_H
@@ -56,10 +55,22 @@ static const char *const crtGeomUniform[CRTP_COUNT] = {
 
 void CrtGeom_SetVirtualHeight(float h) { crtGeom.virtualH = h > 0.0f ? h : 0.0f; }
 
+/* The fine settings and the sampler unit change rarely: sent once, not with every draw. */
+static void CrtGeom_Upload(void)
+{
+    int unit = 0;
+    SetShaderValue(crtGeom.sh, crtGeom.locTex, &unit, SHADER_UNIFORM_INT);
+    for (int i = 0; i < CRTP_COUNT; i++) SetShaderValue(crtGeom.sh, crtGeom.locP[i], &crtGeom.val[i], SHADER_UNIFORM_FLOAT);
+    SetShaderValue(crtGeom.sh, crtGeom.locAngleSet, &crtGeom.angleSet, SHADER_UNIFORM_FLOAT);
+}
+
 void CrtGeom_SetParams(const float val[CRTP_COUNT], bool angleSet)
 {
+    float as = angleSet ? 1.0f : 0.0f;
+    if (!memcmp(crtGeom.val, val, sizeof(crtGeom.val)) && crtGeom.angleSet == as) return;
     memcpy(crtGeom.val, val, sizeof(crtGeom.val));
-    crtGeom.angleSet = angleSet ? 1.0f : 0.0f;
+    crtGeom.angleSet = as;
+    if (crtGeom.sh.id > 0) CrtGeom_Upload();
 }
 
 bool CrtGeom_Ready(void) { return crtGeom.sh.id > 0; }
@@ -105,6 +116,7 @@ bool CrtGeom_Load(const char *glslPath)
     for (int i = 0; i < CRTP_COUNT; i++) crtGeom.locP[i] = GetShaderLocation(crtGeom.sh, crtGeomUniform[i]);
     crtGeom.locAngleSet = GetShaderLocation(crtGeom.sh, "angleSet");
     crtGeom.locMask = GetShaderLocation(crtGeom.sh, "DotMask");
+    CrtGeom_Upload();
     static const char blitFs[] =
         "#version 330\n"
         "in vec2 fragTexCoord;\n"
@@ -123,6 +135,26 @@ bool CrtGeom_Load(const char *glslPath)
     crtGeom.blit = LoadShaderFromMemory(NULL, blitFs);
     crtGeom.locBlitMask = crtGeom.blit.id ? GetShaderLocation(crtGeom.blit, "DotMask") : -1;
     return true;
+}
+
+/* The per-draw uniforms: the picture's rectangle (in the virtual height's rows when set), the output aspect, the beam and the mask. */
+static void CrtGeom_Bind(Texture2D tex, Rectangle src, Rectangle dst, bool beamScan, float mask)
+{
+    float texSize[2] = { (float)tex.width, (float)tex.height };
+    float origin[2] = { src.x, src.y }, size[2] = { src.width, src.height };
+    if (crtGeom.virtualH > 0.0f && src.height > 0.0f) {
+        float f = crtGeom.virtualH / src.height;
+        texSize[0] *= f; texSize[1] *= f;
+        origin[0] *= f; origin[1] *= f;
+        size[0] *= f; size[1] *= f;
+    }
+    float aspect = dst.height / dst.width, scan = beamScan ? 1.0f : 0.0f;
+    SetShaderValue(crtGeom.sh, crtGeom.locTexSize, texSize, SHADER_UNIFORM_VEC2);
+    SetShaderValue(crtGeom.sh, crtGeom.locOrigin, origin, SHADER_UNIFORM_VEC2);
+    SetShaderValue(crtGeom.sh, crtGeom.locSize, size, SHADER_UNIFORM_VEC2);
+    SetShaderValue(crtGeom.sh, crtGeom.locAspect, &aspect, SHADER_UNIFORM_FLOAT);
+    SetShaderValue(crtGeom.sh, crtGeom.locScan, &scan, SHADER_UNIFORM_FLOAT);
+    SetShaderValue(crtGeom.sh, crtGeom.locMask, &mask, SHADER_UNIFORM_FLOAT);
 }
 
 void CrtGeom_Draw(Texture2D tex, Rectangle src, Rectangle dst, bool beamScan, Color tint)
@@ -182,54 +214,18 @@ void CrtGeom_Draw(Texture2D tex, Rectangle src, Rectangle dst, bool beamScan, Co
     }
     if (!crtGeom.rt.id) {
         /* Fallback: run the CRT shader straight to the dest (mask included). */
-        float one = 1.0f;
-        float texSize[2] = { (float)tex.width, (float)tex.height };
-        float origin[2] = { src.x, src.y }, size[2] = { src.width, src.height };
-        if (crtGeom.virtualH > 0.0f && src.height > 0.0f) {
-            float f = crtGeom.virtualH / src.height;
-            texSize[0] *= f; texSize[1] *= f;
-            origin[0] *= f; origin[1] *= f;
-            size[0] *= f; size[1] *= f;
-        }
-        float aspect = dst.height / dst.width, scan = beamScan ? 1.0f : 0.0f;
-        int unit = 0;
         BeginShaderMode(crtGeom.sh);
-        SetShaderValue(crtGeom.sh, crtGeom.locTex, &unit, SHADER_UNIFORM_INT);
-        SetShaderValue(crtGeom.sh, crtGeom.locTexSize, texSize, SHADER_UNIFORM_VEC2);
-        SetShaderValue(crtGeom.sh, crtGeom.locOrigin, origin, SHADER_UNIFORM_VEC2);
-        SetShaderValue(crtGeom.sh, crtGeom.locSize, size, SHADER_UNIFORM_VEC2);
-        SetShaderValue(crtGeom.sh, crtGeom.locAspect, &aspect, SHADER_UNIFORM_FLOAT);
-        SetShaderValue(crtGeom.sh, crtGeom.locScan, &scan, SHADER_UNIFORM_FLOAT);
-        SetShaderValue(crtGeom.sh, crtGeom.locMask, &one, SHADER_UNIFORM_FLOAT);
-        for (int i = 0; i < CRTP_COUNT; i++) SetShaderValue(crtGeom.sh, crtGeom.locP[i], &crtGeom.val[i], SHADER_UNIFORM_FLOAT);
-        SetShaderValue(crtGeom.sh, crtGeom.locAngleSet, &crtGeom.angleSet, SHADER_UNIFORM_FLOAT);
+        CrtGeom_Bind(tex, src, dst, beamScan, 1.0f);
         DrawTexturePro(tex, src, dst, (Vector2){ 0 }, 0.0f, tint);
         EndShaderMode();
         return;
     }
 
-    float texSize[2] = { (float)tex.width, (float)tex.height };
-    float origin[2] = { src.x, src.y }, size[2] = { src.width, src.height };
-    if (crtGeom.virtualH > 0.0f && src.height > 0.0f) {
-        float f = crtGeom.virtualH / src.height;
-        texSize[0] *= f; texSize[1] *= f;
-        origin[0] *= f; origin[1] *= f;
-        size[0] *= f; size[1] *= f;
-    }
-    float aspect = dst.height / dst.width, scan = beamScan ? 1.0f : 0.0f, maskOff = 0.0f, maskOn = 1.0f;
-    int unit = 0;
+    float maskOn = 1.0f;
     BeginTextureMode(crtGeom.rt);
     ClearBackground(BLACK);
     BeginShaderMode(crtGeom.sh);
-    SetShaderValue(crtGeom.sh, crtGeom.locTex, &unit, SHADER_UNIFORM_INT);
-    SetShaderValue(crtGeom.sh, crtGeom.locTexSize, texSize, SHADER_UNIFORM_VEC2);
-    SetShaderValue(crtGeom.sh, crtGeom.locOrigin, origin, SHADER_UNIFORM_VEC2);
-    SetShaderValue(crtGeom.sh, crtGeom.locSize, size, SHADER_UNIFORM_VEC2);
-    SetShaderValue(crtGeom.sh, crtGeom.locAspect, &aspect, SHADER_UNIFORM_FLOAT);
-    SetShaderValue(crtGeom.sh, crtGeom.locScan, &scan, SHADER_UNIFORM_FLOAT);
-    SetShaderValue(crtGeom.sh, crtGeom.locMask, &maskOff, SHADER_UNIFORM_FLOAT);
-    for (int i = 0; i < CRTP_COUNT; i++) SetShaderValue(crtGeom.sh, crtGeom.locP[i], &crtGeom.val[i], SHADER_UNIFORM_FLOAT);
-    SetShaderValue(crtGeom.sh, crtGeom.locAngleSet, &crtGeom.angleSet, SHADER_UNIFORM_FLOAT);
+    CrtGeom_Bind(tex, src, dst, beamScan, 0.0f);
     DrawTexturePro(tex, src, (Rectangle){ 0, 0, (float)iw, (float)ih }, (Vector2){ 0 }, 0.0f, WHITE);
     EndShaderMode();
     EndTextureMode();
