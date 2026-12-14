@@ -865,11 +865,11 @@ static inline bool UpdIsElf(const char *path)
  * in tmp until all are in); any failure puts every file back. 0 = ok. */
 static inline int UpdSwapIn(const char *pkgDir, const char *dest, const char *tmp)
 {
-    static const char *files[] = { "mednafen", "nso-norumble.so", "nso" };
-    bool moved[3] = { false, false, false }, hadOld[3] = { false, false, false };
+    static const char *files[] = { "nso-norumble.so", "nso" };
+    bool moved[2] = { false, false }, hadOld[2] = { false, false };
     char src[3200], dst[3200], bak[3200];
     int err = 0, i;
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < 2; i++) {
         snprintf(src, sizeof(src), "%s/%s", pkgDir, files[i]);
         snprintf(dst, sizeof(dst), "%s/%s", dest, files[i]);
         snprintf(bak, sizeof(bak), "%s/bak.%s", tmp, files[i]);
@@ -882,7 +882,7 @@ static inline int UpdSwapIn(const char *pkgDir, const char *dest, const char *tm
         moved[i] = true;
     }
     if (err) {   /* roll back what moved */
-        for (int j = 0; j < 3; j++) {
+        for (int j = 0; j < 2; j++) {
             snprintf(dst, sizeof(dst), "%s/%s", dest, files[j]);
             snprintf(bak, sizeof(bak), "%s/bak.%s", tmp, files[j]);
             if (moved[j]) {
@@ -974,7 +974,7 @@ static inline int UpdJob_Install(UpdJob *j)
         if (mkdir(x, 0755) != 0) err = 94;
         else err = UpdExtractTarGz(pkg, x);
     }
-    if (!err) {   /* the package's top folder, holding nso and mednafen */
+    if (!err) {   /* the package's top folder, holding nso */
         DIR *d = opendir(x);
         struct dirent *e;
         if (d) {
@@ -990,12 +990,9 @@ static inline int UpdJob_Install(UpdJob *j)
         if (!top[0]) err = 95;
     }
     if (!err) {
-        static const char *need[] = { "nso", "mednafen" };
-        for (int i = 0; i < 2 && !err; i++) {
-            char p[3200];
-            snprintf(p, sizeof(p), "%s/%s", top, need[i]);
-            if (!UpdIsElf(p) || chmod(p, 0755) != 0) err = 96;
-        }
+        char p[3200];
+        snprintf(p, sizeof(p), "%s/nso", top);
+        if (!UpdIsElf(p) || chmod(p, 0755) != 0) err = 96;
     }
     if (!err) {
         atomic_store(&j->stage, UPDJ_STAGE_INSTALL);

@@ -299,11 +299,7 @@ static void Details_Draw(Font font) {
         DrawRectangleRounded(rr, 2.0f * rad / rh, 12, Fade((Color){ 250, 252, 252, 255 }, a));
         if (focus) Details_GlowRect(rr, rad, fmaxf(2.0f, sh * 0.0045f), a);
         char line[256];
-        char playAs[VERSION_NAME];
-        if (Version_PlayAs(currentSystem, g->title, playAs, sizeof(playAs)))   /* a PC port and its ROM(s) */
-            snprintf(line, sizeof(line), "%s:  ‹  %s  ›", T(S_DET_PLAYAS), playAs);
-        else
-            snprintf(line, sizeof(line), "%s:  ‹  %s  ›", T(S_DET_VERSION), verLab[0] ? verLab : "");
+        snprintf(line, sizeof(line), "%s:  ‹  %s  ›", T(S_DET_VERSION), verLab[0] ? verLab : "");
         Details_Text(font, line, (Vector2){ tx, ry + (rh - rs) * 0.5f }, rs, rw - sw * 0.03f,
                      Fade(ink, a));
         rowY = ry + rh + rowGap;

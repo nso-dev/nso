@@ -31,11 +31,6 @@ static int verRawN[sizeof(systems) / sizeof(systems[0])];
 static const GameEntry *verOrigin[sizeof(systems) / sizeof(systems[0])];
 static const int *verOriginN[sizeof(systems) / sizeof(systems[0])];
 static int verImported[sizeof(systems) / sizeof(systems[0])];
-static char verTitle[sizeof(systems) / sizeof(systems[0])][MAX_GAMES][VERSION_NAME];
-static char verRom[sizeof(systems) / sizeof(systems[0])][MAX_GAMES][768];
-static char verState[sizeof(systems) / sizeof(systems[0])][MAX_GAMES][320];
-static char verPatch[sizeof(systems) / sizeof(systems[0])][MAX_GAMES][768];
-static char verBox[sizeof(systems) / sizeof(systems[0])][MAX_GAMES][768];
 static char verFolderKey[sizeof(systems) / sizeof(systems[0])][MAX_GAMES][VERSION_NAME];
 static char verFolderTitle[sizeof(systems) / sizeof(systems[0])][MAX_GAMES][VERSION_NAME];
 
@@ -52,31 +47,9 @@ static void Version_SelPath(int sys, char *dst, size_t n)
 
 static void Version_ParseGame(int sys, const GameEntry *g, VersionInfo *v)
 {
-    Version_Parse(g ? g->title : NULL, g ? g->rom : NULL, Version_SysId(sys),
+    Version_Parse(g ? g->title : NULL, NULL, Version_SysId(sys),
                   (g && g->group && g->group[0]) ? g->group : NULL,
                   (g && g->version && g->version[0]) ? g->version : NULL, v);
-}
-
-static const char *Version_MednafenMod(int sys)
-{
-    const char *id = Version_SysId(sys);
-    if (strcmp(id, "snes") == 0) return "snes";
-    if (strcmp(id, "nes") == 0) return "nes";
-    if (strcmp(id, "megadrive") == 0) return "md";
-    return NULL;
-}
-
-static int Version_RawByBasename(int sys, const char *name)
-{
-    char base[256], have[256];
-    if (!name || !name[0]) return -1;
-    Version_FileName(name, base, sizeof(base));
-    for (int i = 0; i < verRawN[sys]; i++) {
-        if (!verRaw[sys][i].rom || !verRaw[sys][i].rom[0]) continue;
-        Version_FileName(verRaw[sys][i].rom, have, sizeof(have));
-        if (strcasecmp(have, base) == 0) return i;
-    }
-    return -1;
 }
 
 static void Version_NormName(const char *s, char *dst, size_t n)
@@ -117,29 +90,6 @@ static const char *Version_RawNorm(int sys, int i)
     if (sys < 0 || i < 0 || i >= verRawN[sys]) return "";
     r = Version_RowNorm(sys, i);
     return r->folder[0] ? r->folder : r->base[0] ? r->base : r->title;
-}
-
-static int Version_RawByBaseTitle(int sys, const char *base)
-{
-    char want[VERSION_NAME];
-    if (!base || !base[0]) return -1;
-    Version_NormName(base, want, sizeof(want));
-    if (!want[0]) return -1;
-    for (int i = 0; i < verRawN[sys]; i++) {
-        const VerNorm *r = Version_RowNorm(sys, i);
-        if (strcmp(r->base, want) == 0 || strcmp(r->title, want) == 0 || strcmp(r->folder, want) == 0)
-            return i;
-    }
-    return -1;
-}
-
-static int Version_RomFileMissing(int sys, int i)
-{
-    char full[2304];
-    if (i < 0 || i >= verRawN[sys] || !verRaw[sys][i].rom || !verRaw[sys][i].rom[0])
-        return 1;
-    snprintf(full, sizeof(full), "%s/%s", GetBaseDirectory(), verRaw[sys][i].rom);
-    return !FileExists(full);
 }
 
 static int Version_GroupByTitle(int sys, const char *title);
@@ -202,69 +152,6 @@ static const GameEntry *Version_CanonicalCatalog(int sys, const char *name)
         if (canon) return canon;
     }
     return cat;
-}
-
-/* Catalog title for a live/folder game, looked up by ROM basename
- * ("Battle Tank (U).nes" -> "Garry Kitchen's Battletank"). */
-static const char *Version_CatalogTitle(int sys, const GameEntry *g)
-{
-    int n, i;
-    char want[256], have[256];
-    if (sys < 0 || sys >= SYSTEM_COUNT || !g || !verOrigin[sys]) return NULL;
-    n = verOriginN[sys] ? *verOriginN[sys] : 0;
-    Version_FileName(g->rom ? g->rom : "", want, sizeof(want));
-    if (!want[0]) return NULL;
-    for (i = 0; i < n; i++) {
-        const GameEntry *e = &verOrigin[sys][i];
-        if (!e->title || !e->title[0] || !e->rom || !e->rom[0]) continue;
-        Version_FileName(e->rom, have, sizeof(have));
-        if (have[0] && strcmp(want, have) == 0) return e->title;
-    }
-    return NULL;
-}
-
-/* A scrape gave game g (a live copy of a raw row) its first cover path. */
-static void Version_SetBoxart(int sys, GameEntry *g, const char *rel)
-{
-    if (!g || !rel || !rel[0]) return;
-    if (sys >= 0 && sys < SYSTEM_COUNT && g->rom && g->rom[0]) {
-        for (int i = 0; i < verRawN[sys]; i++) {
-            if (!verRaw[sys][i].rom || strcmp(verRaw[sys][i].rom, g->rom) != 0) continue;
-            if (!verRaw[sys][i].boxartPath || !verRaw[sys][i].boxartPath[0]) {
-                snprintf(verBox[sys][i], sizeof(verBox[sys][i]), "%s", rel);
-                verRaw[sys][i].boxartPath = verBox[sys][i];
-            }
-            g->boxartPath = verRaw[sys][i].boxartPath;
-            return;
-        }
-    }
-    g->boxartPath = rel;
-}
-
-static void Version_ApplyCatalog(int sys)
-{
-    Version_CatNormBegin(sys);
-    for (int i = 0; i < verRawN[sys]; i++) {
-        const char *name = verFolderTitle[sys][i][0] ? verFolderTitle[sys][i]
-            : (verRaw[sys][i].title ? verRaw[sys][i].title : "");
-        const GameEntry *cat;
-        if (Version_IsPort(sys, i)) continue;
-        cat = Version_CanonicalCatalog(sys, name);
-        if (!cat) continue;
-        if (cat->title && cat->title[0]) {
-            snprintf(verTitle[sys][i], sizeof(verTitle[sys][i]), "%s", cat->title);
-            verRaw[sys][i].title = verTitle[sys][i];
-            Version_Touch(sys, i);
-            if (verFolderTitle[sys][i][0])
-                snprintf(verFolderTitle[sys][i], sizeof(verFolderTitle[sys][i]), "%s", cat->title);
-        }
-        if (cat->boxartPath && cat->boxartPath[0]
-            && (!verRaw[sys][i].boxartPath || !verRaw[sys][i].boxartPath[0])) {
-            snprintf(verBox[sys][i], sizeof(verBox[sys][i]), "%s", cat->boxartPath);
-            verRaw[sys][i].boxartPath = verBox[sys][i];
-        }
-    }
-    Version_CatNormEnd();
 }
 
 /* Catalog titles with no matching disk game (for Statistics "Not available").
@@ -347,274 +234,6 @@ static int Version_UnmatchedCatalog(int sys, const GameEntry **dst, int cap)
     return nOut;
 }
 
-static int Version_CanAttachRom(int sys, int i)
-{
-    return !Version_IsPort(sys, i);
-}
-
-/* The PNG names in assets/images/systems/<id>, listed once per scan: GuessCover looks every ROM up in them. */
-static const char *verArt[MAX_GAMES];
-static int verArtN, verArtSys = -1;
-
-static void Version_ArtFree(void)
-{
-    for (int k = 0; k < verArtN; k++) free((void *)verArt[k]);
-    verArtN = 0;
-    verArtSys = -1;
-}
-
-static void Version_ArtLoad(int sys)
-{
-    char dir[2304];
-    const char *id = Version_SysId(sys);
-    size_t idLen = strlen(id);
-    struct dirent *ent;
-    DIR *d;
-    if (verArtSys == sys) return;
-    Version_ArtFree();
-    verArtSys = sys;
-    snprintf(dir, sizeof(dir), "%s/assets/images/systems/%s", GetBaseDirectory(), id);
-    d = opendir(dir);
-    if (!d) return;
-    while ((ent = readdir(d)) != NULL && verArtN < MAX_GAMES) {
-        const char *fn = ent->d_name;
-        size_t L = strlen(fn);
-        if (L < 5 || strcasecmp(fn + L - 4, ".png") != 0) continue;
-        if (strncmp(fn, id, idLen) == 0 && strcmp(fn + idLen, ".png") == 0) continue;
-        verArt[verArtN] = strdup(fn);
-        if (verArt[verArtN]) verArtN++;
-    }
-    closedir(d);
-}
-
-static void Version_GuessCover(int sys, int i, const char *title)
-{
-    char slug[196], path[256], full[2304], titleNorm[VERSION_NAME] = "";
-    const VerNorm *want;
-    const char *hit;
-    if (i < 0 || i >= MAX_GAMES) return;
-    if (verRaw[sys][i].boxartPath && verRaw[sys][i].boxartPath[0]) return;
-    want = Version_RowNorm(sys, i);
-    Version_NormName(title, titleNorm, sizeof(titleNorm));
-    for (int j = 0; j < verRawN[sys]; j++) {
-        const VerNorm *have;
-        if (j == i || !verRaw[sys][j].boxartPath || !verRaw[sys][j].boxartPath[0]) continue;
-        have = Version_RowNorm(sys, j);
-        if ((want->base[0] && strcmp(want->base, have->base) == 0)
-            || (titleNorm[0] && (strcmp(titleNorm, have->title) == 0 || strcmp(titleNorm, have->base) == 0))) {
-            snprintf(verBox[sys][i], sizeof(verBox[sys][i]), "%s", verRaw[sys][j].boxartPath);
-            verRaw[sys][i].boxartPath = verBox[sys][i];
-            return;
-        }
-    }
-    if (!title || !title[0]) return;
-    SysList_Slug(title, slug, sizeof(slug));
-    if (!slug[0]) return;
-    snprintf(path, sizeof(path), "assets/images/systems/%s/%s.png", Version_SysId(sys), slug);
-    snprintf(full, sizeof(full), "%s/%s", GetBaseDirectory(), path);
-    if (FileExists(full)) {
-        snprintf(verBox[sys][i], sizeof(verBox[sys][i]), "%s", path);
-        verRaw[sys][i].boxartPath = verBox[sys][i];
-        return;
-    }
-    /* Local files often use the catalog/wiki slug (a subtitle, "the-…" article,
-     * "vs" for "versus"). Match this title against those names the same way
-     * a scrape matches Named_Boxarts. */
-    Version_ArtLoad(sys);
-    hit = verArtN ? Scrape_MatchLoose(title, verArt, verArtN) : NULL;
-    if (!hit) return;
-    snprintf(path, sizeof(path), "assets/images/systems/%s/%s", Version_SysId(sys), hit);
-    snprintf(full, sizeof(full), "%s/%s", GetBaseDirectory(), path);
-    if (!FileExists(full)) return;
-    snprintf(verBox[sys][i], sizeof(verBox[sys][i]), "%s", path);
-    verRaw[sys][i].boxartPath = verBox[sys][i];
-}
-
-static void Version_SetRom(int sys, int i, const char *rel)
-{
-    if (i < 0 || i >= MAX_GAMES || !rel) return;
-    snprintf(verRom[sys][i], sizeof(verRom[sys][i]), "%s", rel);
-    verRaw[sys][i].rom = verRom[sys][i];
-    Version_Touch(sys, i);
-}
-
-static int Version_AppendMednafen(int sys, const char *title, const char *romRel,
-                                 const char *patchRel, const char *folderKey,
-                                 const char *folderTitle)
-{
-    int i;
-    const char *mod = Version_MednafenMod(sys);
-    char stem[256];
-    if (sys < 0 || sys >= SYSTEM_COUNT || !mod || verRawN[sys] >= MAX_GAMES) return -1;
-    i = verRawN[sys]++;
-    if (i < 0 || i >= MAX_GAMES) { verRawN[sys] = MAX_GAMES; return -1; }
-    memset(&verRaw[sys][i], 0, sizeof(verRaw[sys][i]));
-    Version_Touch(sys, i);
-    snprintf(verTitle[sys][i], sizeof(verTitle[sys][i]), "%s", title ? title : "Unknown");
-    Version_SetRom(sys, i, romRel ? romRel : "");
-    verPatch[sys][i][0] = '\0';
-    if (patchRel && patchRel[0])
-        snprintf(verPatch[sys][i], sizeof(verPatch[sys][i]), "%s", patchRel);
-    Version_FileName(romRel ? romRel : "", stem, sizeof(stem));
-    snprintf(verState[sys][i], sizeof(verState[sys][i]),
-             "saves/%s/mednafen/states/%s", mod, stem[0] ? stem : "game");
-    verRaw[sys][i].title = verTitle[sys][i];
-    verRaw[sys][i].mednafen = mod;
-    verRaw[sys][i].dir = "mednafen/src";
-    verRaw[sys][i].binary = "./mednafen";
-    verRaw[sys][i].stateDir = verState[sys][i];
-    verRaw[sys][i].externalSlots = true;
-    verRaw[sys][i].orient = SLOT_ORIENT_INHERIT;
-    if (folderKey && folderKey[0])
-        snprintf(verFolderKey[sys][i], sizeof(verFolderKey[sys][i]), "%s", folderKey);
-    if (folderTitle && folderTitle[0])
-        snprintf(verFolderTitle[sys][i], sizeof(verFolderTitle[sys][i]), "%s", folderTitle);
-    Version_Touch(sys, i);
-    Version_GuessCover(sys, i, verTitle[sys][i]);
-    return i;
-}
-
-static void Version_ApplyFolderKey(int sys, int i, const char *key, const char *title)
-{
-    if (i < 0 || i >= MAX_GAMES) return;
-    if (key && key[0]) snprintf(verFolderKey[sys][i], sizeof(verFolderKey[sys][i]), "%s", key);
-    if (title && title[0]) snprintf(verFolderTitle[sys][i], sizeof(verFolderTitle[sys][i]), "%s", title);
-    Version_Touch(sys, i);
-}
-
-static void Version_FolderDisplay(int sys, const VersionScanItem *items, const int *idx, int n,
-                                 const char *folderName, char *dst, size_t dstN)
-{
-    VersionInfo v;
-    char common[VERSION_NAME] = "";
-    int ok = 1;
-    (void)sys;
-    dst[0] = '\0';
-    for (int k = 0; k < n; k++) {
-        const VersionScanItem *it = &items[idx[k]];
-        if (it->isPatch) continue;
-        Version_Parse(NULL, it->rel, Version_SysId(sys), NULL, NULL, &v);
-        if (!v.base[0]) { ok = 0; break; }
-        if (!common[0]) snprintf(common, sizeof(common), "%s", v.base);
-        else if (strcasecmp(common, v.base) != 0) { ok = 0; break; }
-    }
-    if (ok && common[0]) snprintf(dst, dstN, "%s", common);
-    else Version_PrettifyFolder(folderName, dst, dstN);
-}
-
-static void Version_ScanSystemRoms(int sys)
-{
-    const char *folder = Gs_RomFolder(Version_SysId(sys));
-    char abs[2112];
-    VersionScanItem *items;
-    int n, cap = MAX_GAMES;
-    unsigned char *used;
-    if (!folder) return;
-    snprintf(abs, sizeof(abs), "%s/%s/%s", GetBaseDirectory(), Gs_RomRoot(), folder);
-    items = (VersionScanItem *)calloc((size_t)cap, sizeof(*items));
-    if (!items) return;
-    n = Version_ScanDir(abs, folder, items, cap);
-    used = (unsigned char *)calloc((size_t)(n > 0 ? n : 1), 1);
-    if (!used) { free(items); return; }
-
-    /* Per-game folders first: one group, each ROM or patch is a version. */
-    for (int i = 0; i < n; i++) {
-        char key[VERSION_NAME], title[VERSION_NAME];
-        int idx[VERSION_MAX_MEMBERS], nn = 0, baseIdx = -1;
-        if (used[i] || !items[i].folder[0]) continue;
-        for (int j = i; j < n && nn < VERSION_MAX_MEMBERS; j++) {
-            if (used[j] || strcmp(items[j].folder, items[i].folder) != 0) continue;
-            idx[nn++] = j;
-            used[j] = 1;
-        }
-        Version_Copy(key, sizeof(key), "folder:");
-        Version_AppendText(key, sizeof(key), items[i].folder);
-        Version_FolderDisplay(sys, items, idx, nn, items[i].folder, title, sizeof(title));
-        for (int k = 0; k < nn; k++) {
-            const VersionScanItem *it = &items[idx[k]];
-            if (it->isPatch) continue;
-            int r = Version_RawByBasename(sys, it->name);
-            VersionInfo v;
-            memset(&v, 0, sizeof(v));
-            Version_Parse(NULL, it->rel, Version_SysId(sys), NULL, NULL, &v);
-            if (r < 0)
-                r = Version_RawByBaseTitle(sys, v.base[0] ? v.base : title);
-            if (r >= 0 && Version_CanAttachRom(sys, r)) {
-                if (Version_RomFileMissing(sys, r))
-                    Version_SetRom(sys, r, it->rel);
-                Version_ApplyFolderKey(sys, r, key, title);
-                if (!verRaw[sys][r].boxartPath || !verRaw[sys][r].boxartPath[0])
-                    Version_GuessCover(sys, r, verRaw[sys][r].title ? verRaw[sys][r].title : title);
-                if (baseIdx < 0) baseIdx = r;
-            } else if (Version_MednafenMod(sys)) {
-                const char *tn = v.base[0] ? v.base : title;
-                int ni;
-                if (r >= 0) Version_ApplyFolderKey(sys, r, key, title);
-                ni = Version_AppendMednafen(sys, tn, it->rel, NULL, key, title);
-                if (ni >= 0 && baseIdx < 0) baseIdx = ni;
-            }
-        }
-        if (baseIdx < 0) {
-            /* pick a previously attached folder member as the patch base */
-            for (int r = 0; r < verRawN[sys]; r++)
-                if (strcmp(verFolderKey[sys][r], key) == 0 && verRaw[sys][r].rom) {
-                    baseIdx = r; break;
-                }
-        }
-        for (int k = 0; k < nn; k++) {
-            const VersionScanItem *it = &items[idx[k]];
-            const char *baseRom;
-            VersionInfo v;
-            char labelTitle[256];
-            int sameStem = -1;
-            if (!it->isPatch) continue;
-            if (baseIdx < 0) continue;
-            baseRom = verRaw[sys][baseIdx].rom;
-            {
-                char pstem[256], rstem[256];
-                Version_FileStem(it->name, pstem, sizeof(pstem));
-                for (int r = 0; r < verRawN[sys]; r++) {
-                    if (strcmp(verFolderKey[sys][r], key) != 0 || !verRaw[sys][r].rom) continue;
-                    if (verPatch[sys][r][0]) continue;
-                    Version_FileStem(verRaw[sys][r].rom, rstem, sizeof(rstem));
-                    if (strcasecmp(pstem, rstem) == 0) { sameStem = r; break; }
-                }
-            }
-            if (sameStem >= 0) baseRom = verRaw[sys][sameStem].rom;
-            Version_Parse(NULL, it->rel, Version_SysId(sys), NULL, NULL, &v);
-            snprintf(labelTitle, sizeof(labelTitle), "%s", title[0] ? title : (v.base[0] ? v.base : it->name));
-            Version_AppendMednafen(sys, labelTitle, baseRom, it->rel, key, title);
-        }
-    }
-
-    /* Loose ROMs are single-version games. A same-title port keeps its
-     * launcher; the loose file becomes another version of that port. */
-    for (int i = 0; i < n; i++) {
-        VersionInfo v;
-        int r, exist;
-        if (used[i] || items[i].folder[0] || items[i].isPatch) continue;
-        r = Version_RawByBasename(sys, items[i].name);
-        if (r >= 0) {
-            if (Version_CanAttachRom(sys, r))
-                Version_SetRom(sys, r, items[i].rel);
-            continue;
-        }
-        Version_Parse(NULL, items[i].rel, Version_SysId(sys), NULL, NULL, &v);
-        exist = Version_RawByBaseTitle(sys, v.base[0] ? v.base : NULL);
-        if (exist >= 0 && Version_IsPort(sys, exist) && !Version_MednafenMod(sys))
-            continue;
-        if (Version_MednafenMod(sys)) {
-            const char *tn = v.base[0] ? v.base : items[i].name;
-            char pretty[VERSION_NAME];
-            Version_PrettifyFolder(tn, pretty, sizeof(pretty));
-            Version_AppendMednafen(sys, pretty[0] ? pretty : tn, items[i].rel, NULL, NULL, NULL);
-        }
-    }
-    free(used);
-    free(items);
-    Version_ArtFree();
-}
-
 static void Version_ImportOrigin(int sys)
 {
     if (!verOrigin[sys] || !verOriginN[sys]) return;
@@ -625,19 +244,12 @@ static void Version_ImportOrigin(int sys)
     while (verImported[sys] < n && verRawN[sys] < MAX_GAMES) {
         int src = verImported[sys]++;
         int i;
-        char fixed[256];
         if (!Version_EntryIsPort(&verOrigin[sys][src])) continue;
         i = verRawN[sys];
         verRaw[sys][i] = verOrigin[sys][src];
         Version_Touch(sys, i);
         verFolderKey[sys][i][0] = '\0';
         verFolderTitle[sys][i][0] = '\0';
-        verPatch[sys][i][0] = '\0';
-        if (verRaw[sys][i].rom && verRaw[sys][i].rom[0]) {
-            Version_RewriteRomPrefix(verRaw[sys][i].rom, fixed, sizeof(fixed));
-            if (strcmp(fixed, verRaw[sys][i].rom) != 0)
-                Version_SetRom(sys, i, fixed);
-        }
         verRawN[sys]++;
     }
 }
@@ -840,14 +452,13 @@ static void Version_SetSelText(int sys, const char *text)
 
 static void Version_SaveGroup(int sys, const VerGroup *g)
 {
-    char path[2112], dir[2048], leaf[256];
+    char path[2112], dir[2048];
     static char buf[MAX_GAMES * 200];
     VersionInfo v;
     const char *label;
     if (!g || g->sel < 0 || g->sel >= g->n || !verSrc[sys]) return;
     Version_ParseGame(sys, &verSrc[sys][g->raw[g->sel]], &v);
-    Version_FileName(verSrc[sys][g->raw[g->sel]].rom, leaf, sizeof(leaf));
-    label = leaf[0] ? leaf : (v.label[0] ? v.label : "Original");
+    label = v.label[0] ? v.label : "Original";
     if (Version_IsPort(sys, g->raw[g->sel])) label = VERSION_PORT_LABEL;   /* Play as: PC port */
     if (Version_SelSet(verSelText[sys], g->title, label, buf, sizeof(buf)) != 0) {
         fprintf(stderr, "NSO: versions list too long, not saved\n");
@@ -949,20 +560,11 @@ static const char *Version_SelLookup(int sys, const VerGroup *g)
 static int Version_SavedMember(int sys, const VerGroup *g, const char *saved,
                                const VersionInfo *info, const bool *play)
 {
-    int srcN = verSrcN[sys] ? *verSrcN[sys] : 0;
     if (!g || !saved || !saved[0] || !verSrc[sys]) return -1;
     if (strcmp(saved, VERSION_PORT_LABEL) == 0) {   /* the PC port, while it can play */
         for (int m = 0; m < g->n; m++)
             if (Version_IsPort(sys, g->raw[m]) && (!play || play[m])) return m;
         return -1;
-    }
-    for (int m = 0; m < g->n; m++) {
-        char leaf[256];
-        int r = g->raw[m];
-        if (play && !play[m]) continue;
-        if (r < 0 || r >= srcN) continue;
-        Version_FileName(verSrc[sys][r].rom, leaf, sizeof(leaf));
-        if (leaf[0] && strcmp(leaf, saved) == 0) return m;
     }
     for (int m = 0; m < g->n; m++) {
         if (play && !play[m]) continue;
@@ -1174,8 +776,6 @@ static void Version_Install(int sys)
         verImported[sys] = 0;
         verRawN[sys] = 0;
         Version_ImportOrigin(sys);
-        Version_ScanSystemRoms(sys);
-        Version_ApplyCatalog(sys);
         verSrc[sys] = verRaw[sys];
         verSrcN[sys] = &verRawN[sys];
         Version_LoadSel(sys);
@@ -1215,29 +815,6 @@ static void Version_LabelAt(int sys, const char *title, char *dst, size_t n, int
     Version_FormatDisplay(verGrp[sys][gi].title, &v, dst, n);
 }
 
-/* A group with a PC port: the Version row reads "Play as: PC port / Emulated" (the emulated
- * versions keep their region / patch label when there are several). False for other groups. */
-static bool Version_PlayAs(int sys, const char *title, char *dst, size_t n)
-{
-    int gi, roms = 0, srcN;
-    VerGroup *g;
-    VersionInfo v;
-    if (sys < 0 || sys >= SYSTEM_COUNT || !dst || n == 0) return false;
-    gi = Version_GroupByTitle(sys, title);
-    srcN = verSrcN[sys] ? *verSrcN[sys] : 0;
-    if (gi < 0 || !verSrc[sys]) return false;
-    g = &verGrp[sys][gi];
-    if (!Version_GroupHasPort(sys, g) || g->sel < 0 || g->sel >= g->n) return false;
-    for (int m = 0; m < g->n; m++) if (!Version_IsPort(sys, g->raw[m])) roms++;
-    int r = g->raw[g->sel];
-    if (r < 0 || r >= srcN) return false;
-    if (Version_IsPort(sys, r)) { snprintf(dst, n, "%s", T(S_DET_PCPORT)); return true; }
-    Version_ParseGame(sys, &verSrc[sys][r], &v);
-    if (roms > 1 && v.label[0]) snprintf(dst, n, "%s · %.100s", T(S_DET_EMULATED), v.label);
-    else snprintf(dst, n, "%s", T(S_DET_EMULATED));
-    return true;
-}
-
 static void Cover_Replace(int gameIdx);
 
 static bool Version_Cycle(int sys, int gameIdx, int delta)
@@ -1265,44 +842,6 @@ static bool Version_Cycle(int sys, int gameIdx, int delta)
     Version_SaveGroup(sys, g);
     Cover_Replace(gameIdx);
     return true;
-}
-
-static const char *Version_PatchOf(int sys, const GameEntry *live)
-{
-    int gi, r, srcN;
-    if (sys < 0 || sys >= SYSTEM_COUNT || !live) return NULL;
-    gi = Version_GroupByTitle(sys, live->title);
-    if (gi < 0) return NULL;
-    srcN = verSrcN[sys] ? *verSrcN[sys] : 0;
-    r = verGrp[sys][gi].raw[verGrp[sys][gi].sel];
-    if (r < 0 || r >= srcN) return NULL;
-    return verPatch[sys][r][0] ? verPatch[sys][r] : NULL;
-}
-
-/* useRel is NSO-relative (already remapped). Returns an NSO-relative ROM to
- * pass to GetDataPath: the original, or a temp soft-patched copy. */
-static const char *Version_LaunchRom(int sys, const GameEntry *game, const char *useRel,
-                                     char *scratchRel, size_t n)
-{
-    const char *patch = Version_PatchOf(sys, game);
-    char baseAbs[2112], patchAbs[2112], destDir[2112], outAbs[2112];
-    const char *root;
-    size_t rootN;
-    if (!useRel || !useRel[0] || !patch || !patch[0] || !scratchRel || n == 0)
-        return useRel;
-    root = GetBaseDirectory();
-    rootN = root ? strlen(root) : 0;
-    snprintf(baseAbs, sizeof(baseAbs), "%s/%s", root, useRel);
-    if (patch[0] == '/') snprintf(patchAbs, sizeof(patchAbs), "%s", patch);
-    else snprintf(patchAbs, sizeof(patchAbs), "%s/%s", root, patch);
-    snprintf(destDir, sizeof(destDir), "%s/saves/tmp/patch/%s", root, Version_SysId(sys));
-    if (Version_PreparePatchedRom(baseAbs, patchAbs, destDir, outAbs, sizeof(outAbs)) != 0)
-        return useRel;
-    if (rootN && strncmp(outAbs, root, rootN) == 0 && outAbs[rootN] == '/') {
-        snprintf(scratchRel, n, "%s", outAbs + rootN + 1);
-        return scratchRel;
-    }
-    return useRel;
 }
 
 #endif /* NSO_VERSION_UI_H */

@@ -28,7 +28,7 @@ Texture2D GetBoxart(int gameIdx) {
     if (gameBoxarts[gameIdx].id != 0) {
         char now[COVER_KEY_MAX];
         const GameEntry *g = &ActiveGames()[gameIdx];
-        Covers_Key(g->title, g->boxartPath, g->rom, now, sizeof(now));
+        Covers_Key(g->title, g->boxartPath, now, sizeof(now));
         if (coverSlotKey[gameIdx][0] && strcmp(coverSlotKey[gameIdx], now) != 0) {
             UnloadBoxart(gameIdx);
         } else {
@@ -50,7 +50,7 @@ Texture2D GetBoxart(int gameIdx) {
     {
         char mk[COVER_KEY_MAX];
         const GameEntry *mg = &ActiveGames()[gameIdx];
-        Covers_Key(mg->title, mg->boxartPath, mg->rom, mk, sizeof(mk));
+        Covers_Key(mg->title, mg->boxartPath, mk, sizeof(mk));
         if (boxartMissKey[gameIdx][0] && strcmp(boxartMissKey[gameIdx], mk) == 0)
             return (Texture2D){0};
         img = LoadBoxartImage(GetDataPath(rel));
@@ -446,7 +446,7 @@ static bool CoverLoader_Poll(void) {
             dest = -1;
             for (j = 0; j < n; j++) {
                 const GameEntry *g = &ActiveGames()[j];
-                Covers_Key(g->title, g->boxartPath, g->rom, now, sizeof(now));
+                Covers_Key(g->title, g->boxartPath, now, sizeof(now));
                 if (coverLoader.keys[i][0] && strcmp(now, coverLoader.keys[i]) == 0) {
                     dest = j;
                     break;

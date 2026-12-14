@@ -374,11 +374,6 @@ static int Ctl_PadOfPlayer(int player) {
     return -1;
 }
 
-static int Ctl_DevOfPlayer(int player) {
-    int p = Ctl_PadOfPlayer(player);
-    return p >= 0 ? ctlPadDev[p] : -1;
-}
-
 static int Ctl_TypeOfPad(int gp) {
     return Ctl_IsPad(gp) ? Ctl_TypeOfDev(ctlPadDev[gp]) : CTRL_TYPE_GENERIC;
 }
@@ -461,12 +456,6 @@ static void Ctl_EmbedPads(int pads[4]) {
     Ctl_PlayerPads(pads);
 }
 
-/* Words appended at words[n] / buf + *used; the new count. */
-static int Ctl_Append(int n, int k, char **words, char *buf, size_t *used) {
-    if (k > 0) *used = (size_t)(words[n + k - 1] + strlen(words[n + k - 1]) + 1 - buf);
-    return n + (k > 0 ? k : 0);
-}
-
 typedef struct { const CtrlCaps *caps; const char *taught; } CtlRawCtx;
 
 static bool Ctl_RawOf(void *ctx, const char *sdl, bool onlyTaught, int *kind, int *idx) {
@@ -506,24 +495,6 @@ static const PadSysMap *Ctl_GameMap(const PadSys *sys, const PadSysMap *map) {
     int d = Ctl_MainDev();
     if (d >= 0 && Ctl_TaughtOf(d)[0] && Ctl_LiveMap(sys, map, d, false, &live)) return &live;
     return map->custom ? map : NULL;
-}
-
-/* Mednafen NES / SNES: player 1's map on port 1 (keyboard and pad), the same map on ports 2-4
- * for the other players' pads (pad only). No order saved: port 1 only, on the main pad. */
-static int Ctl_MednafenWords(const PadSys *sys, const PadSysMap *map, char *buf, size_t cap, char **words, int max) {
-    int n = 0;
-    size_t used = 0;
-    Ctl_Rescan();
-    for (int p = 1; p <= 4; p++) {
-        PadSysMap live;
-        int d = p == 1 && !ctlOrderSaved ? Ctl_MainDev() : Ctl_DevOfPlayer(p);
-        if (p > 1 && (!ctlOrderSaved || d < 0)) continue;
-        if (!Ctl_LiveMap(sys, map, d, p > 1, &live)) continue;
-        if (p > 1) for (int i = 0; i < PAD_MAX_BTN; i++) live.b[i].key = 0;
-        n = Ctl_Append(n, PadMap_MednafenWordsPort(sys, &live, p, buf + used, cap - used, words + n, max - n),
-                       words, buf, &used);
-    }
-    return n;
 }
 
 /* ---- screen state ---- */

@@ -75,88 +75,6 @@ static void ScrapeMenu_Finish(void)
 }
 
 
-/* Absolute path of a game's ROM file on disk; 0 when there is none. */
-static int ScrapeMenu_RomPath(const GameEntry *g, char *dst, size_t n)
-{
-    if (!g || !g->rom || !g->rom[0]) return 0;
-    snprintf(dst, n, "%s/%s", GetBaseDirectory(), g->rom);
-    if (FileExists(dst) && !DirectoryExists(dst)) return 1;
-    if (strncmp(g->rom, "repos/roms/", 11) == 0) {
-        snprintf(dst, n, "%s/%s/%s", GetBaseDirectory(), Gs_RomRoot(), g->rom + 11);
-        if (FileExists(dst) && !DirectoryExists(dst)) return 1;
-    }
-    return 0;
-}
-
-/* No-Intro / Redump name of the shown system's game gi, from its ROM content
- * (hashed once per scrape). NULL when unknown. */
-static const char *ScrapeMenu_IdName(int gi)
-{
-    if (gi < 0 || gi >= MAX_GAMES || gi >= ActiveGameTotal() || scrape.db.n <= 0
-        || strcmp(scrape.dbId, ActiveSystem()->platform->id) != 0)
-        return NULL;
-    if (scrape.idState[gi] == 0) {
-        char rom[2400];
-        const char *id = NULL;
-        if (ScrapeMenu_RomPath(&ActiveGames()[gi], rom, sizeof(rom)))
-            id = RomId_Identify(&scrape.db, scrape.dbId, rom);
-        scrape.idState[gi] = id ? 2 : 1;
-        if (id) snprintf(scrape.idName[gi], sizeof(scrape.idName[gi]), "%s", id);
-    }
-    return scrape.idState[gi] == 2 ? scrape.idName[gi] : NULL;
-}
-
-static void ScrapeMenu_DbPath(char *dst, size_t n)
-{
-    snprintf(dst, n, "%s/romid-%s.txt", GetDataPath("assets/cache"), scrape.id);
-}
-
-/* The DAT is fetched once per system and kept as a compact key list in
- * assets/cache. True = a download is running (SCRAPE_ROMDB). */
-static bool ScrapeMenu_StartDb(void)
-{
-    char path[2304], url[1024];
-    if (scrape.db.n > 0 && strcmp(scrape.dbId, scrape.id) == 0) return false;
-    RomId_Free(&scrape.db);
-    scrape.dbId[0] = '\0';
-    ScrapeMenu_DbPath(path, sizeof(path));
-    if (RomId_LoadCache(path, &scrape.db) == 0) {
-        snprintf(scrape.dbId, sizeof(scrape.dbId), "%s", scrape.id);
-        return false;
-    }
-    if (RomId_DatUrl(url, sizeof(url), scrape.id) != 0) return false;
-    MakeDirectory(GetDataPath("assets"));
-    MakeDirectory(GetDataPath("assets/cache"));
-    snprintf(path + strlen(path), sizeof(path) - strlen(path), ".part");
-    if (!ScrapeMenu_SpawnCurl(url, path)) {
-        scrape.part[0] = '\0';
-        return false;
-    }
-    scrape.phase = SCRAPE_ROMDB;
-    Msg_Set(&scrape.msg, S_SCRAPE_STEP_INDEX, 0, NULL);
-    return true;
-}
-
-static void ScrapeMenu_DbDone(int code)
-{
-    char *text = code == 0 ? LoadFileText(scrape.part) : NULL;
-    if (text) {
-        RomIdDb db;
-        char path[2304];
-        if (RomId_ParseDat(text, scrape.id, &db) == 0 && db.n > 0) {
-            ScrapeMenu_DbPath(path, sizeof(path));
-            if (RomId_SaveCache(&db, path) != 0) fprintf(stderr, "NSO: cannot save %s\n", path);
-            scrape.db = db;
-            snprintf(scrape.dbId, sizeof(scrape.dbId), "%s", scrape.id);
-        } else {
-            RomId_Free(&db);
-        }
-        UnloadFileText(text);
-    }
-    if (scrape.part[0] != '\0') FileRemove(scrape.part);
-    scrape.part[0] = '\0';
-}
-
 /* Release year + month of the shown system's games that have no date yet,
  * from libretro-database's metadat (one curl, two files). False = nothing to do. */
 static bool ScrapeMenu_StartDates(void)
@@ -301,20 +219,9 @@ static bool ScrapeMenu_Item(GameEntry *games, const char **title, const char **r
     game = &games[scrape.game];
     *title = game->title ? game->title : "";
     *rel = game->boxartPath;
-    *catalog = ScrapeMenu_CatalogTitle(game);
+    *catalog = NULL;
     if (scrape.onlyOn && (scrape.game >= MAX_GAMES || !scrape.only[scrape.game])) return false;
-    if (!*rel || (*rel)[0] == '\0') {
-        /* No cover path yet: a ROM on disk gets the slug path the
-         * startup cover guess finds again. */
-        char rom[2400];
-        if (scrape.game >= MAX_GAMES || !ScrapeMenu_RomPath(game, rom, sizeof(rom))) return false;
-        RomId_DestPath(scrape.id, *title, scrape.derived[scrape.game],
-                       sizeof(scrape.derived[scrape.game]));
-        if (scrape.derived[scrape.game][0])
-            Version_SetBoxart(currentSystem, game, scrape.derived[scrape.game]);
-        *rel = game->boxartPath;
-    }
-    return true;
+    return *rel && (*rel)[0];
 }
 
 /* The Named_Boxarts file for the title: the exact name from Select games when the index has it, else the
@@ -333,10 +240,7 @@ static const char *ScrapeMenu_FileFor(const char *title, const char *alias, cons
         }
     }
     if (!file) {
-        /* The ROM's DAT name is the box-art filename; title rules only
-         * for ROMs the DAT does not know. */
-        const char *idName = scrape.listCount > 0 ? NULL : ScrapeMenu_IdName(scrape.game);
-        file = RomId_PickCover(idName, title, catalog, (const char **)scrape.names,
+        file = RomId_PickCover(NULL, title, catalog, (const char **)scrape.names,
                                scrape.nameCount, byId);
         if (!file && alias)
             file = Scrape_MatchLooseCatalog(alias, catalog, (const char **)scrape.names, scrape.nameCount);
@@ -514,16 +418,6 @@ static int ScrapeMenu_ListRoms(int *dst, int max)
     cap = total < MAX_GAMES ? total : MAX_GAMES;
     for (i = 0; i < cap; i++) {
         titles[i] = games[i].title ? games[i].title : "";
-        if (games[i].rom && games[i].rom[0]) {
-            char path[2400];
-            snprintf(path, sizeof(path), "%s/%s", GetBaseDirectory(), games[i].rom);
-            if (FileExists(path) && !DirectoryExists(path)) has[i] = 1;
-            else if (strncmp(games[i].rom, "repos/roms/", 11) == 0) {
-                snprintf(path, sizeof(path), "%s/%s/%s", GetBaseDirectory(),
-                         Gs_RomRoot(), games[i].rom + 11);
-                if (FileExists(path) && !DirectoryExists(path)) has[i] = 1;
-            }
-        }
     }
     folder = ScrapeMenu_RomFolder();
     if (folder) {
@@ -532,25 +426,13 @@ static int ScrapeMenu_ListRoms(int *dst, int max)
         if (items) {
             nscan = Version_ScanDir(dir, folder, items, MAX_GAMES);
             for (j = 0; j < nscan; j++) {
-                const char *rel, *name;
+                const char *name;
                 if (items[j].isPatch) continue;
-                rel = items[j].rel;
                 name = items[j].name;
                 if (nfiles < SCRAPE_ROM_FILES) {
                     Gs_RomBase(name, baseBuf[nfiles], sizeof(baseBuf[0]));
                     bases[nfiles] = baseBuf[nfiles];
                     nfiles++;
-                }
-                for (i = 0; i < cap; i++) {
-                    const char *bn;
-                    if (has[i]) continue;
-                    if (games[i].rom && games[i].rom[0] && strcmp(games[i].rom, rel) == 0) {
-                        has[i] = 1;
-                        continue;
-                    }
-                    if (!games[i].rom || !games[i].rom[0] || !name || !name[0]) continue;
-                    bn = GetFileName(games[i].rom);
-                    if (bn && strcmp(bn, name) == 0) has[i] = 1;
                 }
             }
             if (nfiles > 0) {
@@ -709,11 +591,7 @@ static void ScrapeMenu_Start(int replace)
             const char *rel = scrape.listCount > 0 ? scrape.listDest[i] : ActiveGames()[i].boxartPath;
             char path[2304];
             if (scrape.listCount == 0 && scrape.onlyOn && (i >= MAX_GAMES || !scrape.only[i])) continue;
-            if (!rel || rel[0] == '\0') {
-                if (scrape.listCount == 0 && ScrapeMenu_RomPath(&ActiveGames()[i], path, sizeof(path)))
-                    need = 1;   /* a ROM with no cover path yet */
-                continue;
-            }
+            if (!rel || rel[0] == '\0') continue;
             if (strlen(rel) >= 1024) continue;
             snprintf(path, sizeof(path), "%s/%s", GetBaseDirectory(), rel);
             if (!FileExists(path) || !Scrape_LooksLikeImage(path)) need = 1;
@@ -725,8 +603,6 @@ static void ScrapeMenu_Start(int replace)
     scrape.cancel = false;
     scrape.busy = true;
     scrape.indexNext = replace || need;   /* dates first (own files), then the covers */
-    memset(scrape.idState, 0, sizeof scrape.idState);
-    if ((scrape.indexNext || SortPanel_DatesMissing() > 0) && ScrapeMenu_StartDb()) return;
     ScrapeMenu_AfterDb();
 }
 
@@ -809,7 +685,7 @@ static int CoverReveal_Sys(void)
 
 static void CoverReveal_KeyOf(const GameEntry *g, char *dst, size_t n)
 {
-    Covers_Key(g ? g->title : NULL, g ? g->boxartPath : NULL, g ? g->rom : NULL,
+    Covers_Key(g ? g->title : NULL, g ? g->boxartPath : NULL,
                dst, n);
 }
 
@@ -1087,12 +963,6 @@ static void ScrapeMenu_Poll(void)
         return;
     }
     if (!NsoProcOk(scrape.proc) || !NsoSpawnExited(&scrape.proc, &code)) return;
-
-    if (scrape.phase == SCRAPE_ROMDB) {
-        ScrapeMenu_DbDone(code);
-        ScrapeMenu_AfterDb();
-        return;
-    }
 
     if (scrape.phase == SCRAPE_INDEX) { ScrapeMenu_IndexDone(code); return; }
 

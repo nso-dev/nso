@@ -53,7 +53,6 @@ const char *Scrape_Playlist(const char *id)
     if (strcmp(id, "snes") == 0) return "Nintendo - Super Nintendo Entertainment System";
     if (strcmp(id, "n64") == 0) return "Nintendo - Nintendo 64";
     if (strcmp(id, "gamecube") == 0) return "Nintendo - GameCube";
-    if (strcmp(id, "megadrive") == 0) return "Sega - Mega Drive - Genesis";
     return NULL;
 }
 

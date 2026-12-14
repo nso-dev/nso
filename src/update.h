@@ -322,7 +322,7 @@ static inline int Update_ParseInfo(const char *json, UpdateInfo *u, int allowAny
             u->size = v;
         }
     }
-    /* The package is NSO itself (nso + its bundled Mednafen): the running binary is replaced, so a
+    /* The package is NSO itself (nso): the running binary is replaced, so a
      * restart is always needed to finish. */
     u->restart = 1;
     return 1;

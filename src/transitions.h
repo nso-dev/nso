@@ -156,8 +156,6 @@ static void GameEnter_StartGame(void)
         gameEnterFailed = true;
         currentState = MOSAIC;
         Embed_ExitOverlayDestroy();
-        if (launched->mednafen && launched->mednafen[0] && !NsoBundledMednafen())
-            LaunchMsg_Show(S_NO_MEDNAFEN);
     }
 }
 

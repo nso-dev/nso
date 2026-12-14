@@ -43,12 +43,11 @@
 #define PADUI_BLINK_HZ 3.0
 #define PADUI_HOLD_SEC 0.9         /* every hold on this screen: B back, A remap, ZR reset, skip a prompt */
 
-static NesPadMap nesPad, snesPad, n64Pad, gcPad, mdPad;    /* the map of each system (padmap.h) */
+static NesPadMap nesPad, snesPad, n64Pad, gcPad;    /* the map of each system (padmap.h) */
 /* The running NES game's map (Suspend Menu > Controller): its own nes.game.<slug>.map.* keys, else a copy of
  * nesPad. gamePadPrefix "" = the running game has none (gamelaunch.h Pad_GameBegin). */
 static PadSysMap gamePad;
 static char gamePadPrefix[192];
-static bool gamePadTurbo;   /* the running game is a Mednafen one: its A and B can fire rapidly (Y) */
 static const char *padPrefix = NULL;   /* the open screen's config prefix: NULL = the system's map */
 static const PadSys *padSys = &PADSYS_NES;   /* the system whose screen is open */
 static PadSysMap *padMapP = &nesPad;
@@ -87,7 +86,6 @@ static void Pad_LoadMaps(void) {
     PadMap_Load(&PADSYS_SNES, &snesPad, text);
     PadMap_Load(&PADSYS_N64, &n64Pad, text);
     PadMap_Load(&PADSYS_GC, &gcPad, text);
-    PadMap_Load(&PADSYS_MD, &mdPad, text);
     free(text);
 }
 
@@ -146,9 +144,9 @@ static void PadUi_Close(void) {
 }
 
 /* Entering the screen shows the live controller; "Map Controls" starts the mapping. */
-static void PadUi_Select(int kind) {   /* the system of a screen: 0 NES, 1 SNES, 2 N64, 3 GameCube, 4 Mega Drive */
-    static const PadSys *const systems[] = { &PADSYS_NES, &PADSYS_SNES, &PADSYS_N64, &PADSYS_GC, &PADSYS_MD };
-    PadSysMap *const maps[] = { &nesPad, &snesPad, &n64Pad, &gcPad, &mdPad };
+static void PadUi_Select(int kind) {   /* the system of a screen: 0 NES, 1 SNES, 2 N64, 3 GameCube */
+    static const PadSys *const systems[] = { &PADSYS_NES, &PADSYS_SNES, &PADSYS_N64, &PADSYS_GC };
+    PadSysMap *const maps[] = { &nesPad, &snesPad, &n64Pad, &gcPad };
     if (kind < 0 || kind >= (int)(sizeof(maps) / sizeof(maps[0]))) kind = 0;
     padSys = systems[kind];
     padMapP = maps[kind];
@@ -443,7 +441,7 @@ static void PadUi_Input(bool up, bool down, bool ok, bool back, bool left) {
 static const char *PadUi_BarText(void) {
     if (!padOpen) return NULL;
     if (padPrefix) {   /* a game's map (padgame_ui.h) */
-        bool turbo = gamePadTurbo && (padFocus == NES_BTN_A || padFocus == NES_BTN_B);
+        bool turbo = padFocus == NES_BTN_A || padFocus == NES_BTN_B;
         return padListen ? T(S_PC_BAR_MAP) : T(turbo ? S_PG_BAR_TURBO : S_PG_BAR);
     }
     return padListen ? T(S_PC_BAR_MAP) : T(S_PC_BAR);
@@ -1158,8 +1156,8 @@ static const Vector2 gcUnderR[58] = {
 };
 
 
-static Texture2D gcLinesTex, mdLinesTex;
-static bool gcLinesTried, mdLinesTried;
+static Texture2D gcLinesTex;
+static bool gcLinesTried;
 
 /* Load a line-art picture once (white on transparent) with mipmaps, so it stays crisp at any size. */
 static void PadUi_LoadLines(Texture2D *tex, bool *tried, const char *path) {
@@ -1260,41 +1258,6 @@ static void DrawGamecubeController(float x, float y, float w, const bool lit[PAD
     }
 }
 
-/* ---- Mega Drive ---- */
-
-/* The six-button pad: its line art (white on transparent, 1121 x 616) is drawn as a texture into the box (x, y its
- * top-left, w its width); lit buttons are filled white over it at their places in the picture. */
-#define PADMD_W 1121.0f
-#define PADMD_H 616.0f
-
-static void DrawMegaDriveController(float x, float y, float w, const bool lit[PAD_MAX_BTN], Color c) {
-    const float s = w / PADMD_W;
-    /* Picture units: each face button's centre and inner radius, the D-pad's centre and the half length and
-     * half width of its arms (the line itself is 8 wide, so fills reach 4 past the inner edge). */
-    static const struct { int btn; float x, y, r; } face[6] = {
-        { MD_BTN_A, 749.8f, 384.0f, 42.7f }, { MD_BTN_B, 859.0f, 336.7f, 42.7f }, { MD_BTN_C, 973.5f, 302.3f, 42.2f },
-        { MD_BTN_X, 717.6f, 279.8f, 36.9f }, { MD_BTN_Y, 814.3f, 231.0f, 37.3f }, { MD_BTN_Z, 913.9f, 202.8f, 35.0f } };
-    const float dx = 289.0f, dy = 306.5f, len = 106.0f, hw = 28.5f;
-    const Rectangle arm[4] = {   /* Up, Down, Left, Right */
-        { dx - hw, dy - len, 2 * hw, len - hw }, { dx - hw, dy + hw, 2 * hw, len - hw },
-        { dx - len, dy - hw, len - hw, 2 * hw }, { dx + hw, dy - hw, len - hw, 2 * hw } };
-
-    PadUi_LoadLines(&mdLinesTex, &mdLinesTried, "assets/images/ui/megadrive-lines.png");
-    if (mdLinesTex.id)
-        DrawTexturePro(mdLinesTex, (Rectangle){ 0, 0, (float)mdLinesTex.width, (float)mdLinesTex.height },
-                       (Rectangle){ x, y, w, w * (PADMD_H / PADMD_W) }, (Vector2){ 0, 0 }, 0.0f, c);
-
-    for (int i = 0; i < 4; i++)
-        if (lit[MD_BTN_UP + i])
-            DrawRectangleRec((Rectangle){ x + arm[i].x * s, y + arm[i].y * s, arm[i].width * s, arm[i].height * s }, c);
-    for (int i = 0; i < 6; i++)
-        if (lit[face[i].btn]) DrawCircleV((Vector2){ x + face[i].x * s, y + face[i].y * s }, (face[i].r + 4.0f) * s, c);
-    if (lit[MD_BTN_START])   /* the pill (98 x 29 inside) */
-        DrawRectangleRounded((Rectangle){ x + 507.0f * s, y + 253.0f * s, 106.0f * s, 37.0f * s }, 1.0f, 24, c);
-    if (lit[MD_BTN_MODE])   /* the picture has no Mode button: a pill in the top cap's right half */
-        DrawRectangleRounded((Rectangle){ x + 585.0f * s, y + 30.0f * s, 105.0f * s, 22.0f * s }, 1.0f, 24, c);
-}
-
 /* The prompt's name of the step-th button of the open system. */
 static StrId PadUi_Label(int step) {
     static const StrId nes[NES_BTN_COUNT] = { S_PC_UP, S_PC_DOWN, S_PC_LEFT, S_PC_RIGHT, S_PC_SELECT, S_PC_START, S_PC_B, S_PC_A };
@@ -1307,9 +1270,7 @@ static StrId PadUi_Label(int step) {
                                             S_PC_ST_LEFT, S_PC_ST_RIGHT, S_PC_START, S_PC_A, S_PC_B, S_PC_X, S_PC_Y, S_PC_Z,
                                             S_PC_L, S_PC_R, S_PC_L_ANALOG, S_PC_R_ANALOG,
                                             S_PC_CS_UP, S_PC_CS_DOWN, S_PC_CS_LEFT, S_PC_CS_RIGHT };
-    static const StrId md[MD_BTN_COUNT] = { S_PC_UP, S_PC_DOWN, S_PC_LEFT, S_PC_RIGHT, S_PC_A, S_PC_B, S_PC_C,
-                                            S_PC_X, S_PC_Y, S_PC_Z, S_PC_START, S_PC_MODE };
-    return padSys == &PADSYS_GC ? gc[step] : padSys == &PADSYS_N64 ? n64[step] : padSys == &PADSYS_MD ? md[step]
+    return padSys == &PADSYS_GC ? gc[step] : padSys == &PADSYS_N64 ? n64[step]
          : padSys == &PADSYS_SNES ? snes[step] : nes[step];
 }
 
@@ -1326,8 +1287,6 @@ static bool padLit[PAD_MAX_BTN];
 static void PadUi_Unload(void) {
     if (gcLinesTex.id) { UnloadTexture(gcLinesTex); gcLinesTex = (Texture2D){ 0 }; }
     gcLinesTried = false;
-    if (mdLinesTex.id) { UnloadTexture(mdLinesTex); mdLinesTex = (Texture2D){ 0 }; }
-    mdLinesTried = false;
     if (padRT.id) { UnloadRenderTexture(padRT); padRT = (RenderTexture2D){ 0 }; }
     padRTW = 0;
     padRTH = 0;
@@ -1342,7 +1301,6 @@ static void PadUi_Geom(float *bw, float *boxH, float *bx, float *cy) {
     if (padSys == &PADSYS_N64) *boxH = PADN64_H * *bw / PADN64_W;
     else if (padSys == &PADSYS_SNES) *boxH = PADSNES_H * *bw / PADSNES_W;
     else if (padSys == &PADSYS_GC) *boxH = PADGC_H * *bw / PADGC_W;
-    else if (padSys == &PADSYS_MD) *boxH = PADMD_H * *bw / PADMD_W;
     else *boxH = 149.0f * *bw / 340.0f;
     *bx = sw * 0.485f + (full - *bw) * 0.5f;
     *cy = sh * PADUI_PAGE_Y + sh * 0.5f;   /* the controller sits in the middle of the page */
@@ -1365,7 +1323,7 @@ static void PadUi_Prepare(void) {
     /* Only a button's own bindings light it. The controls that hold to remap / go back (the pad's A / B,
      * the A / B keys) are NSO's, not the game's: with a remapped pad they are other buttons' controls. */
     for (int i = 0; i < PAD_MAX_BTN; i++) if (padLit[i]) key |= 1u << i;
-    key |= (unsigned)(padSys == &PADSYS_MD ? 4 : padSys == &PADSYS_GC ? 3 : padSys == &PADSYS_N64 ? 2 : snes ? 1 : 0) << 24;
+    key |= (unsigned)(padSys == &PADSYS_GC ? 3 : padSys == &PADSYS_N64 ? 2 : snes ? 1 : 0) << 24;
     W = (int)ceilf(bw) + 2 * (int)PADUI_MARGIN;
     H = (int)ceilf(boxH) + 2 * (int)PADUI_MARGIN;
     if (!padRT.id || W != padRTW || H != padRTH) {
@@ -1384,7 +1342,6 @@ static void PadUi_Prepare(void) {
                           fmaxf(1.5f, 1.3f * (float)GetScreenWidth() * 0.387f * PADUI_SS / 340.0f), padLit, WHITE);
     else if (padSys == &PADSYS_GC)
         DrawGamecubeController(PADUI_MARGIN * PADUI_SS, PADUI_MARGIN * PADUI_SS, bw * PADUI_SS, padLit, WHITE);
-    else if (padSys == &PADSYS_MD) DrawMegaDriveController(PADUI_MARGIN * PADUI_SS, PADUI_MARGIN * PADUI_SS, bw * PADUI_SS, padLit, WHITE);
     else if (snes) DrawSnesController(PADUI_MARGIN * PADUI_SS, PADUI_MARGIN * PADUI_SS, bw * PADUI_SS, padLit, WHITE);
     else {   /* the NES body's top-left is the reference (71, 166), the origin (70, 165) */
         float sc = bw * PADUI_SS / 340.0f;
@@ -1402,7 +1359,7 @@ static void PadUi_Draw(Font font, Color bg) {
     (void)bg;
     PadUi_Geom(&bw, &boxH, &bx, &cy);
     DrawFitText(font, T(padSys == &PADSYS_GC ? S_PC_ENTRY_GC : padSys == &PADSYS_N64 ? S_PC_ENTRY_N64
-                         : padSys == &PADSYS_MD ? S_PC_ENTRY_MD : padSys == &PADSYS_SNES ? S_PC_ENTRY_SNES : S_PC_ENTRY),
+                         : padSys == &PADSYS_SNES ? S_PC_ENTRY_SNES : S_PC_ENTRY),
                 (Vector2){ hx, oy + sh * 0.092f }, (float)font.baseSize * 0.85f, sw - hx, WHITE);
     if (padRT.id) {
         float ts = (float)padRT.texture.width, th = (float)padRT.texture.height;

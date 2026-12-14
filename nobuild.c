@@ -33,15 +33,6 @@ static void run(Cstr_Array args)
     cmd_run_sync(command);
 }
 
-static void run_in(Cstr directory, Cmd command)
-{
-    Cstr old_directory = GETCWD();
-    SETCWD(directory);
-    INFO("CMD: %s (in %s)", cmd_show(command), directory);
-    cmd_run_sync(command);
-    SETCWD(old_directory);
-}
-
 static void enter_source_dir(void)
 {
     char path[PATH_MAX];
@@ -52,11 +43,6 @@ static void enter_source_dir(void)
     if (!slash) return;
     *slash = '\0';
     SETCWD(path);
-}
-
-static int is_executable(Cstr path)
-{
-    return PATH_EXISTS(path) && access(path, X_OK) == 0;
 }
 
 static Cstr path_basename(Cstr path)
@@ -206,12 +192,12 @@ static void build_assets_pack(void)
     static const Cstr assets[] = {
         "assets/fonts/NotoSansCJKkr-Regular.otf", "assets/fonts/SymbolsNerdFont-Regular.ttf",
         "assets/fonts/LICENSE-NotoSansCJK.txt", "assets/fonts/LICENSE-NerdFonts.txt",
-        "assets/images/ui/download.png", "assets/images/ui/gamecube-lines.png", "assets/images/ui/megadrive-lines.png", "assets/images/ui/gear.png",
+        "assets/images/ui/download.png", "assets/images/ui/gamecube-lines.png", "assets/images/ui/gear.png",
         "assets/images/ui/gear1.png", "assets/images/ui/pad-gamecube.png", "assets/images/ui/pad-n64.png",
         "assets/images/ui/pad-nes.png", "assets/images/ui/pad-snes.png", "assets/images/systems/nes/nes.png",
         "assets/images/systems/snes/snes.png", "assets/images/systems/n64/n64.png",
-        "assets/images/systems/gamecube/gamecube.png", "assets/images/systems/megadrive/megadrive.png",
-        "assets/data/snes-titles.txt", "assets/data/gamecube-titles.txt", "assets/data/megadrive-titles.txt",
+        "assets/images/systems/gamecube/gamecube.png",
+        "assets/data/snes-titles.txt", "assets/data/gamecube-titles.txt",
         "assets/sounds/navigate.ogg", "assets/sounds/click.ogg",
         "assets/sounds/coin.ogg", "assets/sounds/audio.ogg", "assets/sounds/snes_open.wav",
         "assets/sounds/nes_open.wav", "assets/sounds/game_open.ogg", "assets/sounds/rewind_open.ogg",
@@ -370,48 +356,6 @@ static void build_norumble(int release)
     }
 }
 
-static void build_mednafen(void)
-{
-    if (!PATH_EXISTS("mednafen/configure")) {
-        if (is_executable("build-release/mednafen")) return;
-        PANIC("Mednafen source missing. Put the prepared checkout at ./mednafen or provide build-release/mednafen");
-    }
-    Cstr_Array configure_args = cstr_array_make("./configure",
-        "--enable-nes", "--enable-snes", "--enable-md",
-        "--disable-apple2", "--disable-gb", "--disable-gba", "--disable-lynx",
-        "--disable-ngp", "--disable-pce", "--disable-pce-fast", "--disable-pcfx",
-        "--disable-psx", "--disable-sasplay", "--disable-sms", "--disable-snes-faust",
-        "--disable-ss", "--disable-ssfplay", "--disable-vb", "--disable-wswan", NULL);
-    Cstr config_signature = CONCAT(cstr_array_join("\x1f", configure_args),
-        "\x1f" "CC=", cc(), "\x1f" "CXX=", getenv("CXX") ? getenv("CXX") : "g++",
-        "\x1f" "CFLAGS=", getenv("CFLAGS") ? getenv("CFLAGS") : "",
-        "\x1f" "CXXFLAGS=", getenv("CXXFLAGS") ? getenv("CXXFLAGS") : "",
-        "\x1f" "CPPFLAGS=", getenv("CPPFLAGS") ? getenv("CPPFLAGS") : "",
-        "\x1f" "LDFLAGS=", getenv("LDFLAGS") ? getenv("LDFLAGS") : "");
-    Cstr config_stamp = "mednafen/.nobuild-config.flags";
-    if (!PATH_EXISTS("mednafen/config.status") ||
-        path_is_newer("mednafen/configure", "mednafen/config.status") ||
-        path_is_newer("mednafen/configure.ac", "mednafen/config.status") ||
-        !signature_matches(config_stamp, config_signature)) {
-        run_in("mednafen", (Cmd){.line = configure_args});
-        write_signature(config_stamp, config_signature);
-    } else {
-        INFO("Up to date: Mednafen configuration");
-    }
-    char jobs[32];
-    long count = sysconf(_SC_NPROCESSORS_ONLN);
-    if (count < 1) count = 1;
-    if (count > 32) count = 32;
-    snprintf(jobs, sizeof jobs, "-j%ld", count);
-    CMD_IN("mednafen", "make", jobs);
-    if (!is_executable("mednafen/src/mednafen")) PANIC("Mednafen build did not produce mednafen/src/mednafen");
-    MKDIRS("build-release");
-    Cstr_Array copy_args = cstr_array_make("cp", "-f", "mednafen/src/mednafen", "build-release/mednafen", NULL);
-    Cstr_Array copy_inputs = cstr_array_make("mednafen/src/mednafen", NULL);
-    run_if_inputs_changed("build-release/mednafen", "build-release/mednafen-copy.flags",
-                          copy_args, copy_inputs);
-}
-
 static void build_release(const char *version)
 {
     static const Cstr legacy_smbr_assets[] = {
@@ -434,13 +378,12 @@ static void build_release(const char *version)
     build_dynlist();
     build_assets_pack();
     build_norumble(1);
-    build_mednafen();
 
     MKDIRS("dist");
     build_nso(1, version);
     RM(directory);
     MKDIRS("dist", name);
-    CMD("cp", "-f", "dist/nso", "nso-norumble.so", "build-release/mednafen", "README.md", "CHANGELOG.md", directory);
+    CMD("cp", "-f", "dist/nso", "nso-norumble.so", "README.md", "CHANGELOG.md", directory);
     CMD("tar", "-C", "dist", "-czf", archive, name);
     INFO("Wrote %s", archive);
 }
@@ -600,7 +543,7 @@ static void clean(void)
 
 static void usage(Cstr program)
 {
-    fprintf(stderr, "Usage: %s [build|release [VERSION]|mednafen|check|test|clean]\n", program);
+    fprintf(stderr, "Usage: %s [build|release [VERSION]|check|test|clean]\n", program);
 }
 
 int main(int argc, char **argv)
@@ -616,8 +559,6 @@ int main(int argc, char **argv)
     } else if (!strcmp(target, "release")) {
         Cstr version = argc ? shift_args(&argc, &argv) : NULL;
         build_release(version);
-    } else if (!strcmp(target, "mednafen")) {
-        build_mednafen();
     } else if (!strcmp(target, "check")) {
         check();
     } else if (!strcmp(target, "test")) {

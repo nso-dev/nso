@@ -1,5 +1,5 @@
 /* status.h - how each catalog game runs: recompilation, native port built from
- * full source / decompilation, emulated, or not available yet. Pure C (nso.h
+ * full source / decompilation, or not available yet. Pure C (nso.h
  * types only): unit-tested in status_test.c, drawn by statuspanel.h (S key).
  * The type comes from the catalog entry: no dir/binary = not available; a
  * "recomp" directory = recompilation; any other directory must be listed in
@@ -11,7 +11,7 @@
 #include <stdbool.h>
 #include "nso.h"
 
-typedef enum { ST_RECOMP = 0, ST_NATIVE, ST_EMULATED, ST_NONE, ST_COUNT } StatusType;
+typedef enum { ST_RECOMP = 0, ST_NATIVE, ST_NONE, ST_COUNT } StatusType;
 
 /* Type of a catalog entry (ST_NONE when it has no dir or binary). */
 StatusType Status_Classify(const GameEntry *g);
@@ -67,7 +67,6 @@ static const StatusDir status_dirs[] = {
     { "repos/gamecube/melee-pc", ST_NATIVE },
     { "repos/gamecube/metroidprime", ST_NATIVE },
     { "repos/gamecube/papercut", ST_NATIVE },
-    { "mednafen/src", ST_EMULATED },
 };
 
 static const StatusDir *Status_Lookup(const char *dir)

@@ -25,7 +25,6 @@ int main(void)
     int n = -1;
     CHECK(Version_Tags("snes", &n) && n > 0);
     CHECK(Version_Tags("nes", &n) && n == 0);
-    CHECK(Version_Tags("megadrive", &n) && n == 0);
     CHECK(Version_Tags("n64", &n) && n == 0);
     CHECK(Version_Tags("gamecube", &n) && n == 0);
     CHECK(Version_Tags(NULL, &n) && n == 0);

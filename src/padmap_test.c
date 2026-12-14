@@ -1,7 +1,7 @@
 #ifndef _POSIX_C_SOURCE
 #define _POSIX_C_SOURCE 200809L
 #endif
-/* padmap_test.c - NES controller mapping: config, Mednafen words, ports' config.ini. */
+/* padmap_test.c - NES controller mapping: config, turbo, ports' config.ini. */
 #define LANG_IMPLEMENTATION
 #include "padmap.h"
 #include <unistd.h>
@@ -21,13 +21,12 @@ static bool TaughtRaw(void *ctx, const char *sdl, bool onlyTaught, int *kind, in
 int main(void)
 {
     NesPadMap m, r;
-    char buf[2048], val[200], *w[40];
 
     /* defaults: nothing is handed to the games */
     PadMap_NesDefaults(&m);
     CHECK(m.b[NES_BTN_A].key == KEY_X && m.b[NES_BTN_B].key == KEY_Z && m.b[NES_BTN_START].key == KEY_ENTER);
     CHECK(m.b[NES_BTN_A].pad == GAMEPAD_BUTTON_RIGHT_FACE_RIGHT && m.b[NES_BTN_B].pad == GAMEPAD_BUTTON_RIGHT_FACE_DOWN);
-    CHECK(!m.custom && PadMap_MednafenWords(&m, buf, sizeof(buf), w, 40) == 0);
+    CHECK(!m.custom);
     PadMap_NesLoad(&r, "nes.rumble=1\nlanguage=pt\n");
     CHECK(!r.custom && r.b[NES_BTN_UP].key == KEY_UP);
 
@@ -149,22 +148,6 @@ int main(void)
 
     m.custom = true;
 
-    /* Mednafen: the keyboard by scancode, the pad by js index and device id */
-    PadMap_MednafenValue(&m.b[NES_BTN_A], m.joyId, val, sizeof(val));
-    CHECK(strcmp(val, "keyboard 0x0 46 || joystick 0x00031234abcd81110004000d00000000 button_5") == 0);
-    PadMap_MednafenValue(&m.b[NES_BTN_LEFT], m.joyId, val, sizeof(val));
-    CHECK(strcmp(val, "keyboard 0x0 80 || joystick 0x00031234abcd81110004000d00000000 abs_2-") == 0);
-    PadMap_MednafenValue(&m.b[NES_BTN_UP], m.joyId, val, sizeof(val));
-    CHECK(strcmp(val, "") == 0);
-    PadMap_MednafenValue(&m.b[NES_BTN_A], "", val, sizeof(val));
-    CHECK(strcmp(val, "keyboard 0x0 46") == 0);
-    {
-        int n = PadMap_MednafenWords(&m, buf, sizeof(buf), w, 40);
-        CHECK(n == 20 && strcmp(w[0], "-nes.input.port1.gamepad.up") == 0 && strcmp(w[1], "") == 0);
-        CHECK(strcmp(w[14], "-nes.input.port1.gamepad.a") == 0 && strstr(w[15], "button_5") != NULL);
-        CHECK(PadMap_MednafenWords(&m, buf, 40, w, 40) == 0 && PadMap_MednafenWords(&m, buf, sizeof(buf), w, 19) == 0);
-    }
-
     /* the ports' config.ini: only player 1's two sections change */
     {
         const char *ini = "# settings\n[Display]\nWindowScale = 3\n[Keyboard.Player1]\nA = Z\nb = X\nselect = Tab\n"
@@ -207,21 +190,12 @@ int main(void)
         CHECK(sm.b[SNES_BTN_A].pad == GAMEPAD_BUTTON_RIGHT_FACE_RIGHT && sm.b[SNES_BTN_Y].pad == GAMEPAD_BUTTON_RIGHT_FACE_LEFT);
         CHECK(sm.b[SNES_BTN_ZR].pad == GAMEPAD_BUTTON_RIGHT_TRIGGER_2 && sm.b[SNES_BTN_ZL].key == 0);
         CHECK(PADSYS_SNES.btnA == SNES_BTN_A && PADSYS_SNES.btnZR == SNES_BTN_ZR && PADSYS_NES.btnZR == -1);
-        CHECK(PadMap_MednafenWordsSys(&PADSYS_SNES, &sm, buf, sizeof(buf), w, 40) == 0);   /* default: nothing handed over */
         sm.custom = true;
         sm.b[SNES_BTN_Y].key = KEY_G;
         sm.b[SNES_BTN_L].key = 0;
         sm.b[SNES_BTN_ZL].key = KEY_Q;
         sm.b[SNES_BTN_X].jsKind = PAD_JS_BUTTON; sm.b[SNES_BTN_X].jsIdx = 7;
         snprintf(sm.joyId, sizeof(sm.joyId), "00031234abcd81110004000d00000000");
-        {
-            int k = PadMap_MednafenWordsSys(&PADSYS_SNES, &sm, buf, sizeof(buf), w, 40);
-            CHECK(k == 24 && strcmp(w[0], "-snes.input.port1.gamepad.up") == 0);
-            CHECK(strcmp(w[12], "-snes.input.port1.gamepad.y") == 0 && strcmp(w[13], "keyboard 0x0 10") == 0);
-            CHECK(strcmp(w[16], "-snes.input.port1.gamepad.x") == 0 && strstr(w[17], "button_7") != NULL);
-            CHECK(strcmp(w[20], "-snes.input.port1.gamepad.l") == 0 && strcmp(w[21], "") == 0);
-            CHECK(PadMap_MednafenWordsSys(&PADSYS_SNES, &sm, buf, sizeof(buf), w, 23) == 0);
-        }
         CHECK(mkdtemp(dir) != NULL);
         snprintf(path, sizeof(path), "%s/nso.cfg", dir);
         f = fopen(path, "w");
@@ -273,65 +247,7 @@ int main(void)
         }
     }
 
-    /* Mega Drive: the six-button pad, Mednafen's md gamepad6 */
-    {
-        PadSysMap mm, mr;
-        char path[] = "/tmp/padmap_md_test.cfg", text[4096];
-        FILE *f;
-        size_t n;
-        CHECK(PADSYS_MD.count == MD_BTN_COUNT && MD_BTN_COUNT == 12 && PADSYS_MD.btnA == MD_BTN_C && PADSYS_MD.btnB == MD_BTN_B);
-        CHECK(!strcmp(PADMAP_MD_NAMES[MD_BTN_MODE], "mode") && !strcmp(PADMAP_MD_NAMES[MD_BTN_Z], "z") && PadMap_NameIndex(&PADSYS_MD, "c") == MD_BTN_C);
-        PadMap_Defaults(&PADSYS_MD, &mm);
-        CHECK(mm.b[MD_BTN_A].key == KEY_A && mm.b[MD_BTN_B].key == KEY_S && mm.b[MD_BTN_C].key == KEY_D);
-        CHECK(mm.b[MD_BTN_X].key == KEY_Q && mm.b[MD_BTN_Y].key == KEY_W && mm.b[MD_BTN_Z].key == KEY_E);
-        CHECK(mm.b[MD_BTN_START].key == KEY_ENTER && mm.b[MD_BTN_MODE].key == KEY_RIGHT_SHIFT);
-        CHECK(mm.b[MD_BTN_START].pad == GAMEPAD_BUTTON_MIDDLE_RIGHT && mm.b[MD_BTN_MODE].pad == GAMEPAD_BUTTON_MIDDLE_LEFT);
-        for (int i = 0; i < MD_BTN_COUNT; i++)   /* every button has its own pad button */
-            for (int j = i + 1; j < MD_BTN_COUNT; j++) CHECK(mm.b[i].pad != mm.b[j].pad && mm.b[i].key != mm.b[j].key);
-        CHECK(PadMap_MenuIndex(&PADSYS_MD, PAD_MENU_DETAILS) == MD_BTN_X && PadMap_MenuIndex(&PADSYS_MD, PAD_MENU_SORT) == MD_BTN_Y);
-        CHECK(PadMap_MednafenWordsSys(&PADSYS_MD, &mm, buf, sizeof(buf), w, 40) == 0);   /* default: nothing handed over */
-        CHECK(PadMap_MednafenTypeWords(&PADSYS_MD, 1, buf, sizeof(buf), w, 40) == 2);
-        CHECK(!strcmp(w[0], "-md.input.port1") && !strcmp(w[1], "gamepad6"));
-        CHECK(PadMap_MednafenTypeWords(&PADSYS_NES, 1, buf, sizeof(buf), w, 40) == 0);   /* the default type needs no word */
-        CHECK(PadMap_MednafenTypeWords(&PADSYS_MD, 1, buf, 10, w, 40) == 0);
-        mm.custom = true;
-        mm.b[MD_BTN_Z].key = KEY_G;
-        PadMap_Unbind(&mm.b[MD_BTN_MODE]);
-        mm.b[MD_BTN_C].jsKind = PAD_JS_BUTTON; mm.b[MD_BTN_C].jsIdx = 4;
-        snprintf(mm.joyId, sizeof(mm.joyId), "00031234abcd81110004000d00000000");
-        {
-            int k = PadMap_MednafenWordsPort(&PADSYS_MD, &mm, 2, buf, sizeof(buf), w, 40);
-            CHECK(k == 26 && !strcmp(w[0], "-md.input.port2") && !strcmp(w[1], "gamepad6"));
-            CHECK(!strcmp(w[2], "-md.input.port2.gamepad6.up") && !strcmp(w[3], "keyboard 0x0 82"));
-            CHECK(!strcmp(w[14], "-md.input.port2.gamepad6.c") && strstr(w[15], "button_4") != NULL);
-            CHECK(!strcmp(w[20], "-md.input.port2.gamepad6.z") && !strcmp(w[21], "keyboard 0x0 10"));
-            CHECK(!strcmp(w[24], "-md.input.port2.gamepad6.mode") && !strcmp(w[25], ""));
-            CHECK(PadMap_MednafenWordsSys(&PADSYS_MD, &mm, buf, sizeof(buf), w, 25) == 0);   /* too few words */
-            CHECK(PadMap_MednafenWordsSys(&PADSYS_MD, &mm, buf, 40, w, 40) == 0);           /* too small a buffer */
-        }
-        remove(path);
-        CHECK(PadMap_Save(&PADSYS_MD, &mm, path));
-        f = fopen(path, "r");
-        CHECK(f != NULL);
-        n = f ? fread(text, 1, sizeof(text) - 1, f) : 0;
-        if (f) fclose(f);
-        text[n] = '\0';
-        CHECK(strstr(text, "md.map.z.key=G\n") && strstr(text, "md.map.mode.key=none\n") && strstr(text, "md.map.mode.pad=none\n"));
-        CHECK(strstr(text, "md.map.c.js=b4\n") && strstr(text, "md.map.start.pad=start\n"));
-        PadMap_Load(&PADSYS_MD, &mr, text);
-        CHECK(mr.custom && !memcmp(mr.b, mm.b, sizeof(mm.b)) && PadMap_Unbound(&mr.b[MD_BTN_MODE]));
-        CHECK(PadMap_Clear(&PADSYS_MD, path));
-        f = fopen(path, "r");
-        n = f ? fread(text, 1, sizeof(text) - 1, f) : 0;
-        if (f) fclose(f);
-        text[n] = '\0';
-        CHECK(!strstr(text, "md.map"));
-        PadMap_Load(&PADSYS_MD, &mr, text);
-        CHECK(!mr.custom && mr.b[MD_BTN_Z].key == KEY_E);
-        remove(path);
-    }
-
-    /* N64: D-pad, stick directions, Start, A, B, Z, L, R, C buttons; nothing for Mednafen */
+    /* N64: D-pad, stick directions, Start, A, B, Z, L, R, C buttons */
     {
         PadSysMap nm, nr;
         char path[] = "/tmp/padmap_n64_test.cfg", *text = NULL;
@@ -417,28 +333,11 @@ int main(void)
         CHECK(PadMap_BindLive(&live, "00051234abcd80010008000f00000001"));
         CHECK(strcmp(live.joyId, "00051234abcd80010008000f00000001") == 0);
         CHECK(live.b[NES_BTN_LEFT].jsIdx == 6 && live.b[NES_BTN_A].jsIdx == 0);
-        PadMap_MednafenValue(&live.b[NES_BTN_A], live.joyId, val, sizeof(val));
-        CHECK(strstr(val, "joystick 0x00051234abcd80010008000f00000001 button_0") != NULL);
         CHECK(!PadMap_BindLive(&live, "00035678ef0101140008000b00000000"));   /* another model */
         CHECK(!PadMap_BindLive(&live, "00051234abcd80010004000d00000000"));   /* other axes / buttons */
         CHECK(!PadMap_BindLive(&live, "short") && !PadMap_BindLive(NULL, live.joyId));
         CHECK(strcmp(live.joyId, "00051234abcd80010008000f00000001") == 0);
         CHECK(JsPad_IdField("00051234abcd80010008000f00000001", 1) == 0x1234 && JsPad_IdField("x", 1) == 0);
-    }
-
-    /* Mednafen port 2: the same map on the second pad */
-    {
-        PadSysMap pm;
-        char pb[2048], *pw[40];
-        PadMap_Defaults(&PADSYS_NES, &pm);
-        pm.custom = true;
-        snprintf(pm.joyId, sizeof(pm.joyId), "00051234abcd00010004000d00000001");
-        pm.b[NES_BTN_A].jsKind = PAD_JS_BUTTON; pm.b[NES_BTN_A].jsIdx = 0;
-        int k = PadMap_MednafenWordsPort(&PADSYS_NES, &pm, 2, pb, sizeof(pb), pw, 40);
-        CHECK(k == 20 && strcmp(pw[0], "-nes.input.port2.gamepad.up") == 0);
-        CHECK(strcmp(pw[14], "-nes.input.port2.gamepad.a") == 0 && strstr(pw[15], "joystick 0x00051234abcd00010004000d00000001 button_0"));
-        CHECK(PadMap_MednafenWordsPort(&PADSYS_NES, &pm, 0, pb, sizeof(pb), pw, 40) == 0);
-        CHECK(PadMap_MednafenWordsSys(&PADSYS_NES, &pm, pb, sizeof(pb), pw, 40) == 20 && strcmp(pw[0], "-nes.input.port1.gamepad.up") == 0);
     }
 
     /* Do Not Set Button: a game's unbound button saves as "none" and loads unbound, never the system's binding */
@@ -460,10 +359,6 @@ int main(void)
               && strstr(text, "nes.game.super-mario-bros.map.b.js=none\n"));
         CHECK(PadMap_LoadGame(&PADSYS_NES, "nes.game.super-mario-bros", &global, &back, text));
         CHECK(PadMap_Unbound(&back.b[NES_BTN_B]) && back.b[NES_BTN_A].key == KEY_X);
-        char pb[2048], *pw[40], val[160];
-        PadMap_MednafenValue(&back.b[NES_BTN_B], back.joyId, val, sizeof(val));
-        CHECK(val[0] == '\0');   /* Mednafen: nothing bound */
-        CHECK(PadMap_MednafenWords(&back, pb, sizeof(pb), pw, 40) == 20 && !strcmp(pw[12], "-nes.input.port1.gamepad.b") && !pw[13][0]);
         unlink(path);
         rmdir(dir);
     }
@@ -485,7 +380,7 @@ int main(void)
 
     /* NES turbo: a game's A / B saved as "1" (removed when off), kept with the system's map, cleared by Reset */
     {
-        char dir[] = "/tmp/padmap_turbo_XXXXXX", path[256], text[16384], pb[4096], *pw[40];
+        char dir[] = "/tmp/padmap_turbo_XXXXXX", path[256], text[16384];
         const char *pre = "nes.game.contra";
         NesPadMap global, game, back;
         CHECK(mkdtemp(dir) != NULL);
@@ -510,58 +405,6 @@ int main(void)
         text[n] = '\0';
         PadMap_LoadAs(&PADSYS_NES, pre, &back, text);
         CHECK(back.turbo[0] && back.turbo[1] && !back.custom);
-        /* Mednafen: A / B on rapid_a / rapid_b, the plain one emptied; the other game's off clears rapid_* */
-        game.turbo[1] = false;
-        game.custom = true;
-        char val[160], valB[160];
-        PadMap_MednafenValue(&game.b[NES_BTN_A], game.joyId, val, sizeof(val));
-        PadMap_MednafenValue(&game.b[NES_BTN_B], game.joyId, valB, sizeof(valB));
-        int k = PadMap_MednafenWords(&game, pb, sizeof(pb), pw, 40);
-        CHECK(k == 20 && !strcmp(pw[12], "-nes.input.port1.gamepad.b") && !strcmp(pw[13], valB) && valB[0]);
-        CHECK(!strcmp(pw[14], "-nes.input.port1.gamepad.a") && !pw[15][0]);
-        CHECK(!strcmp(pw[16], "-nes.input.port1.gamepad.rapid_a") && !strcmp(pw[17], val) && val[0]);
-        CHECK(!strcmp(pw[18], "-nes.input.port1.gamepad.rapid_b") && !pw[19][0]);
-        game.turbo[0] = false;
-        game.turbo[1] = true;
-        k = PadMap_MednafenWords(&game, pb, sizeof(pb), pw, 40);
-        CHECK(k == 20 && !strcmp(pw[14], "-nes.input.port1.gamepad.a") && !strcmp(pw[15], val));
-        CHECK(!strcmp(pw[12], "-nes.input.port1.gamepad.b") && !pw[13][0]);
-        CHECK(!strcmp(pw[16], "-nes.input.port1.gamepad.rapid_a") && !pw[17][0]);
-        CHECK(!strcmp(pw[18], "-nes.input.port1.gamepad.rapid_b") && !strcmp(pw[19], valB));
-        game.turbo[1] = false;
-        k = PadMap_MednafenWords(&game, pb, sizeof(pb), pw, 40);
-        CHECK(k == 20 && !strcmp(pw[15], val) && !pw[17][0] && pw[13][0] && !pw[19][0]);   /* off: a / b set, rapid_* cleared */
-        /* the live hand-over (a running Mednafen game): the same words as "setting value" lines, turbo B and a remap */
-        {
-            static char live[8192], want[512];
-            game.turbo[1] = true;
-            k = PadMap_MednafenWords(&game, pb, sizeof(pb), pw, 40);
-            CHECK(PadMap_LiveText(pw, k, live, sizeof(live)) > 0);
-            snprintf(want, sizeof(want), "nes.input.port1.gamepad.b \nnes.input.port1.gamepad.a %s\n", val);
-            CHECK(strstr(live, want) != NULL);
-            snprintf(want, sizeof(want), "\nnes.input.port1.gamepad.rapid_a \nnes.input.port1.gamepad.rapid_b %s\n", valB);
-            CHECK(strstr(live, want) != NULL && live[strlen(live) - 1] == '\n' && live[0] != '-');
-            game.turbo[1] = false;
-            PadBind keep = game.b[NES_BTN_A];
-            game.b[NES_BTN_A] = game.b[NES_BTN_B];   /* A remapped to what B has */
-            k = PadMap_MednafenWords(&game, pb, sizeof(pb), pw, 40);
-            CHECK(PadMap_LiveText(pw, k, live, sizeof(live)) > 0);
-            snprintf(want, sizeof(want), "nes.input.port1.gamepad.b %s\nnes.input.port1.gamepad.a %s\n", valB, valB);
-            CHECK(strstr(live, want) != NULL && strstr(live, "nes.input.port1.gamepad.rapid_b \n") != NULL);
-            game.b[NES_BTN_A] = keep;
-            CHECK(PadMap_LiveText(pw, k, live, 16) == -1 && PadMap_LiveText(pw, 0, live, sizeof(live)) == 0 && !live[0]);
-        }
-        /* the default map hands its words over too: after a turbo game the plain a / b come back, rapid_* empty */
-        {
-            NesPadMap def;
-            char dv[160];
-            PadMap_NesDefaults(&def);
-            PadMap_MednafenValue(&def.b[NES_BTN_B], def.joyId, dv, sizeof(dv));
-            k = PadMap_MednafenDefaultWords(pb, sizeof(pb), pw, 40);
-            CHECK(k == 20 && !strcmp(pw[12], "-nes.input.port1.gamepad.b") && !strcmp(pw[13], dv) && dv[0]);
-            CHECK(!strcmp(pw[18], "-nes.input.port1.gamepad.rapid_b") && !pw[19][0] && !pw[17][0]);
-            CHECK(PadMap_MednafenDefaultWords(pb, 20, pw, 40) == 0 && PadMap_MednafenDefaultWords(pb, sizeof(pb), pw, 19) == 0);
-        }
         /* Reset drops the turbo keys with the map's, leaving the rest of the file */
         CHECK(PadMap_SaveTurbo(&PADSYS_NES, pre, &(PadSysMap){ .turbo = { true, true } }, path));
         CHECK(Cfg_SaveKey(path, "language", "en"));

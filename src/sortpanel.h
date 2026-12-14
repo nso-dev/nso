@@ -73,12 +73,7 @@ static void SortPanel_DatesScrape(const char *yearText, const char *monthText) {
     SortPanel_DatesLoad(sys, titles, keys, count);
     for (int i = 0; i < count; i++) {
         if (keys[i].release != 0) continue;
-        /* the ROM's DAT name is the metadat comment; titles only as fallback */
-        const char *idName = ScrapeMenu_IdName(i), *hit = NULL;
-        size_t idLen = idName ? strlen(idName) : 0;
-        for (int a = 0; idName && a < ny && !hit; a++)   /* names carry ".dat" */
-            if (strncmp(yn[a], idName, idLen) == 0 && strcmp(yn[a] + idLen, ".dat") == 0) hit = yn[a];
-        if (!hit) hit = Scrape_MatchLoose(titles[i], (const char **)yn, ny);
+        const char *hit = Scrape_MatchLoose(titles[i], (const char **)yn, ny);
         for (int a = 0; hit && a < ny; a++) {
             if (yn[a] != hit) continue;
             int month = 0;

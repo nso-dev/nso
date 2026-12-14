@@ -10,7 +10,6 @@
 static inline int CatPick_IsPort(const GameEntry *g)
 {
     if (!g) return 0;
-    if (g->mednafen && g->mednafen[0]) return 0;
     if (g->embeddedModule) return 1;
     if (g->dir && g->dir[0] && g->binary && g->binary[0]) return 1;
     return 0;
@@ -32,7 +31,6 @@ static inline const GameEntry *CatPick_BestNorm(const GameEntry *rows, int n, co
         if (!e->title || !e->title[0]) continue;
         score = norm ? Gs_MatchScoreNorm(nameNorm, norm[i]) : Gs_MatchScore(name, e->title);
         if (score < 500) continue;
-        if (e->rom && e->rom[0]) pri += 2;
         if (CatPick_IsPort(e)) pri += 2;
         if (e->boxartPath && e->boxartPath[0]) pri += 1;
         exact = score >= 1000;

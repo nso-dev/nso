@@ -302,10 +302,10 @@ static Buf MakePkg(const char *top, bool evil, const char *evilName)
 {
     Buf t = { 0 }, g;
     char p[256];
-    static const char elfNso[] = "\x7f" "ELF new nso", elfMed[] = "\x7f" "ELF new mednafen";
+    static const char elfNso[] = "\x7f" "ELF new nso", elfMed[] = "\x7f" "ELF new norumble";
     snprintf(p, sizeof(p), "%s/", top); TarAdd(&t, p, "", 0, '5', 0755);
     snprintf(p, sizeof(p), "%s/nso", top); TarAdd(&t, p, elfNso, sizeof(elfNso) - 1, '0', 0755);
-    snprintf(p, sizeof(p), "%s/mednafen", top); TarAdd(&t, p, elfMed, sizeof(elfMed) - 1, '0', 0755);
+    snprintf(p, sizeof(p), "%s/nso-norumble.so", top); TarAdd(&t, p, elfMed, sizeof(elfMed) - 1, '0', 0755);
     snprintf(p, sizeof(p), "%s/README.md", top); TarAdd(&t, p, "readme", 6, '0', 0644);
     {   /* a pax header naming the next file (longer than 100 bytes) */
         char rec[400], longName[300];
@@ -471,19 +471,19 @@ int main(void)
             free(g.p);
         }
     }
-    /* the swap rolls back: nso cannot be replaced (a folder is in its way), mednafen gets its old file back */
+    /* the swap rolls back: nso cannot be replaced (a folder is in its way), nso-norumble.so gets its old file back */
     {
         char dest[600], pk[600], tmp[600], p[900];
         snprintf(dest, sizeof dest, "%s/dest", tmpl); mkdir(dest, 0755);
         snprintf(pk, sizeof pk, "%s/pk", tmpl); mkdir(pk, 0755);
         snprintf(tmp, sizeof tmp, "%s/t", tmpl); mkdir(tmp, 0755);
-        snprintf(p, sizeof p, "%s/mednafen", dest); WriteFile(p, "old med", 7);
+        snprintf(p, sizeof p, "%s/nso-norumble.so", dest); WriteFile(p, "old med", 7);
         snprintf(p, sizeof p, "%s/nso", dest); mkdir(p, 0755);
         snprintf(p, sizeof p, "%s/nso/keep", dest); WriteFile(p, "x", 1);
-        snprintf(p, sizeof p, "%s/mednafen", pk); WriteFile(p, "new med", 7);
+        snprintf(p, sizeof p, "%s/nso-norumble.so", pk); WriteFile(p, "new med", 7);
         snprintf(p, sizeof p, "%s/nso", pk); WriteFile(p, "new nso", 7);
         CHECK(UpdSwapIn(pk, dest, tmp) != 0);
-        snprintf(p, sizeof p, "%s/mednafen", dest);
+        snprintf(p, sizeof p, "%s/nso-norumble.so", dest);
         CHECK(FileIs(p, "old med"));
         UpdRmTree(dest); UpdRmTree(pk); UpdRmTree(tmp);
     }
@@ -518,7 +518,7 @@ int main(void)
 
         snprintf(dest, sizeof dest, "%s/inst", tmpl); mkdir(dest, 0755);
         snprintf(p, sizeof p, "%s/nso", dest); WriteFile(p, "old nso", 7);
-        snprintf(p, sizeof p, "%s/mednafen", dest); WriteFile(p, "old med", 7);
+        snprintf(p, sizeof p, "%s/nso-norumble.so", dest); WriteFile(p, "old med", 7);
         /* the release's URL ends in the asset name; the mock serves the redirect at /redir */
         snprintf(url, sizeof url, "http://127.0.0.1:%d/redir", srvPort);
         snprintf(j->url, sizeof j->url, "%s", url);
@@ -535,7 +535,7 @@ int main(void)
         CHECK(atomic_load(&j->got) == (long long)srvPkg.n && atomic_load(&j->total) == (long long)srvPkg.n);
         CHECK(atomic_load(&j->stage) == UPDJ_STAGE_INSTALL);
         snprintf(p, sizeof p, "%s/nso", dest); CHECK(FileIs(p, "\x7f" "ELF new nso"));
-        snprintf(p, sizeof p, "%s/mednafen", dest); CHECK(FileIs(p, "\x7f" "ELF new mednafen"));
+        snprintf(p, sizeof p, "%s/nso-norumble.so", dest); CHECK(FileIs(p, "\x7f" "ELF new norumble"));
         {   /* no temp folder left behind */
             DIR *d = opendir(dest);
             struct dirent *e;

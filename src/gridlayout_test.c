@@ -12,23 +12,19 @@ int main(void)
     const GridSysBase *snes = Grid_Lookup("snes");
     const GridSysBase *n64 = Grid_Lookup("n64");
     const GridSysBase *gc = Grid_Lookup("gamecube");
-    const GridSysBase *md = Grid_Lookup("megadrive");
     CHECK(nes && nes->baseW == 512.0f && nes->baseH == 731.0f && !nes->mix);
     CHECK(snes && snes->baseW == 512.0f && snes->baseH == 364.0f && snes->mix);
     CHECK(n64 && n64->baseW == 512.0f && n64->baseH == 374.0f && !n64->mix);
     CHECK(gc && gc->baseW == 466.0f && gc->baseH == 672.0f && !gc->mix);
-    CHECK(md && md->baseW == 479.0f && md->baseH == 680.0f && !md->mix);
     CHECK(GRID_FLEX == 0.05f);
     CHECK(GRID_MIN_ROW == 4);
 
     float bw, bh;
-    /* NES / GameCube / Mega Drive stay tall even for a wide cover. */
+    /* NES / GameCube stay tall even for a wide cover. */
     Grid_SlotBase(nes, 2.0f, &bw, &bh);
     CHECK(bw == 512.0f && bh == 731.0f);
     Grid_SlotBase(gc, 2.0f, &bw, &bh);
     CHECK(bw == 466.0f && bh == 672.0f);
-    Grid_SlotBase(md, 2.0f, &bw, &bh);
-    CHECK(bw == 479.0f && bh == 680.0f);
     /* N64 stays wide even for a tall cover. */
     Grid_SlotBase(n64, 0.5f, &bw, &bh);
     CHECK(bw == 512.0f && bh == 374.0f);

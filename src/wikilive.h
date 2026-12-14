@@ -22,7 +22,6 @@ typedef struct {
 
 static WikiLive wikiSnes;
 static WikiLive wikiGc;
-static WikiLive wikiMd;
 
 static void WikiLive_Setup(WikiLive *w, const char *id, const char *titlesRel,
                            GameEntry *src, const int *srcCount)
@@ -41,7 +40,6 @@ static WikiLive *WikiLive_ById(const char *id)
 {
     if (id && strcmp(id, "snes") == 0) return &wikiSnes;
     if (id && strcmp(id, "gamecube") == 0) return &wikiGc;
-    if (id && strcmp(id, "megadrive") == 0) return &wikiMd;
     return NULL;
 }
 

@@ -9,7 +9,7 @@
  * sha256sum process) asks the GitHub API for the latest nso-dev/nso release; if its tag is newer than
  * NSO_VERSION the download icon glows with "Update Available". Update on the Updates screen runs the
  * install on the same worker: download (its bytes shown live), SHA-256 check when GitHub reports one,
- * gzip + tar extraction to a temp dir inside the install dir, ELF check of nso + mednafen, swap by
+ * gzip + tar extraction to a temp dir inside the install dir, ELF check of nso, swap by
  * rename with rollback; then NSO execv()s the new binary. Offline or on any error nothing changes.
  * Only the release build (NSO_RELEASE) installs: a dev tree never overwrites itself, except into
  * NSO_UPDATE_DIR (tests). NSO_UPDATE_API overrides the API URL (file:// or http:// mock for tests). ---- */

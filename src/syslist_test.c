@@ -126,41 +126,6 @@ int main(void)
     fprintf(stderr, "syslist_test: gamecube %d titles (USA %d, Japan %d, both %d, mapped %d)\n",
             n, usa, jp, both, mapped);
 
-    f = fopen("assets/data/megadrive-titles.txt", "rb");
-    CHECK(f != NULL);
-    if (!f) return 1;
-    n = (int)fread(buf, 1, sizeof(buf) - 1, f);
-    fclose(f);
-    CHECK(n > 0);
-    buf[n] = '\0';
-    n = SysList_Parse(buf, games, SYSLIST_MAX);
-    CHECK(n > 600);
-    usa = jp = both = 0;
-    mapped = 0;
-    int sonic = 0;
-    for (int i = 0; i < n; i++) {
-        if (games[i].usa) usa++;
-        if (games[i].jp) jp++;
-        if (games[i].usa && games[i].jp) both++;
-        CHECK(games[i].title[0] != '\0');
-        if (SysList_Boxart(&games[i], SYSLIST_ALL)[0]) mapped++;
-        if (strcmp(games[i].title, "Sonic the Hedgehog") == 0) {
-            CHECK(games[i].usa && games[i].jp);
-            CHECK(strcmp(SysList_Boxart(&games[i], SYSLIST_USA),
-                         "Sonic The Hedgehog (USA).png") == 0);
-            sonic = 1;
-        }
-    }
-    CHECK(sonic);
-    CHECK(usa == 552);
-    CHECK(jp == 372);
-    CHECK(mapped > 600);
-    CHECK(usa == SysList_Filter(games, n, SYSLIST_USA, idx, SYSLIST_MAX));
-    CHECK(jp == SysList_Filter(games, n, SYSLIST_JP, idx, SYSLIST_MAX));
-    CHECK(n == SysList_Filter(games, n, SYSLIST_ALL, idx, SYSLIST_MAX));
-    CHECK(usa + jp - both == n);
-    fprintf(stderr, "syslist_test: megadrive %d titles (USA %d, Japan %d, both %d, mapped %d)\n",
-            n, usa, jp, both, mapped);
     if (fails) {
         fprintf(stderr, "%d failed\n", fails);
         return 1;

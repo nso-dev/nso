@@ -33,8 +33,7 @@ int Covers_ReloadOrder(const CoversRect *slots, int count,
 #ifndef COVER_KEY_MAX
 #define COVER_KEY_MAX 768
 #endif
-void Covers_Key(const char *title, const char *boxartPath, const char *rom,
-                char *dst, size_t n);
+void Covers_Key(const char *title, const char *boxartPath, char *dst, size_t n);
 /* from[i] is the old slot to move onto new slot i, or -1 if there is no
  * match. Each old slot is used at most once. */
 void Covers_PlanMoves(const char oldK[][COVER_KEY_MAX], int oldN,
@@ -107,12 +106,10 @@ int Covers_ReloadOrder(const CoversRect *slots, int count,
 }
 
 
-void Covers_Key(const char *title, const char *boxartPath, const char *rom,
-                char *dst, size_t n)
+void Covers_Key(const char *title, const char *boxartPath, char *dst, size_t n)
 {
     const char *a = (title && title[0]) ? title : "";
-    const char *b = (boxartPath && boxartPath[0]) ? boxartPath
-                  : ((rom && rom[0]) ? rom : "");
+    const char *b = (boxartPath && boxartPath[0]) ? boxartPath : "";
     if (!dst || n == 0) return;
     snprintf(dst, n, "%s\t%s", a, b);
 }

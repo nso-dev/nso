@@ -74,8 +74,6 @@
 #include "systems/n64.h"
 #define GAMECUBE_IMPLEMENTATION
 #include "systems/gamecube.h"
-#define MEGADRIVE_IMPLEMENTATION
-#include "systems/megadrive.h"
 #define SFX_IMPLEMENTATION
 #include "sfx.h"
 #define ENTERANIM_IMPLEMENTATION
@@ -101,8 +99,7 @@ static bool Ctl_GuidePressed(bool raylibPressed);   /* ctl_ui.h: Home / guide fr
  * system header raises this automatically. */
 #define NSO_COUNT(a) (sizeof(a) / sizeof((a)[0]))
 #define MAX_GAMES ((int)(NSO_COUNT(nes_games) + NSO_COUNT(snes_games) \
-                       + NSO_COUNT(n64_games) + NSO_COUNT(gamecube_games) \
-                       + NSO_COUNT(megadrive_games) + SYSLIST_MAX))
+                       + NSO_COUNT(n64_games) + NSO_COUNT(gamecube_games) + SYSLIST_MAX))
 
 #define ORDER_IMPLEMENTATION
 #include "order.h"
@@ -171,8 +168,6 @@ static NsoPadLink Pad_LinkNow(void);
 static void DrawSystemTileBody(const PlatformEntry *p, Rectangle dst, float r);
 static int SortPanel_DatesMissing(void);
 static void SortPanel_DatesScrape(const char *yearText, const char *monthText);
-static void Version_SetBoxart(int sys, GameEntry *g, const char *rel);
-static const char *ScrapeMenu_CatalogTitle(const GameEntry *g);
 static void ScrapeMenu_Start(int replace);
 static void System_Prepare(int s);
 static bool SysIdIsRetro(const char *id);
@@ -192,11 +187,9 @@ static System systems[] = {
      * other ports in repos.h). */
     { &n64_platform,      n64_games,      &n64_game_count },
 #if !defined(NSO_RELEASE) || defined(NSO_SHOW_ALL_SYSTEMS)
-    /* No GameCube core in the bundled Mednafen: the release build hides GameCube (all its code
-     * stays; build with -DNSO_SHOW_ALL_SYSTEMS to show it). */
+    /* The release build hides GameCube (all its code stays; build with -DNSO_SHOW_ALL_SYSTEMS to show it). */
     { &gamecube_platform, gamecube_games, &gamecube_game_count },
 #endif
-    { &megadrive_platform, megadrive_games, &megadrive_game_count },
 };
 
 static const int SYSTEM_COUNT = (int)(sizeof(systems) / sizeof(systems[0]));
@@ -230,7 +223,7 @@ static int coverSlotN;
 static void Cover_RememberGame(int index, const GameEntry *g)
 {
     if (index < 0 || index >= MAX_GAMES) return;
-    Covers_Key(g ? g->title : NULL, g ? g->boxartPath : NULL, g ? g->rom : NULL,
+    Covers_Key(g ? g->title : NULL, g ? g->boxartPath : NULL,
                coverSlotKey[index], sizeof(coverSlotKey[index]));
     if (coverSlotN <= index) coverSlotN = index + 1;
 }
@@ -653,8 +646,6 @@ const char *GetDataPath(const char *relativePath) {
 /* Directory containing this NSO executable (/proc/self/exe), not the CWD. */
 static char nsoExeDirBuf[2048];
 static int nsoExeDirReady;
-static char nsoMednafenPath[2400];
-static int nsoMednafenState;   /* 0 unknown, 1 present, -1 missing */
 
 static const char *NsoExeDir(void)
 {
@@ -694,57 +685,6 @@ static const char *NsoExeDir(void)
     return nsoExeDirBuf;
 }
 
-static void NsoMednafenRecheck(void)
-{
-    nsoMednafenState = 0;
-}
-
-static int NsoMednafenIsExe(const char *path)
-{
-    return path && path[0] && FileExists(path) && !DirectoryExists(path);
-}
-
-/* First and only emulator: a `mednafen` file next to this binary, then the
- * in-tree dev path <exe>/mednafen/src/mednafen. No PATH / system fallback.
- * The result is cached; call NsoMednafenRecheck() when about to launch. */
-static const char *NsoBundledMednafen(void)
-{
-    const char *dir;
-    char cand[2400];
-    if (nsoMednafenState == 1) return nsoMednafenPath;
-    if (nsoMednafenState == -1) return NULL;
-    nsoMednafenPath[0] = '\0';
-    dir = NsoExeDir();
-    snprintf(cand, sizeof(cand), "%s/mednafen", dir);
-    if (NsoMednafenIsExe(cand)) {
-        snprintf(nsoMednafenPath, sizeof(nsoMednafenPath), "%s", cand);
-        nsoMednafenState = 1;
-        return nsoMednafenPath;
-    }
-    snprintf(cand, sizeof(cand), "%s/mednafen/src/mednafen", dir);
-    if (NsoMednafenIsExe(cand)) {
-        snprintf(nsoMednafenPath, sizeof(nsoMednafenPath), "%s", cand);
-        nsoMednafenState = 1;
-        return nsoMednafenPath;
-    }
-    nsoMednafenState = -1;
-    return NULL;
-}
-
-static void NsoMednafenDir(char *dst, size_t n)
-{
-    const char *bin = NsoBundledMednafen();
-    char *slash;
-    if (!dst || n == 0) return;
-    dst[0] = '\0';
-    if (!bin) return;
-    snprintf(dst, n, "%s", bin);
-    slash = strrchr(dst, '/');
-    if (!slash) return;
-    if (slash == dst) slash[1] = '\0';
-    else *slash = '\0';
-}
-
 static void NsoEnsureConfigDir(void)
 {
     char dir[2112];
@@ -752,7 +692,7 @@ static void NsoEnsureConfigDir(void)
     EnsureDirectoryTree(dir);
 }
 
-/* Materialize shaders/crtgeom.glsl on disk so a child Mednafen can load it
+/* Materialize shaders/crtgeom.glsl on disk so a child port can load it
  * (the pack hook only serves this process). */
 static void NsoEnsureShaderFile(void)
 {
@@ -769,13 +709,10 @@ static void NsoEnsureShaderFile(void)
     UnloadFileText(text);
 }
 
-/* Installed = the game's binary exists (built / downloaded). Mednafen games
- * use the bundled emulator next to this executable, cached until launch. */
+/* Installed = the game's binary exists (built / downloaded). */
 static bool GameBinaryPresent(const GameEntry *game) {
     char path[2304];
     if (!game) return false;
-    if (game->mednafen && game->mednafen[0])
-        return NsoBundledMednafen() != NULL;
     if (!game->dir || !game->dir[0] || !game->binary || !game->binary[0]) return false;
     snprintf(path, sizeof(path), "%s/%s/%s", GetBaseDirectory(), game->dir, game->binary);
     return FileExists(path);
@@ -786,18 +723,17 @@ static bool GameBinaryPresent(const GameEntry *game) {
 static Color GameTint(int gameIdx) {
     /* Launchability costs several stat() calls; the grid asks for every
      * visible game each frame, so keep the answer for a second. */
-    static const char *tTitle[MAX_GAMES], *tRom[MAX_GAMES];
+    static const char *tTitle[MAX_GAMES];
     static double tAt[MAX_GAMES];
     static bool tVal[MAX_GAMES];
     const GameEntry *g = &ActiveGames()[gameIdx];
     bool launchable;
     if (gameIdx >= 0 && gameIdx < MAX_GAMES) {
         double now = GetTime();
-        if (tAt[gameIdx] <= 0.0 || tTitle[gameIdx] != g->title || tRom[gameIdx] != g->rom
+        if (tAt[gameIdx] <= 0.0 || tTitle[gameIdx] != g->title
             || now - tAt[gameIdx] >= 1.0 || now < tAt[gameIdx]) {
             tVal[gameIdx] = GameIsLaunchable(g);
             tTitle[gameIdx] = g->title;
-            tRom[gameIdx] = g->rom;
             tAt[gameIdx] = now > 0.0 ? now : 0.001;
         }
         launchable = tVal[gameIdx];
@@ -848,8 +784,6 @@ static void InitSystems(void) {
                    snes_games, &snes_game_count);
     WikiLive_Setup(&wikiGc, "gamecube", "assets/data/gamecube-titles.txt",
                    gamecube_games, &gamecube_game_count);
-    WikiLive_Setup(&wikiMd, "megadrive", "assets/data/megadrive-titles.txt",
-                   megadrive_games, &megadrive_game_count);
     PlatformArts_Load();
 }
 
@@ -980,7 +914,6 @@ typedef enum {
     SCRAPE_INDEX,
     SCRAPE_FILE,
     SCRAPE_DATES,   /* release year + month files, then done */
-    SCRAPE_ROMDB,   /* No-Intro / Redump DAT for ROM identification (once per system) */
     SCRAPE_SCAN,    /* walk the title list without a curl in flight */
     SCRAPE_CHOOSE,  /* 2+ box-art candidates: wait for the user to pick one */
 } ScrapePhase;
@@ -1016,13 +949,6 @@ static struct {
     char listDest[SYSLIST_MAX][256];
     char listFile[SYSLIST_MAX][SYSLIST_NAME];   /* exact Named_Boxarts filename */
     int listCount;
-    /* ROM identification: DAT keys of dbId, per-game DAT name (0 = not yet hashed, 1 = not in the DAT,
-     * 2 = idName), cover path for games with none. */
-    RomIdDb db;
-    char dbId[32];
-    unsigned char idState[MAX_GAMES];
-    char idName[MAX_GAMES][200];
-    char derived[MAX_GAMES][256];
 } scrape = { .phase = SCRAPE_IDLE, .active = -1, .msg = { -1, 0, "" } };
 
 /* Settings-icon spin / highlight morph from sidebar width progress (rail→open maps to 0→1). */
@@ -1870,24 +1796,19 @@ static void Embed_UseMenuPadMap(void)
     Embed_SetPadMap(ps && own ? Ctl_GameMap(ps, own) : NULL, kind);
 }
 
-static void LivePad_Write(const GameEntry *game);   /* gamelaunch.h */
-
 /* Suspend Menu > Controller (NES games with their own map): padgame_ui.h's screen edits the game's map; B goes
- * back to the Suspend Menu. In-process games (SMBR) play with the new map at once; a Mednafen game gets it as the
- * screen closes (LivePad_Write) and applies it when it resumes. The Suspend Menu takes over a frame after the screen closed, so
+ * back to the Suspend Menu. The NES modules play with the new map at once. The Suspend Menu takes over a frame after the screen closed, so
  * the B that closed it is not also its Back. */
 static void EmbedPad_Tick(bool up, bool down, bool left, bool right, bool ok, bool back)
 {
     static bool open;
-    const GameEntry *g = launchingGameIdx >= 0 && launchingGameIdx < ActiveGameCount() ? &ActiveGames()[launchingGameIdx] : NULL;
     if (!Embed_PadOpen()) {
-        if (open && padOpen) { PadUi_Close(); LivePad_Write(g); }   /* the Suspend Menu went away under it */
+        if (open && padOpen) PadUi_Close();   /* the Suspend Menu went away under it */
         open = false;
         return;
     }
     if (!open) { PadUi_OpenGame(); open = true; return; }   /* just chosen in the Suspend Menu */
     if (!padOpen) {
-        LivePad_Write(g);
         open = false;
         Embed_PadDone();
         Embed_UseMenuPadMap();
@@ -2469,30 +2390,11 @@ static int GamePipelineOf(const GameEntry *game) {
     return -1;
 }
 
-/* Resolve a catalog/scan ROM path after the roms/ move (repos/roms → roms).
- * dst is NSO-relative. */
-static bool Rom_ResolveRel(const char *rel, char *dst, size_t n)
-{
-    if (!dst || n == 0) return false;
-    dst[0] = '\0';
-    if (!rel || !rel[0]) return false;
-    if (FileExists(GetDataPath(rel))) { snprintf(dst, n, "%s", rel); return true; }
-    if (strncmp(rel, "repos/roms/", 11) == 0) {
-        char alt[1200];
-        snprintf(alt, sizeof(alt), "%s/%s", Gs_RomRoot(), rel + 11);
-        if (FileExists(GetDataPath(alt))) { snprintf(dst, n, "%s", alt); return true; }
-    }
-    return false;
-}
-
 /* Playable: the binary plus whatever its pipeline says the game also needs
  * (assets, the provisioned ROM). */
 static bool GameIsLaunchable(const GameEntry *game) {
     int p;
-    char romRel[1200];
     if (!GameBinaryPresent(game)) return false;
-    if (game->rom && game->rom[0] && !Rom_ResolveRel(game->rom, romRel, sizeof(romRel)))
-        return false;
     p = GamePipelineOf(game);
     return p < 0 || Gs_NeedsMet(&gs_pipelines[p], GsRelExists, NULL);
 }
@@ -2525,7 +2427,7 @@ static void Covers_SyncToGames(const GameEntry *games, int count, int shown)
     if (oldN > MAX_GAMES) oldN = MAX_GAMES;
     for (i = 0; i < count; i++) {
         const GameEntry *g = games ? &games[i] : NULL;
-        Covers_Key(g ? g->title : NULL, g ? g->boxartPath : NULL, g ? g->rom : NULL,
+        Covers_Key(g ? g->title : NULL, g ? g->boxartPath : NULL,
                    newK[i], sizeof(newK[i]));
     }
     Covers_PlanMoves(coverSlotKey, oldN, newK, count, from);
@@ -2583,20 +2485,6 @@ static void Covers_SyncToGames(const GameEntry *games, int count, int shown)
 /* At startup, before any cover is loaded: apply each system's saved order. */
 #include "catpick.h"
 #include "version_ui.h"
-
-static const char *ScrapeMenu_CatalogTitle(const GameEntry *g)
-{
-    int s = currentSystem, i;
-    if (scrape.id[0]) {
-        for (i = 0; i < SYSTEM_COUNT; i++)
-            if (systems[i].platform && systems[i].platform->id
-                && strcmp(systems[i].platform->id, scrape.id) == 0) {
-                s = i;
-                break;
-            }
-    }
-    return Version_CatalogTitle(s, g);
-}
 
 static void Cover_Replace(int gameIdx)
 {
@@ -3374,13 +3262,6 @@ static void HandleMosaicInput(const NavInput *in, bool canNavigate, bool overlay
                     currentState = LAUNCHING;
                     GameEnter_Begin();
                 }
-            } else if (ActiveGames()[GameIdx].mednafen
-                       && ActiveGames()[GameIdx].mednafen[0]) {
-                NsoMednafenRecheck();
-                if (!NsoBundledMednafen()) {
-                    Sfx_Play(SFX_CLICK);
-                    LaunchMsg_Show(S_NO_MEDNAFEN);
-                }
             }
         }
     }
@@ -4097,7 +3978,7 @@ int main(int argc, char **argv) {
 
         if (!trans.sliding) UpdateSplash(dt);
 
-        /* While a child (Mednafen / reparented port) owns the screen, do not keep
+        /* While a child (reparented port) owns the screen, do not keep
          * redrawing the 4x-MSAA 1920x1080 grid under it. Poll End / exit only. */
         static bool frontendIdleBlanked = false;
         /* A Home trip sets SYSTEMS / xfade / unmap-after-frame while the

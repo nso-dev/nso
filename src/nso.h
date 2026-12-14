@@ -47,10 +47,6 @@ typedef struct {
     const char *startKeys; /* NULL = none; X11 keysyms the menu launcher types once into
                               the game window, for ports whose launcher screen has no
                               option to start the game by itself */
-    const char *mednafen; /* NULL = none; else Mednafen module ("nes", "snes"): the binary is
-                             Mednafen and the screen mode, saves and arguments come from
-                             Nso_MednafenArgv (launch.h) */
-    const char *rom;      /* NULL = none; NSO-relative ROM file, appended as the last argument */
     bool externalMenu; /* child supplies its own external-menu bridge */
     bool externalSlots; /* child implements the external save/load slot protocol */
     bool crtHook;       /* the port's renderer is built with tools/soh-nsocrt.patch: it runs shaders/crtgeom.glsl itself
@@ -60,26 +56,24 @@ typedef struct {
     bool embeddedModule;  /* true when dir/binary is an NSO in-process module */
 } GameEntry;
 
-/* The per-game CRT Effect switch in the Suspend Menu: every Mednafen game, and of the PC ports only SMBR
- * (systems/nes/smbr). Other PC ports keep CRT Effect as the system toggle alone, as before. */
+/* The per-game CRT Effect switch in the Suspend Menu: of the PC ports only SMBR (systems/nes/smbr). Other PC ports
+ * keep CRT Effect as the system toggle alone. */
 static inline bool GameIsSmbr(const GameEntry *game)
 {
     return game && game->embeddedModule && game->dir && strcmp(game->dir, "systems/nes/smbr") == 0;
 }
 static inline bool GameHasCrtSwitch(const GameEntry *game)
 {
-    if (!game) return false;
-    if (game->mednafen && game->mednafen[0]) return true;
     return GameIsSmbr(game);
 }
-/* The Suspend Menu's Controller (a per-game NES map over the system's, with Turbo): Mednafen NES games and the NES modules. */
+/* The Suspend Menu's Controller (a per-game NES map over the system's, with Turbo): the NES modules. */
 static inline bool GameIsNesModule(const GameEntry *game)
 {
     return game && game->embeddedModule && game->dir && strncmp(game->dir, "systems/nes/", 12) == 0;
 }
 static inline bool GameHasPadOverride(const GameEntry *game)
 {
-    return game && ((game->mednafen && strcmp(game->mednafen, "nes") == 0) || GameIsNesModule(game));
+    return GameIsNesModule(game);
 }
 
 void Nso_PlatformInit(PlatformEntry *p);

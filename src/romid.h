@@ -276,18 +276,6 @@ void RomId_Free(RomIdDb *db)
     memset(db, 0, sizeof(*db));
 }
 
-static int RomId_HasExt(const char *path, const char *ext)
-{
-    size_t lp = strlen(path), le = strlen(ext);
-    if (lp < le) return 0;
-    for (size_t i = 0; i < le; i++) {
-        char c = path[lp - le + i];
-        if (c >= 'A' && c <= 'Z') c = (char)(c - 'A' + 'a');
-        if (c != ext[i]) return 0;
-    }
-    return 1;
-}
-
 /* GameCube disc ID: plain ISO/GCM, CISO (data at 0x8000), WIA/RVZ (disc
  * header copy at 0x58). GCZ / other containers are not read. */
 static int RomId_GcSerial(FILE *f, char *dst)
@@ -308,23 +296,6 @@ static int RomId_GcSerial(FILE *f, char *dst)
         dst[i] = c;
     }
     dst[4] = '\0';
-    return 1;
-}
-
-/* Mega Drive .smd: 512-byte header, 16 KB blocks of odd bytes then even. */
-static int RomId_SmdCrc(FILE *f, long size, uint32_t *crc)
-{
-    unsigned char in[16384], out[16384];
-    uint32_t c = 0;
-    if (size <= 512 || (size - 512) % 16384 != 0 || fseek(f, 512, SEEK_SET) != 0) return 0;
-    while (fread(in, 1, sizeof(in), f) == sizeof(in)) {
-        for (int i = 0; i < 8192; i++) {
-            out[i * 2 + 1] = in[i];
-            out[i * 2] = in[8192 + i];
-        }
-        c = RomId_Crc32(c, out, sizeof(out));
-    }
-    *crc = c;
     return 1;
 }
 
@@ -361,11 +332,6 @@ int RomId_Keys(const char *sysId, const char *path, RomIdKeys *k)
     else if (strcmp(sysId, "n64") == 0 && got >= 4) {
         if (head[0] == 0x37 && head[1] == 0x80) swap = 1;
         else if (head[0] == 0x40 && head[1] == 0x12) swap = 2;
-    } else if (strcmp(sysId, "megadrive") == 0
-               && (RomId_HasExt(path, ".smd") || (got >= 10 && head[8] == 0xAA && head[9] == 0xBB))) {
-        uint32_t c;
-        if (RomId_SmdCrc(f, size, &c)) k->crc[k->ncrc++] = c;
-        rewind(f);
     }
     buf = (unsigned char *)malloc(CHUNK);
     if (!buf) { fclose(f); return k->ncrc; }

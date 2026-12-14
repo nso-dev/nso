@@ -135,7 +135,6 @@ const char *Gs_RomFolder(const char *system)
     if (strcmp(system, "nes") == 0) return "NES";
     if (strcmp(system, "snes") == 0) return "SNES";
     if (strcmp(system, "n64") == 0) return "N64";
-    if (strcmp(system, "megadrive") == 0) return "MegaDrive";
     return NULL;
 }
 

@@ -40,7 +40,6 @@ static const GridSysBase kGridSysBase[] = {
     { "snes",      512.0f, 364.0f, 1 }, /* wide / flipped tall */
     { "n64",       512.0f, 374.0f, 0 }, /* wide only */
     { "gamecube",  466.0f, 672.0f, 0 }, /* tall only */
-    { "megadrive", 479.0f, 680.0f, 0 }, /* tall only */
 };
 
 static const GridSysBase kGridSysBaseFallback = { "", 512.0f, 364.0f, 0 };

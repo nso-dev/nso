@@ -134,7 +134,6 @@ static void GameSel_Open(void) {
         const char *rel = NULL;
         if (id && strcmp(id, "snes") == 0) rel = "assets/data/snes-titles.txt";
         else if (id && strcmp(id, "gamecube") == 0) rel = "assets/data/gamecube-titles.txt";
-        else if (id && strcmp(id, "megadrive") == 0) rel = "assets/data/megadrive-titles.txt";
         if (rel) {
             char path[2112];
             snprintf(path, sizeof(path), "%s", GetDataPath(rel));

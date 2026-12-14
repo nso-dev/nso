@@ -193,7 +193,7 @@ int main(void)
     {
         CtrlCaps c;
         CtrlRaw nav[CTRL_NAV_COUNT];
-        static const struct { const PadSys *sys; } systems[] = { { &PADSYS_NES }, { &PADSYS_SNES }, { &PADSYS_N64 }, { &PADSYS_GC }, { &PADSYS_MD } };
+        static const struct { const PadSys *sys; } systems[] = { { &PADSYS_NES }, { &PADSYS_SNES }, { &PADSYS_N64 }, { &PADSYS_GC } };
         static const char *const taught[] = { "", "b:b0,a:b1,dpup:-a1,y:b2,x:b3,leftstick:b6,rightstick:b7" };
         memset(&c, 0, sizeof(c));
         Ctrl_CapsParse("fdb000000000000 0 0 0 0\n", c.key, 12);

@@ -56,8 +56,7 @@ static void SysSettings_LoadAll(void) {
         snprintf(key, sizeof(key), "%s.show_controls", id);
         if (Cfg_Get(text, key, v, sizeof(v))) s.showControls = strcmp(v, "0") != 0;
         if (SysIdIsRetro(id)) {
-            if (Cfg_RetroScreenLoad(text, id, &s.pixel, &s.scanlines)
-                && strcmp(id, "megadrive") != 0)
+            if (Cfg_RetroScreenLoad(text, id, &s.pixel, &s.scanlines))
                 retroReset = true;
         } else {
             snprintf(key, sizeof(key), "%s.screen", id);
@@ -123,24 +122,19 @@ static bool SysIsN64(int sys) {
 static bool SysIsGamecube(int sys) {
     return strcmp(systems[sys].platform->id, "gamecube") == 0;
 }
-static bool SysIsMd(int sys) {
-    return strcmp(systems[sys].platform->id, "megadrive") == 0;
-}
 static bool SysIdIsRetro(const char *id) {
-    return id && (strcmp(id, "nes") == 0 || strcmp(id, "snes") == 0
-                  || strcmp(id, "megadrive") == 0);
+    return id && (strcmp(id, "nes") == 0 || strcmp(id, "snes") == 0);
 }
-/* The systems with a controller screen (padui.h): NES, SNES, Mega Drive, N64 and GameCube. */
+/* The systems with a controller screen (padui.h): NES, SNES, N64 and GameCube. */
 static bool SysHasPad(int sys) {
-    return SysIsNes(sys) || SysIsSnes(sys) || SysIsMd(sys) || SysIsN64(sys) || SysIsGamecube(sys);
+    return SysIsNes(sys) || SysIsSnes(sys) || SysIsN64(sys) || SysIsGamecube(sys);
 }
 static StrId PadEntryLabel(int sys) {
-    return SysIsGamecube(sys) ? S_PC_ENTRY_GC : SysIsN64(sys) ? S_PC_ENTRY_N64 : SysIsMd(sys) ? S_PC_ENTRY_MD
+    return SysIsGamecube(sys) ? S_PC_ENTRY_GC : SysIsN64(sys) ? S_PC_ENTRY_N64
          : SysIsSnes(sys) ? S_PC_ENTRY_SNES : S_PC_ENTRY;
 }
-/* 0 NES, 1 SNES, 2 N64, 3 GameCube, 4 Mega Drive — the PadUi_Open / PadUi_Select kind. */
+/* 0 NES, 1 SNES, 2 N64, 3 GameCube — the PadUi_Open / PadUi_Select kind. */
 static int PadUi_KindOf(int sys) {
-    if (SysIsMd(sys)) return 4;
     if (SysIsGamecube(sys)) return 3;
     if (SysIsN64(sys)) return 2;
     if (SysIsSnes(sys)) return 1;

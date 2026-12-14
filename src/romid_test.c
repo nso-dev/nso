@@ -148,7 +148,7 @@ static void test_nes(void)
     CHECK_STR(d5, "assets/images/systems/nes/battletoads.png");
     CHECK_STR(scrape_one(&db, "Battletoads Double Dragon", "Battletoads Double Dragon (U).nes", d6, sizeof(d6)),
               "Battletoads-Double Dragon (USA).png");
-    CHECK_STR(d6, "assets/images/systems/nes/bttdd.png");
+    CHECK_STR(d6, "assets/images/systems/nes/battletoads-double-dragon.png");
     /* not in the DAT: title rules, still never the Double Dragon art */
     {
         char rom[512];
@@ -205,31 +205,6 @@ static void test_other_systems(void)
     put("hack.z64", b, 8192);
     snprintf(path, sizeof(path), "%s/hack.z64", dir);
     CHECK_STR(RomId_Identify(&db, "n64", path), "G (USA)");
-    RomId_Free(&db);
-
-    /* Mega Drive: .smd is de-interleaved before the CRC */
-    CHECK(RomId_ParseDat("game (\n\tname \"M (USA)\"\n\trom ( name \"M (USA).md\" size 32768 crc FC0063DE )\n)\n",
-                         "megadrive", &db) == 0);
-    {
-        unsigned char *md = malloc(32768);
-        if (!md) exit(1);
-        body(md, 10, 32768);
-        put("m.md", md, 32768);
-        memset(b, 0, 512);
-        b[8] = 0xAA;
-        b[9] = 0xBB;
-        for (int blk = 0; blk < 2; blk++)
-            for (int i = 0; i < 8192; i++) {
-                b[512 + blk * 16384 + i] = md[blk * 16384 + i * 2 + 1];
-                b[512 + blk * 16384 + 8192 + i] = md[blk * 16384 + i * 2];
-            }
-        put("m.smd", b, 512 + 32768);
-        free(md);
-    }
-    snprintf(path, sizeof(path), "%s/m.md", dir);
-    CHECK_STR(RomId_Identify(&db, "megadrive", path), "M (USA)");
-    snprintf(path, sizeof(path), "%s/m.smd", dir);
-    CHECK_STR(RomId_Identify(&db, "megadrive", path), "M (USA)");
     RomId_Free(&db);
 
     /* GameCube: Redump serial vs the disc ID of ISO, CISO and RVZ files */

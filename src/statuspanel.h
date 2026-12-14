@@ -90,8 +90,7 @@ static int Status_PortCatalog(int repo) {
 #else
 #define STATUS_TYPE_SHOWN(t) 1
 #endif
-/* Categories this system lists: no Emulated without a Mednafen core (N64), PC Ports only when the
- * system has one. Set by Status_Open. */
+/* Categories this system lists: PC Ports only when the system has one. Set by Status_Open. */
 static bool statusCatShown[STATUS_CAT_COUNT];
 static int Status_ShownTypes(void) {
     int n = 0;
@@ -102,15 +101,14 @@ static int Status_ShownTypes(void) {
 static const Color statusColors[STATUS_CAT_COUNT] = {
     { 66, 133, 244, 255 },    /* recompilation: blue */
     { 52, 168, 83, 255 },     /* native source port: green */
-    { 155, 89, 182, 255 },    /* emulated: purple */
     { 245, 150, 40, 255 },    /* not available: orange */
     { 0, 172, 193, 255 },     /* PC Ports: cyan */
 };
 
 static const char *Status_TypeName(int t) {
     if (t == STATUS_CAT_PORTS) return T(S_TAB_PORTS);
-    static const char *const en[ST_COUNT] = { "Recompilation", "Native source port", "Emulated", "Not available" };
-    static const char *const pt[ST_COUNT] = { "Recompilação", "Port nativo (código-fonte)", "Emulado", "Indisponível" };
+    static const char *const en[ST_COUNT] = { "Recompilation", "Native source port", "Not available" };
+    static const char *const pt[ST_COUNT] = { "Recompilação", "Port nativo (código-fonte)", "Indisponível" };
     return (Lang_Get() == LANG_PT ? pt : en)[t];
 }
 
@@ -139,7 +137,6 @@ static void Status_Open(void) {
     const System *sys = ActiveSystem();
     statusSystemName = sys->platform->name ? sys->platform->name : "";
     for (int t = 0; t < ST_COUNT; t++) statusCatShown[t] = STATUS_TYPE_SHOWN(t);
-    if (!Version_MednafenMod(currentSystem)) statusCatShown[ST_EMULATED] = false;
     statusCatShown[STATUS_CAT_PORTS] = false;
     for (int i = 0; i < *sys->gameCount && statusRowCount < STATUS_MAX_ROWS; i++) {
         const GameEntry *g = &sys->games[i];
@@ -164,7 +161,7 @@ static void Status_Open(void) {
         for (int i = 0; i < nExtra && statusRowCount < STATUS_MAX_ROWS; i++) {
             const GameEntry *g = extra[i];
             /* These titles are not on disk; classify as Not available even if
-             * the catalog row carries a Mednafen path from the built-in list. */
+             * the catalog row carries a path from the built-in list. */
             if (!STATUS_TYPE_SHOWN(ST_NONE)) continue;
             StatusRow *r = &statusRows[statusRowCount++];
             r->game = g;
