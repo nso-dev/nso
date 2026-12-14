@@ -10,12 +10,12 @@
 #include <sys/stat.h>
 
 extern const unsigned char nso_asset_pack[];
-extern const unsigned char nso_asset_pack_end[];
+extern const unsigned long nso_asset_pack_size;
 
 static const unsigned char *pack_data(void) { return nso_asset_pack; }
 static unsigned int pack_size(void)
 {
-    return (unsigned int)(nso_asset_pack_end - nso_asset_pack);
+    return (unsigned int)nso_asset_pack_size;
 }
 
 static int asset_find(const char *rel, const unsigned char **data, unsigned int *size);

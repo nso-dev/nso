@@ -173,7 +173,7 @@ static inline const char *Embed_DataSource(const char *cfgValue, const char *dat
 
 /* LUS-based ports (libultraship's Fast3dGui) ask the host for the size they may render at through
  * NsoLusEmbedHost(&w, &h); a module may also carry that function itself, else NSO answers (the
- * implementation part below, exported to modules by tools/raylib-dynlist.sh). The answer is the
+ * implementation part below, exported to modules by nobuild.c (write_dynlist)). The answer is the
  * module's own NsoLusHostSize (the picture's size inside the window) when it has one, else the NSO
  * window; false when there is neither (not embedded). */
 typedef void (*nsolus_host_size_fn)(unsigned int *width, unsigned int *height);
@@ -1129,7 +1129,7 @@ bool Embed_IsActive(void) { return embed.active; }
 
 /* Host symbol of LUS-based module games (libultraship src/fast/Fast3dGui.cpp calls it every frame):
  * the largest size the game may render at in NSO's window. Exported with the raylib API
- * (tools/raylib-dynlist.sh, tools/host-exports.txt), so a module that leaves it undefined still
+ * (nobuild.c (write_dynlist), tools/host-exports.txt), so a module that leaves it undefined still
  * loads. A module built with its own copy (-Bsymbolic) keeps using that one. */
 __attribute__((visibility("default"), used)) bool NsoLusEmbedHost(int *w, int *h)
 {

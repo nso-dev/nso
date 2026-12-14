@@ -1,5 +1,5 @@
 /* sharedrl_test.c - "Shared raylib" (systems/nsomod.h): a host linked as nso is (raylib whole, its API
- * exported with tools/raylib-dynlist.sh) loads a module built without raylib; the module's raylib
+ * exported with nobuild.c (write_dynlist)) loads a module built without raylib; the module's raylib
  * and rlgl calls must land in the host's copy. Also checks Embed_RaylibVersionOk on the module. */
 #include "embed.h"
 #include "rlgl.h"
