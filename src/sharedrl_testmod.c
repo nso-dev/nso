@@ -1,9 +1,9 @@
 /* sharedrl_testmod.c - a fake port module for sharedrl_test: it includes raylib.h / rlgl.h but is
  * built without raylib, so every raylib call must resolve to the host's exported copy
- * (systems/nsomod.h "Shared raylib", nobuild.c (write_dynlist)). */
+ * (sdk/nsomod.h "Shared raylib", nobuild.c (write_dynlist)). */
 #include "raylib.h"
 #include "rlgl.h"
-#include "../systems/nsomod.h"
+#include "../sdk/nsomod.h"
 
 __attribute__((visibility("default"))) const char *nsomod_raylib_version(void) { return RAYLIB_VERSION; }
 

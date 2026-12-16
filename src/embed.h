@@ -1,7 +1,7 @@
 /* embed.h - games that run inside NSO's window instead of as a child process.
  *
  * A GameEntry with embeddedModule set names an in-process module (dir/binary,
- * e.g. systems/snes/smw/build/libsmwmod.so; API in systems/nsomod.h). Its optional
+ * e.g. systems/snes/smw/build/libsmwmod.so; API in sdk/nsomod.h). Its optional
  * embedRomKey supplies runtime data. NSO dlopen()s it, calls one game frame per
  * console frame from its own loop, uploads the
  * RGB framebuffer (NES 256x240, SNES 256x224, N64 640x480) to a texture drawn per
@@ -22,7 +22,7 @@
 #include "raylib.h"
 #define RAYMATH_STATIC_INLINE   /* header-only: no libraylib symbol needed */
 #include "raymath.h"
-#include "../systems/nsomod.h"
+#include "../sdk/nsomod.h"
 #include "padmap.h"
 #include "crtgeom.h"
 
