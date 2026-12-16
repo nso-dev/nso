@@ -1,35 +1,28 @@
 /* rewind.h - the rewind / forward bar (Switch Online style) inside NSO.
  *
- * In play, a press of ZL (keyboard: Backspace) freezes the game at once (Mednafen: its pause key on F15, pressed
- * by NSO with XTest; in-process games: their frames stop) and opens the screen with only the rewind-open UI sound:
+ * In play, a press of ZL (keyboard: Backspace) freezes the game at once (its frames stop) and opens the
+ * screen with only the rewind-open UI sound:
  * the game shrinks over the gray panel and the strip of thumbnails (one per second of play, plus the frame the
  * game was frozen at, NOW) shows what can be gone back to. D-pad / left stick Left and Right (keyboard arrows;
  * held: repeats) pick a thumbnail; the large picture shows it at once. Nothing runs and no game sound plays
  * while choosing. A (Enter / Space) goes to the chosen thumbnail in one jump, without playing the frames in
- * between, and the game zooms back and resumes once A is released; B (Escape in-process), ZL or Backspace
+ * between, and the game zooms back and resumes once A is released; B (Escape), ZL or Backspace
  * close without changing anything. ZR opens the Suspend Menu (also while the screen is open: it closes first and
  * the game resumes, Rewind_MenuTap). N64 (Z is the game's ZL): the Star button opens and closes the screen.
  *
- * Mednafen runs with -srwautoenable 1 (1800 frames = 30 s of history). A small patch in the Mednafen tree
- * (src/drivers/main.cpp, NSO_REWIND_SHM) publishes every emulated frame, the number of frames that can still be
- * rewound, whether the game is paused, and a thumbnail every second (60 frames) to a shared file; NSO writes
- * jump_to there and Mednafen loads that frame's recorded state at once (state_rewind.cpp MDFNSRW_NsoJump) and
- * shows it with one silent frame advance, staying paused. While the screen is open NSO hides the emulator's
- * window (X Shape: it keeps the keyboard focus) and draws the frames itself, per rewindanim.h.
+ * In-process games (embed.h) hold the header below and their frames in memory (Rewind_BeginLocal); embed.h keeps
+ * a snapshot of the game every second (the thumbnails' frames) and goes to the chosen one in one step
+ * (Rewind_LocalCtl, Rewind_LocalStopAt).
  * With "Show controls in game" a black caption bar is drawn over the bottom edge of the game: at game start
  * for a few seconds, and while the screen is open. Linux only.
- *
- * In-process games (embed.h) use the same screen in "local" mode: no file, no keys sent. NSO holds the same
- * header and frames in memory (Rewind_BeginLocal); embed.h keeps a snapshot of the game every second (the
- * thumbnails' frames) and goes to the chosen one in one step (Rewind_LocalCtl, Rewind_LocalStopAt). */
+ */
 #ifndef NSO_REWIND_H
 #define NSO_REWIND_H
 #include <stdbool.h>
 #include "raylib.h"
 
 /* scanlines: the Scanlines toggle (with crtgeom, the CRT shader's beam scanlines); crtgeom: draw the live
- * frame with shaders/crtgeom.glsl (crtgeom.h) like Mednafen does, so rewinding does not change the look. */
-void Rewind_Begin(const char *shmPath, const char *menuDir, bool pixel, bool scanlines, bool crtgeom, bool showControls);
+ * frame with shaders/crtgeom.glsl (crtgeom.h) like the game does, so rewinding does not change the look. */
 void Rewind_End(void);
 /* Back to the plain game window at once (key released, window shown): before the Suspend Menu grabs it. */
 void Rewind_Reset(void);
@@ -47,7 +40,7 @@ bool Rewind_RequestOpen(void);
 bool Rewind_Session(void);
 /* True when the rewind panel, live frame or start-of-game caption must be drawn. */
 bool Rewind_NeedsDraw(void);
-/* The game's latest raw frame (what Mednafen's own shader receives), uploaded to a texture: the CRT
+/* The game's latest raw frame (what the game's own shader receives), uploaded to a texture: the CRT
  * Effect sub-screen previews on it, because the End menu's screenshot already carries the shader.
  * false while no frame was published yet. */
 bool Rewind_LiveFrame(Texture2D *tex, Rectangle *src);
@@ -89,7 +82,7 @@ void Rewind_LocalPublishCount(void);
 bool Rewind_LocalPixelsDue(void);
 /* The picture of the frame on display, without counting a frame. */
 void Rewind_LocalShow(const unsigned char *rgb24, int w, int h);
-/* The game's frame rate: one thumbnail per second of the game, as Mednafen's (60 frames at 60 fps). */
+/* The game's frame rate: one thumbnail per second of the game (60 frames at 60 fps). */
 void Rewind_SetLocalFps(double fps);
 /* The game jumped (suspend point, restart): the history no longer leads to it. */
 void Rewind_LocalClear(void);
@@ -103,33 +96,23 @@ void Rewind_LocalClear(void);
 #include <stdio.h>
 #include <string.h>
 #if defined(__linux__)
-#include <fcntl.h>
-#include <sys/mman.h>
-#include <sys/stat.h>
-#include <unistd.h>
-#define Font X11Font
-#include <X11/Xlib.h>
-#include <X11/keysym.h>
-#include <X11/extensions/XTest.h>
-#include <X11/extensions/shape.h>
-#undef Font
 
 enum { RW_MAGIC = 0x3157524E, RW_FW = 256, RW_FH = 240, RW_SLOTS = 64, RW_HEAD = 4096,
        RW_FRAME_BYTES = RW_FW * RW_FH * 4,
        RW_KC_REWIND = 191, RW_KC_FF = 192, RW_KC_PAUSE = 193 };   /* X keycodes of F13-F15 (evdev) */
-typedef struct {   /* same layout as Mednafen's NsoRwHeader */
+typedef struct {   /* the rewind header, in memory for in-process games */
     uint32_t magic, version, seq, enabled, w, h, rewinding, history, maxhist, frame, stride, nslots, head;
     uint32_t slot_frame[RW_SLOTS];
-    uint32_t fastforward;   /* the fast-forward key is active (0 with an older Mednafen) */
-    uint32_t paused;        /* Mednafen's pause (frame advance) holds the game (version 2) */
-    uint32_t stop_at;       /* written by NSO: Mednafen pauses when frame reaches it (version 3) */
-    uint32_t jump_to;       /* written by NSO while paused: Mednafen goes there at once, silently; 0 once shown (version 5) */
+    uint32_t fastforward;   /* the fast-forward key is active */
+    uint32_t paused;        /* the pause (frame advance) holds the game (version 2) */
+    uint32_t stop_at;       /* written by NSO: the game pauses when frame reaches it (version 3) */
+    uint32_t jump_to;       /* unused (version 5); always 0 */
 } RewindShm;
 #define RW_REPEAT_FIRST 0.32f    /* Left / Right held: first repeat */
 #define RW_REPEAT_NEXT 0.10f     /* then one thumbnail this often */
 
 static struct {
-    bool session, pixel, scanlines, crtgeom, showControls, texOk, hidden, injBack, injIns, injPause, menuTap, filterPoint;
+    bool session, pixel, scanlines, crtgeom, showControls, texOk, injBack, injIns, injPause, menuTap, filterPoint;
     bool open;       /* the rewind screen is open */
     bool holdPause;  /* closed with A / B: the game stays paused until the close button is released */
     int run;         /* inside the screen: 0 paused, 3 / 4 the game goes back / forward to the chosen frame */
@@ -141,28 +124,25 @@ static struct {
     int entTex[RW_SLOTS + 1];     /* their textures: a slot index, or -1 for the live frame */
     int entN;
     bool prevRwIn, prevFfIn, prevBack, prevCancel;   /* the inputs last frame (a tap is its press) */
-    bool stepRan;    /* the seek's game ran (Mednafen unpaused) */
+    bool stepRan;    /* the seek's game ran (unpaused) */
     bool snap;       /* the strip is drawn at the slide's position (stepFrom -> stepTo, chosen frames) */
     int stepFrom, stepTo, seekFrom;
     float snapT;
     float pauseCool, pauseDown, stepT;
-    char shmPath[1300], menuDir[1200];
     void *map;
     size_t mapSize;
     volatile RewindShm *shm;
-    Display *dpy;
-    Window child;
     RewindAnim anim;
     Texture2D liveTex, slotTex[RW_SLOTS];
     uint32_t slotLoaded[RW_SLOTS], seenSeq, liveW, liveH;
-    float retry, startT, pressAlpha;
+    float startT, pressAlpha;
     int picX, picY, picW, picH;
     bool local;      /* in-process game: the header below lives in memory, keys are flags */
     Rectangle localPic;
     bool n64;        /* Rewind_SetN64 */
     bool tap, tapAny;   /* Rewind_SetTap; a snapshot exists */
     uint32_t tapOldest; /* tap mode: the oldest frame with a snapshot */
-    int fw, fh;      /* the largest frame: Mednafen's RW_FW x RW_FH, or the in-process game's own */
+    int fw, fh;      /* the largest frame: the default RW_FW x RW_FH, or the in-process game's own */
     size_t frameBytes;
     uint8_t *upBuf;  /* Rewind_UploadLive's copy of the live frame */
     int idx;         /* the chosen entry (ent[idx]); entN - 1 = NOW, the frame the game was frozen at */
@@ -176,11 +156,9 @@ static struct {
     float menuSentT;
     bool openPend;   /* the Suspend Menu asked for this screen: it opens as soon as the game is back on screen */
     float openT;
-    bool jumping;    /* A: Mednafen goes to jump_to */
     bool prevL, prevR;
 } rw;
 
-static int Rewind_XError(Display *d, XErrorEvent *e) { (void)d; (void)e; return 0; }
 static Font rwStarFont;   /* Rewind_SetStarFont, kept across sessions */
 #define RW_STAR_CP 0xF005 /* nf-fa-star */
 
@@ -198,29 +176,12 @@ bool Rewind_NeedsDraw(void)
     return false;
 }
 
-static void Rewind_SetHidden(bool hide)
-{
-    if (!rw.dpy || !rw.child || rw.hidden == hide) return;
-    int (*old)(Display *, XErrorEvent *) = XSetErrorHandler(Rewind_XError);
-    if (hide) XShapeCombineRectangles(rw.dpy, rw.child, ShapeBounding, 0, 0, NULL, 0, ShapeSet, Unsorted);
-    else XShapeCombineMask(rw.dpy, rw.child, ShapeBounding, 0, 0, None, ShapeSet);
-    XSync(rw.dpy, False);
-    XSetErrorHandler(old);
-    rw.hidden = hide;
-}
-
 static void Rewind_Key(int code, bool *injected, bool down)
 {
-    if (rw.local) {   /* the game reads the flags; the pause key toggles, as Mednafen's does */
-        if (*injected == down) return;
-        *injected = down;
-        if (code == RW_KC_PAUSE && down && rw.shm) rw.shm->paused = !rw.shm->paused;
-        return;
-    }
-    if (!rw.dpy || *injected == down) return;
-    XTestFakeKeyEvent(rw.dpy, (unsigned)code, down, CurrentTime);
-    XSync(rw.dpy, False);
+    /* the game reads the flags; the pause key toggles */
+    if (*injected == down) return;
     *injected = down;
+    if (code == RW_KC_PAUSE && down && rw.shm) rw.shm->paused = !rw.shm->paused;
 }
 
 /* Releases the injected keys and forgets the trigger press. */
@@ -240,21 +201,15 @@ static void Rewind_KeysUp(void)
 }
 
 /* The physical keyboard, whatever window has the focus. */
-static bool Rewind_KeyDown(const char keys[32], KeySym sym)
+static bool Rewind_KeyDown(int key)
 {
-    if (rw.local) {   /* NSO's own window has the keyboard */
-        int k = sym == XK_BackSpace ? KEY_BACKSPACE : sym == XK_Left ? KEY_LEFT : sym == XK_Right ? KEY_RIGHT
-              : sym == XK_Return ? KEY_ENTER : sym == XK_space ? KEY_SPACE : sym == XK_Escape ? KEY_ESCAPE : 0;
-        return k && IsKeyDown(k);
-    }
-    KeyCode c = rw.dpy ? XKeysymToKeycode(rw.dpy, sym) : 0;
-    return c && (keys[c >> 3] & (1 << (c & 7)));
+    return IsKeyDown(key);   /* NSO's own window has the keyboard */
 }
 
-/* A Mednafen that publishes its pause state (shared file version 2). */
+/* A game that publishes its pause state (header version 2). */
 static bool Rewind_CanPause(void) { return rw.shm && rw.shm->version >= 3; }
 
-/* Brings Mednafen's pause to `want`: one press of its pause key (held a few frames so Mednafen sees it),
+/* Brings the game's pause to `want`: one press of the pause key (held a few frames so the game sees it),
  * then a wait for the shared file to show the new state before trying again. */
 static void Rewind_Pause(bool want, float dt)
 {
@@ -340,30 +295,9 @@ void Rewind_End(void)
 {
     if (!rw.session) return;
     Rewind_KeysUp();
-    Rewind_SetHidden(false);
     Rewind_Unload();
-    if (rw.map && rw.local) free(rw.map);
-    else if (rw.map) munmap(rw.map, rw.mapSize);
-    if (rw.dpy) XCloseDisplay(rw.dpy);
+    free(rw.map);
     memset(&rw, 0, sizeof(rw));
-}
-
-void Rewind_Begin(const char *shmPath, const char *menuDir, bool pixel, bool scanlines, bool crtgeom, bool showControls)
-{
-    Rewind_End();
-    if (!shmPath || !menuDir) return;
-    memset(&rw, 0, sizeof(rw));
-    snprintf(rw.shmPath, sizeof(rw.shmPath), "%s", shmPath);
-    snprintf(rw.menuDir, sizeof(rw.menuDir), "%s", menuDir);
-    rw.fw = RW_FW;
-    rw.fh = RW_FH;
-    rw.frameBytes = RW_FRAME_BYTES;
-    rw.pixel = pixel;
-    rw.scanlines = scanlines;
-    rw.crtgeom = crtgeom;
-    rw.showControls = showControls;
-    rw.session = true;
-    RewindAnim_Init(&rw.anim);
 }
 
 void Rewind_Reset(void)
@@ -372,28 +306,6 @@ void Rewind_Reset(void)
     Rewind_KeysUp();
     rw.open = false;
     RewindAnim_Init(&rw.anim);
-    Rewind_SetHidden(false);
-}
-
-static void Rewind_Open(void)
-{
-    if (rw.local) return;
-    if (!rw.map) {
-        int fd = open(rw.shmPath, O_RDWR);   /* read-write: NSO sets stop_at */
-        struct stat st;
-        size_t want = RW_HEAD + (size_t)RW_FRAME_BYTES * (1 + RW_SLOTS);
-        if (fd >= 0 && fstat(fd, &st) == 0 && (size_t)st.st_size >= want) {
-            void *m = mmap(NULL, want, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
-            if (m != MAP_FAILED) {
-                const RewindShm *h = m;
-                if (h->magic == RW_MAGIC) { rw.map = m; rw.mapSize = want; rw.shm = m; }
-                else munmap(m, want);
-            }
-        }
-        if (fd >= 0) close(fd);
-    }
-    if (!rw.dpy) rw.dpy = XOpenDisplay(NULL);
-    if (!rw.child) rw.child = (Window)Embed_MenuWindowId(rw.menuDir);
 }
 
 static void Rewind_Textures(void)
@@ -411,7 +323,7 @@ static void Rewind_Textures(void)
     rw.liveW = rw.liveH = 0;
 }
 
-/* The live frame into liveTex, unless Mednafen was writing it meanwhile (seq odd or changed: tried
+/* The live frame into liveTex, unless the game was writing it meanwhile (seq odd or changed: tried
  * again next frame), so a half-written picture is never shown. */
 static void Rewind_UploadLive(void)
 {
@@ -436,7 +348,6 @@ static void Rewind_Close(void)
     rw.open = false;
     rw.holdPause = true;
     rw.applyState = 0;
-    rw.jumping = false;
     rw.repDir = 0;
 }
 
@@ -448,30 +359,22 @@ void Rewind_Frame(float dt, bool inGame, bool zl, bool zr, bool padA, bool padB,
         rw.prevOpenIn = rw.prevZr = true;   /* a button held across the Suspend Menu does nothing when the game is back */
         rw.open = false;
         rw.holdPause = false;
-        rw.jumping = false;
-        if (rw.shm) rw.shm->jump_to = 0;
+            if (rw.shm) rw.shm->jump_to = 0;
         if (rw.anim.phase) RewindAnim_Init(&rw.anim);
-        Rewind_SetHidden(false);
-        if (rw.openPend) {   /* asked from the Suspend Menu: the game must not run while that closes */
+            if (rw.openPend) {   /* asked from the Suspend Menu: the game must not run while that closes */
             rw.openT += dt;
             if (rw.openT > 3.0f) rw.openPend = false;
-            else if (rw.local) Rewind_Pause(true, dt);   /* (Mednafen was paused before the menu stopped it) */
+            else if (rw.local) Rewind_Pause(true, dt);
         }
         return;
     }
     if (rw.openPend && (rw.openT += dt) > 3.0f) rw.openPend = false;
     if (rw.menuSent && (rw.menuSentT += dt) > 3.0f) rw.menuSent = false;
-    if (rw.child || rw.local) rw.startT += dt;   /* the game's window exists: the start caption's clock */
-    if (!rw.local && (!rw.map || !rw.dpy || !rw.child)) {
-        rw.retry -= dt;
-        if (rw.retry <= 0.0f) { rw.retry = 0.25f; Rewind_Open(); }
-    }
-    char keys[32] = { 0 };
-    if (rw.dpy) XQueryKeymap(rw.dpy, keys);
-    bool kRw = Rewind_KeyDown(keys, XK_BackSpace);
-    bool kL = Rewind_KeyDown(keys, XK_Left), kR = Rewind_KeyDown(keys, XK_Right);
-    bool kOk = Rewind_KeyDown(keys, XK_Return) || Rewind_KeyDown(keys, XK_space);
-    bool kEsc = rw.local && Rewind_KeyDown(keys, XK_Escape);   /* Mednafen's own window: Escape is not ours */
+    rw.startT += dt;   /* the game's window exists: the start caption's clock */
+    bool kRw = Rewind_KeyDown(KEY_BACKSPACE);
+    bool kL = Rewind_KeyDown(KEY_LEFT), kR = Rewind_KeyDown(KEY_RIGHT);
+    bool kOk = Rewind_KeyDown(KEY_ENTER) || Rewind_KeyDown(KEY_SPACE);
+    bool kEsc = rw.local && Rewind_KeyDown(KEY_ESCAPE);
     bool back = padA || kOk, cancel = padB || kEsc;
     /* the button that opens the screen (N64: Star, Z being the game's ZL), which also closes it; ZR: Suspend Menu */
     bool opener = zl || kRw;
@@ -488,8 +391,7 @@ void Rewind_Frame(float dt, bool inGame, bool zl, bool zr, bool padA, bool padB,
             Sfx_Play(SFX_REWIND_OPEN);
             rw.run = 0;
             rw.applyState = 0;
-            rw.jumping = false;
-            rw.snap = false;
+                    rw.snap = false;
             rw.idx = -1;
             Rewind_EntriesNow();   /* NOW: the frame the game was frozen at */
             rw.prevRwIn = true;    /* this press does not close it again */
@@ -498,12 +400,7 @@ void Rewind_Frame(float dt, bool inGame, bool zl, bool zr, bool padA, bool padB,
             rw.repDir = L != R ? (L ? 1 : 2) : 0;   /* a direction already held waits for its repeat */
             rw.repT = RW_REPEAT_FIRST;
         } else if (zrPress && !rw.menuPend && !rw.menuSent) {
-            if (!rw.local && Rewind_CanPause()) {   /* Mednafen: pause first, the menu then stops it already silent */
-                rw.menuPend = true;
-                rw.menuT = 0.0f;
-            } else {
-                rw.menuTap = true;
-            }
+            rw.menuTap = true;
         }
     } else if (zrPress && !rw.applyState) {   /* ZR: leave the screen as it was and open the Suspend Menu */
         Rewind_Close();
@@ -558,21 +455,11 @@ void Rewind_Frame(float dt, bool inGame, bool zl, bool zr, bool padA, bool padB,
         if (rw.applyState == 1 && rw.run == 0 && rw.shm->paused) {   /* the game is still: go to the chosen frame */
             int to = (int)rw.sel, f = (int)rw.shm->frame;
             if (rw.idx >= rw.entN - 1 || to <= 0 || to >= f) rw.applyState = 3;   /* NOW: nothing to change */
-            else if (!rw.local && rw.shm->version >= 5) {   /* Mednafen: one jump, silent, it stays paused */
-                rw.shm->jump_to = (uint32_t)to;
-                rw.jumping = true;
-                rw.stepT = 0.0f;
-                rw.applyState = 2;
-            } else {   /* in-process game (or an older Mednafen): a step to the frame, stopping there by itself */
+            /* in-process game: a step to the frame, stopping there by itself */
                 Rewind_Seek(to);
                 rw.applyState = rw.run ? 2 : 3;
-            }
         }
-        if (rw.applyState == 2 && rw.jumping) {
-            rw.stepT += dt;
-            if (rw.shm->jump_to == 0 || rw.stepT > 3.0f) { rw.shm->jump_to = 0; rw.jumping = false; rw.applyState = 3; }
-        }
-        if (rw.applyState == 3 || (rw.applyState == 2 && !rw.jumping && rw.run == 0)) {
+        if (rw.applyState == 3 || (rw.applyState == 2 && rw.run == 0)) {
             rw.snap = false;
             Rewind_Close();   /* the strip keeps the chosen thumbnail while it zooms back */
         }
@@ -594,26 +481,20 @@ void Rewind_Frame(float dt, bool inGame, bool zl, bool zr, bool padA, bool padB,
     if (!was && rw.open) rw.pressAlpha = RewindAnim_StartAlpha(rw.startT);   /* caption 1 only if it is showing */
     RewindAnim_Step(&rw.anim, rw.open, dt);
     if (!was && RewindAnim_Active(&rw.anim)) {
-        XWindowAttributes at;
-        int (*old)(Display *, XErrorEvent *) = XSetErrorHandler(Rewind_XError);
-        if (rw.local && rw.localPic.width > 0.0f) {
+        if (rw.localPic.width > 0.0f) {
             rw.picX = (int)rw.localPic.x; rw.picY = (int)rw.localPic.y;
             rw.picW = (int)rw.localPic.width; rw.picH = (int)rw.localPic.height;
-        } else if (rw.dpy && rw.child && XGetWindowAttributes(rw.dpy, rw.child, &at) && at.width > 0) {
-            rw.picX = at.x; rw.picY = at.y; rw.picW = at.width; rw.picH = at.height;
         } else {
             rw.picW = GetScreenWidth(); rw.picH = GetScreenHeight(); rw.picX = rw.picY = 0;
         }
-        XSetErrorHandler(old);
         Rewind_Textures();
     }
-    Rewind_SetHidden(!RewindAnim_RealWindowShows(&rw.anim));
     if (RewindAnim_Active(&rw.anim) && rw.shm && rw.texOk) Rewind_UploadLive();
 }
 
 #ifdef NSO_RUNAHEAD
-/* Shelved (off; build with -DNSO_RUNAHEAD and a Mednafen built with it): run-ahead previews from commit
- * c53f23d. Mednafen (shared file version 4) publishes, while paused, the 2 frames before and the 2 after
+/* Shelved (off; build with -DNSO_RUNAHEAD): run-ahead previews from commit
+ * c53f23d. The game (shared header version 4) publishes, while paused, the 2 frames before and the 2 after
  * the shown one (rewound_last, near_seq, near_valid after stop_at; 4 frames after the 64 slots). Not wired
  * in: it flickered and needs a frozen-texture design before it comes back. Kept for future work. */
 enum { RW_NEAR = 4 };
@@ -698,7 +579,7 @@ void Rewind_BeginLocal(bool pixel, bool scanlines, bool crtgeom, bool showContro
     rw.shm->enabled = 1;
     rw.shm->stride = 60;
     rw.shm->nslots = RW_SLOTS;
-    rw.shm->maxhist = 599;   /* Mednafen's -srwframes 600 */
+    rw.shm->maxhist = 599;   /* 600 frames of history */
     rw.pixel = pixel;
     rw.scanlines = scanlines;
     rw.crtgeom = crtgeom;
@@ -764,7 +645,7 @@ void Rewind_LocalShow(const unsigned char *rgb24, int w, int h)
     __atomic_add_fetch(&rw.shm->seq, 1, __ATOMIC_RELEASE);
 }
 
-/* As Mednafen's NsoRw_Frame: counters, then the frame (RGBA) and every stride-th one as a thumbnail. */
+/* Records counters, then the frame (RGBA) and every stride-th one as a thumbnail. */
 static void Rewind_LocalPublishEx(const unsigned char *rgb24, int w, int h, bool rewound, bool countOnly);
 void Rewind_LocalPublish(const unsigned char *rgb24, int w, int h, bool rewound)
 {
@@ -790,7 +671,7 @@ static void Rewind_LocalPublishEx(const unsigned char *rgb24, int w, int h, bool
     if (rewound) {
         if (s->history) { s->history--; s->frame--; }
     } else {
-        for (int i = 0; i < RW_SLOTS; i++)   /* as Mednafen: played on from here, the future they showed is gone */
+        for (int i = 0; i < RW_SLOTS; i++)   /* played on from here, the future they showed is gone */
             if (s->slot_frame[i] > s->frame) s->slot_frame[i] = 0;
         s->frame++;
         if (rw.tap) s->history = rw.tapAny && s->frame > rw.tapOldest ? s->frame - rw.tapOldest : 0;   /* snapshots, not frames */
@@ -937,7 +818,7 @@ void Rewind_Draw(Font font, const char *capSuspend, const char *capRewind, const
             else DrawTexturePro(selTex, src, (Rectangle){ x, y, w, h }, (Vector2){ 0, 0 }, 0.0f, WHITE);
         }
         if (rw.scanlines && !crt && look.scale > 0.9f && !RewindAnim_RealWindowShows(&rw.anim)) {
-            /* Mednafen's scanlines (90%): the lower half of every source row, only while the
+            /* the game's scanlines (90%): the lower half of every source row, only while the
              * picture is close to its real size where the lines are still clean */
             float row = h / (float)rw.liveH, a = 0.9f * fminf(1.0f, (look.scale - 0.9f) / 0.1f);
             for (int r = 0; r < (int)rw.liveH; r++)
@@ -998,7 +879,6 @@ void Rewind_Draw(Font font, const char *capSuspend, const char *capRewind, const
 }
 
 #else   /* not Linux: no rewind */
-void Rewind_Begin(const char *a, const char *b, bool c, bool d, bool e, bool f) { (void)a; (void)b; (void)c; (void)d; (void)e; (void)f; }
 void Rewind_Reset(void) {}
 void Rewind_End(void) {}
 void Rewind_Frame(float dt, bool a, bool b, bool c, bool d, bool e, bool l, bool r) { (void)dt; (void)a; (void)b; (void)c; (void)d; (void)e; (void)l; (void)r; }
