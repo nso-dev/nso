@@ -255,7 +255,6 @@ mapping) is saved.
 | Move a game (hold to sort, arrows move it) | Y (hold) | Y |
 | Game details panel | X | X |
 | Statistics | S | (also from the in-game Home menu) |
-| Organization sidebar | O | |
 | Sort panel | T (or hold Y) | C-Right on the N64 pad |
 
 On the main menu, Down moves to the dock: **Downloads** (the self-updater),
