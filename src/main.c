@@ -126,6 +126,12 @@ static const char *Status_LegendText(void);
 static float StatusHudK(float sw, float sh);
 static float SystemTileScale(int i);
 static void Downloads_DrawSmooth(float sw, float sh);
+static void Album_DrawSmooth(float sw, float sh);
+static void Album_Close(void);
+static void Album_Open(void);
+static void Album_Input(bool up, bool down, bool left, bool right, bool ok, bool back);
+static void Album_CaptureInput(void);
+static void Album_CaptureFrame(void);
 static int HomeCount(void);
 static void Ctl_Draw(float sw, float sh);
 static void Ctl_DrawSmooth(float sw, float sh);
@@ -1870,10 +1876,12 @@ static Rectangle SystemTileRect(int i, float *radius) {
 #define MENU_BAR_CONTROLLERS  0xF02B4  /* nf-md-google_controller */
 #define MENU_BAR_POWER        0xF0425  /* nf-md-power */
 #define MENU_BAR_CLOUD        0xF0ED   /* nf-fa-cloud_download: the Downloads screen */
-#define MENU_BAR_ICON_COUNT   4
-enum { MENU_BAR_DL = 0, MENU_BAR_GET = 1, MENU_BAR_CTL = 2, MENU_BAR_PWR = 3 };   /* menuBarFocus */
+#define MENU_BAR_IMAGE        0xF03E   /* nf-fa-image: the Screenshots album */
+#define MENU_BAR_ICON_COUNT   5
+enum { MENU_BAR_DL = 0, MENU_BAR_GET = 1, MENU_BAR_SHOT = 2, MENU_BAR_CTL = 3, MENU_BAR_PWR = 4 };   /* menuBarFocus */
 static bool ctlOpen;   /* the Controllers screen (ctl_ui.h) */
 static bool dlOpen;    /* the Downloads screen (downloads_ui.h) */
+static bool albumOpen; /* the Screenshots album (album_ui.h) */
 static bool uiInRt;   /* drawing into an offscreen target already (the home cross-fade) */
 struct CtlTip { char name[128]; int player, type; bool gone; };   /* gone: a disconnect tip */
 typedef struct CtlTip CtlTip;
@@ -2507,7 +2515,7 @@ static bool OverlayActive(void) {
         || sbWidthPhase != SB_WIDTH_IDLE
         || mosaicExitPhase != MOSAIC_EXIT_NONE
         || liveConfirm != 0
-        || powerDialogOpen || ctlOpen || dlOpen;
+        || powerDialogOpen || ctlOpen || dlOpen || albumOpen;
 }
 
 /* A game is launchable once its configured binary exists. */
@@ -2864,6 +2872,7 @@ static bool MenuArts_Ready(void)
 #include "transitions.h"
 
 #include "home_ui.h"
+#include "album_ui.h"
 
 // ====================== MAIN PROGRAM ======================
 
@@ -3000,6 +3009,18 @@ static void Debug_EnvHooks(void)
         }
     }
 
+    {   /* Debug: NSO_OPEN_ALBUM=bar focuses the dock's Screenshots icon after the intro; 1 opens the
+         * album, full opens it with its first screenshot full screen */
+        static bool alAuto = false;
+        const char *oa = getenv("NSO_OPEN_ALBUM");
+        if (oa && oa[0] && !alAuto && currentState == SYSTEMS && introFrames >= INTRO_FRAMES) {
+            alAuto = true;
+            menuBarFocus = MENU_BAR_SHOT;
+            if (strcmp(oa, "bar") != 0) Album_Open();
+            if (!strcmp(oa, "full")) Album_Input(false, false, false, false, true, false);
+        }
+    }
+
     {   /* Debug: NSO_OPEN_UPDATES=bar focuses the dock's Updates icon after the intro (when it shows);
          * install presses it as soon as an update is found (the install test) */
         static bool updAuto = false, updAutoInstall = false;
@@ -3060,6 +3081,12 @@ static void HandleSystemsInput(const NavInput *in, bool canNavigate, bool overla
     if (canNavigate && !Home_XFadeActive() && !Home_InGame()
         && IsKeyPressed(KEY_END)) {
         nsoQuit = true;
+        return;
+    }
+    if (albumOpen) {
+        Album_Input(IsKeyPressed(KEY_UP) || gpUp, IsKeyPressed(KEY_DOWN) || gpDown,
+                    IsKeyPressed(KEY_LEFT) || gpLeft, IsKeyPressed(KEY_RIGHT) || gpRight,
+                    IsKeyPressed(KEY_A) || gpConfirm, IsKeyPressed(KEY_B) || gpBack);
         return;
     }
     if (dlOpen) {
@@ -3126,6 +3153,9 @@ static void HandleSystemsInput(const NavInput *in, bool canNavigate, bool overla
             Sfx_Play(SFX_CLICK);
         } else if (menuBarFocus == MENU_BAR_GET && okBar) {
             Downloads_Open();   /* the Downloads screen (downloads_ui.h) */
+            Sfx_Play(SFX_CLICK);
+        } else if (menuBarFocus == MENU_BAR_SHOT && okBar) {
+            Album_Open();   /* the Screenshots album (album_ui.h) */
             Sfx_Play(SFX_CLICK);
         } else if (menuBarFocus == MENU_BAR_CTL && okBar) {
             Ctl_Open();
@@ -4023,6 +4053,9 @@ int main(int argc, char **argv) {
                 PollInputEvents();
                 WaitTime(1.0 / (double)FPS);
             }
+            Album_CaptureCleanup();
+            Album_CaptureInput();   /* F12: a hosted game's window is copied from the X screen */
+            Album_CaptureFrame();
             continue;
         }
         frontendIdleBlanked = false;
@@ -4040,7 +4073,10 @@ int main(int argc, char **argv) {
             PadNotice_Draw(font);
         }
 
+        Album_CaptureCleanup();
+        Album_CaptureInput();
         Notify_Draw();   /* the floating notification, over everything */
+        Album_CaptureFrame();
         Debug_Screenshot();
 
         EndDrawing();

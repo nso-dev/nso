@@ -334,7 +334,7 @@ static void DrawSystemMenuBar(float offsetX, float sw, float sh, SystemRowLayout
     midY = by + bh * 0.5f;
     icon = MENU_BAR_ICON * k;
     firstCx = bx + pad;
-    const int cps[MENU_BAR_ICON_COUNT] = { MENU_BAR_DOWNLOAD, MENU_BAR_CLOUD, MENU_BAR_CONTROLLERS, MENU_BAR_POWER };
+    const int cps[MENU_BAR_ICON_COUNT] = { MENU_BAR_DOWNLOAD, MENU_BAR_CLOUD, MENU_BAR_IMAGE, MENU_BAR_CONTROLLERS, MENU_BAR_POWER };
     Rectangle bar = { bx, by, bw, bh };
 
     DrawRectangleRounded(bar, 1.0f, 64, MENU_BAR_FILL);
@@ -384,6 +384,7 @@ static void DrawSystemMenuBar(float offsetX, float sw, float sh, SystemRowLayout
             }
             if (sel) {   /* the focused icon's name floats under it, fading/rising in on each move */
                 const char *lab = T(i == MENU_BAR_PWR ? S_BAR_SHUTDOWN : i == MENU_BAR_CTL ? S_BAR_CONTROLLERS
+                                    : i == MENU_BAR_SHOT ? S_SHOT_TITLE
                                     : i == MENU_BAR_GET ? S_BAR_DOWNLOADS : S_UPD_TITLE);
                 float lfs = 36.0f * kHud, u = HomeEaseOut(barLabelT);
                 Vector2 lm = MeasureTextEx(textFont, lab, lfs, 0.0f);
@@ -503,6 +504,7 @@ static void DrawSystemMenu(float offsetX) {
     if (powerDialogOpen || powerDlgA > 0.001f) DrawPowerDialog(sw, sh);
     Ctl_DrawSmooth(sw, sh);   /* draws while open and while its close animation runs */
     Downloads_DrawSmooth(sw, sh);
+    Album_DrawSmooth(sw, sh);
 }
 
 #endif

@@ -72,6 +72,7 @@ static void Home_DismissOverlays(void)
     powerDialogOpen = false;
     if (ctlOpen) Ctl_Close();
     if (dlOpen) Downloads_Close();
+    if (albumOpen) Album_Close();
     if (currentState == MOSAIC) InfoBar_Request(INFO_BAR_MOSAIC);
 }
 
@@ -131,7 +132,8 @@ static void Home_UnloadGfx(void)
     if (home.menuRt.id) { UnloadRenderTexture(home.menuRt); home.menuRt = (RenderTexture2D){ 0 }; }
 }
 
-static void Home_CaptureUnderlay(void)
+/* The picture on the screen: a hosted game's own window copied from the X screen, else NSO's frame. */
+static Image Screen_CaptureImage(void)
 {
     Image img = { 0 };
 #ifndef _WIN32
@@ -183,6 +185,12 @@ static void Home_CaptureUnderlay(void)
     }
 #endif
     if (!img.data) img = LoadImageFromScreen();
+    return img;
+}
+
+static void Home_CaptureUnderlay(void)
+{
+    Image img = Screen_CaptureImage();
     Home_UnloadGfx();
     if (img.data) {
         home.underlay = LoadTextureFromImage(img);
@@ -289,6 +297,7 @@ static void Home_GoToMainMenu(void)
     powerDialogOpen = false;
     if (ctlOpen) Ctl_Close();
     if (dlOpen) Downloads_Close();
+    if (albumOpen) Album_Close();
     introOpacity = 0.0f;
     introFrames = INTRO_FRAMES;
     mosaicIntroPhase = MOSAIC_INTRO_NONE;

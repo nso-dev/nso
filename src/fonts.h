@@ -148,7 +148,7 @@ static void Fonts_LoadNerd(Font font)
     menuBarFontLoaded = false;
     menuBarFont = (Font){ 0 };
     if (nerd.data) {
-        int barCps[MENU_BAR_ICON_COUNT] = { MENU_BAR_DOWNLOAD, MENU_BAR_CLOUD, MENU_BAR_CONTROLLERS, MENU_BAR_POWER };
+        int barCps[MENU_BAR_ICON_COUNT] = { MENU_BAR_DOWNLOAD, MENU_BAR_CLOUD, MENU_BAR_IMAGE, MENU_BAR_CONTROLLERS, MENU_BAR_POWER };
         menuBarFont = FontFile_Load(&nerd, 128, barCps, MENU_BAR_ICON_COUNT);
         menuBarFontLoaded = (menuBarFont.texture.id != 0 && menuBarFont.glyphCount >= MENU_BAR_ICON_COUNT);
         for (int g = 0; menuBarFontLoaded && g < MENU_BAR_ICON_COUNT; g++)   /* a glyph the font lacks is blank */
