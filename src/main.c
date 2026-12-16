@@ -7,7 +7,7 @@
  *   sysmenu_ui.h, hint_ui.h,    pad watch and hint glyphs, shadows / info bars / blur
  *   fx_ui.h
  *   scrape_ui.h, repo_ui.h      box-art scraper, repository downloads
- *   sidebar_ui.h, then syslist.h (implementation), gamesel_ui.h, padui.h, ctl_ui.h, upd_ui.h
+ *   sidebar_ui.h, then syslist.h (implementation), padui.h, ctl_ui.h, upd_ui.h
  *   portget_ui.h, catpick.h, version_ui.h, sortpanel.h, details_ui.h, statuspanel.h
  *   gamelaunch.h, transitions.h, home_ui.h, fonts.h
  * then main(). */
@@ -117,9 +117,6 @@ static void EnsureDirectoryTree(const char *path);
 static const char *GameSlug(const GameEntry *game, char *slug, size_t cap);
 static void Lang_ConfigPath(char *dst, size_t n);
 static bool GameIsLaunchable(const GameEntry *game);
-static void ScrapeMenu_ChoicePrevPoll(void);
-static void ScrapeMenu_ChoicePrevStop(void);
-static Texture2D ScrapeMenu_ChoicePreview(void);
 static void GameExit_Reset(void);
 static void GameExit_Begin(void);
 static void GameExit_Step(float dt);
@@ -161,9 +158,6 @@ static void Version_Refresh(int sys);
 static int Pad_N64Index(void);
 static NsoPadLink Pad_LinkNow(void);
 static void DrawSystemTileBody(const PlatformEntry *p, Rectangle dst, float r);
-static int SortPanel_DatesMissing(void);
-static void SortPanel_DatesScrape(const char *yearText, const char *monthText);
-static void ScrapeMenu_Start(int replace);
 static void System_Prepare(int s);
 static bool SysIdIsRetro(const char *id);
 static bool PortGet_RomSeen(const PortAsset *a, char *dst, size_t n);
@@ -1157,47 +1151,6 @@ static float sbWidthRest = 0.0f;  /* full open width during bounce */
 static float sbWidthT = 0.0f;     /* seconds into the open / close curve */
 static float sbWidthFrom = 0.0f;  /* width the open curve starts from */
 
-typedef enum {
-    SCRAPE_IDLE = 0,
-    SCRAPE_INDEX,
-    SCRAPE_FILE,
-    SCRAPE_DATES,   /* release year + month files, then done */
-    SCRAPE_SCAN,    /* walk the title list without a curl in flight */
-    SCRAPE_CHOOSE,  /* 2+ box-art candidates: wait for the user to pick one */
-} ScrapePhase;
-
-enum { SCRAPE_CHOICE_MAX = 16 };
-/* The cover scraper (scrape_ui.h): the download in flight, the title list it walks, the Select games
- * list and the ROM identification caches. */
-static struct {
-    ScrapePhase phase;
-    bool busy, cancel, replace;
-    int game, misses;
-    int active;
-    NsoProc proc;
-    char **names;
-    int nameCount;
-    char id[32];
-    char part[2200];
-    char part2[2200];   /* second download of the dates phase */
-    bool indexNext;     /* covers follow the dates phase */
-    char dest[2200];
-    int aliasHops;      /* Named_Boxarts text alias follow, per file */
-    NsoMsg msg;
-    bool only[MAX_GAMES];   /* with onlyOn: covers of these games only (Select games) */
-    bool onlyOn;
-    bool romOnly;           /* next Start() is scoped to ROMs in systems/<id>/roms/ */
-    bool autoPick;          /* Download all: pick the best No-Intro name, no picker */
-    int choiceN, choiceCur;
-    const char *choices[SCRAPE_CHOICE_MAX];
-    char choiceTitle[160];
-    /* Select games (SNES region list): scrape these titles instead of the catalog. */
-    char listTitle[SYSLIST_MAX][SYSLIST_NAME];
-    char listAlias[SYSLIST_MAX][SYSLIST_NAME];
-    char listDest[SYSLIST_MAX][256];
-    char listFile[SYSLIST_MAX][SYSLIST_NAME];   /* exact Named_Boxarts filename */
-    int listCount;
-} scrape = { .phase = SCRAPE_IDLE, .active = -1, .msg = { -1, 0, "" } };
 
 /* Settings-icon spin / highlight morph from sidebar width progress (rail→open maps to 0→1). */
 static float gearSpinAngle = 0.0f;
@@ -1307,7 +1260,7 @@ typedef enum { HOME_XFADE_NONE = 0, HOME_XFADE_IN, HOME_XFADE_OUT } HomeXFadePha
 static struct {
     HomeReturn returnTo;
     int retSidebarItem, retSetRow;
-    bool retPanelFocus, retPad, retGameSel;
+    bool retPanelFocus, retPad;
     int retSys, retGame;
     float retViewY;
     bool resumePending;
@@ -1686,7 +1639,7 @@ static const char *InfoBar_Text(InfoBarId id) {
         case INFO_BAR_MOSAIC:  return T(gridLifted ? S_MOVE_INFO : S_MOSAIC_INFO);
         case INFO_BAR_SIDEBAR:
             if (PadUi_BarText()) return PadUi_BarText();
-            return scrape.busy ? T(S_INFO_CANCEL) : T(S_SIDEBAR_INFO);
+            return T(S_SIDEBAR_INFO);
         case INFO_BAR_STATUS:  return Status_LegendText();
         default: return NULL;
     }
@@ -1989,7 +1942,6 @@ static void Lang_ConfigPath(char *dst, size_t n) {
 #include "sidebar_ui.h"
 #define SYSLIST_IMPLEMENTATION
 #include "syslist.h"
-#include "gamesel_ui.h"
 #include "padui.h"
 #include "ctl_ui.h"
 #include "padgame_ui.h"
@@ -2526,16 +2478,8 @@ static void Sidebar_HandleInput(bool gpUp, bool gpDown, bool gpLeft, bool gpRigh
     bool ok = IsKeyPressed(KEY_A) || gpConfirm;
     bool back = IsKeyPressed(KEY_B) || gpBack;
     if (PadUi_SwallowBack()) back = false;
-    if (gsOpen && sidebar.panelFocus) {   /* Select games owns the panel (and its runs) */
-        GameSel_Input(up, down, ok, back, IsKeyPressed(KEY_LEFT) || gpLeft);
-        return;
-    }
     if (padOpen && sidebar.panelFocus) {   /* the controller screen owns the panel */
         PadUi_Input(up, down, ok, back, IsKeyPressed(KEY_LEFT) || gpLeft);
-        return;
-    }
-    if (scrape.busy) {   /* a scrape owns the menu: B cancels it */
-        if (back) ScrapeMenu_Cancel();
         return;
     }
     if (sidebar.panelFocus) {
@@ -2577,8 +2521,6 @@ static void Sidebar_HandleInput(bool gpUp, bool gpDown, bool gpLeft, bool gpRigh
         sidebar.setRow = 0;
         sbPanelShift = 0.0f;
         if (padOpen) PadUi_Close();
-        if (!GameSel_Busy()) gsOpen = false;
-        Msg_Clear(&scrape.msg);
         Sfx_Play(SB_SFX_ACCEPT);
     } else if (ok) {
         SidebarAnim_Play(sidebar.item, +1);   /* no function: replay the one-shot */
@@ -2881,116 +2823,6 @@ static void HideFlip_Update(float dt)
 
 #include "details_ui.h"
 
-
-/* Preview the focused box-art candidate (a short curl into assets/cache). */
-static Texture2D scrapeChoicePrev;
-static int scrapeChoicePrevAt = -1;
-static char scrapeChoicePrevPart[4200];
-static NsoProc scrapeChoicePrevProc;
-static int scrapeChoicePrevBusy;
-
-static void ScrapeMenu_ChoicePrevUnload(void)
-{
-    if (scrapeChoicePrev.id != 0) UnloadTexture(scrapeChoicePrev);
-    scrapeChoicePrev = (Texture2D){ 0 };
-}
-
-static void ScrapeMenu_ChoicePrevStop(void)
-{
-    if (scrapeChoicePrevBusy && NsoProcOk(scrapeChoicePrevProc))
-        NsoSpawnKill(scrapeChoicePrevProc);
-    scrapeChoicePrevProc = NsoProcNone();
-    scrapeChoicePrevBusy = 0;
-    if (scrapeChoicePrevPart[0]) {
-        FileRemove(scrapeChoicePrevPart);
-        scrapeChoicePrevPart[0] = '\0';
-    }
-    ScrapeMenu_ChoicePrevUnload();
-    scrapeChoicePrevAt = -1;
-}
-
-static void ScrapeMenu_ChoicePrevPoll(void)
-{
-    const char *file, *playlist;
-    char url[2048], cache[2400];
-    int code = 0;
-    if (!(scrape.busy && scrape.phase == SCRAPE_CHOOSE)) {
-        if (scrapeChoicePrevBusy || scrapeChoicePrev.id || scrapeChoicePrevAt >= 0)
-            ScrapeMenu_ChoicePrevStop();
-        return;
-    }
-    if (scrapeChoicePrevBusy && NsoSpawnExited(&scrapeChoicePrevProc, &code)) {
-        scrapeChoicePrevBusy = 0;
-        scrapeChoicePrevProc = NsoProcNone();
-        if (code == 0 && scrapeChoicePrevPart[0] && Scrape_LooksLikeImage(scrapeChoicePrevPart)) {
-            Image img = LoadBoxartImage(scrapeChoicePrevPart);
-            ScrapeMenu_ChoicePrevUnload();
-            if (img.data) {
-                scrapeChoicePrev = LoadTextureFromImage(img);
-                UnloadImage(img);
-            }
-        }
-        if (scrapeChoicePrevPart[0]) FileRemove(scrapeChoicePrevPart);
-        scrapeChoicePrevPart[0] = '\0';
-    }
-    /* One attempt per focused candidate: a failed download or decode leaves
-     * the pane empty instead of respawning curl every frame. */
-    if (scrapeChoicePrevAt == scrape.choiceCur)
-        return;
-    if (scrapeChoicePrevBusy) {
-        NsoSpawnKill(scrapeChoicePrevProc);
-        scrapeChoicePrevProc = NsoProcNone();
-        scrapeChoicePrevBusy = 0;
-        if (scrapeChoicePrevPart[0]) FileRemove(scrapeChoicePrevPart);
-        scrapeChoicePrevPart[0] = '\0';
-    }
-    ScrapeMenu_ChoicePrevUnload();
-    scrapeChoicePrevAt = scrape.choiceCur;
-    file = (scrape.choiceCur >= 0 && scrape.choiceCur < scrape.choiceN)
-        ? scrape.choices[scrape.choiceCur] : NULL;
-    playlist = Scrape_Playlist(scrape.id[0] ? scrape.id : ActiveSystem()->platform->id);
-    if (!file || !file[0] || !playlist
-        || Scrape_ImageUrl(url, sizeof(url), playlist, file) != 0)
-        return;
-    snprintf(cache, sizeof(cache), "%s", GetDataPath("assets/cache"));
-    MakeDirectory(GetDataPath("assets"));
-    MakeDirectory(cache);
-    {
-        /* Unique per download, so a killed or slow curl can never write into
-         * the file the next one (or the decoder) is using. */
-        static unsigned prevSeq = 0;
-        snprintf(scrapeChoicePrevPart, sizeof(scrapeChoicePrevPart),
-                 "%s/scrape-choice-preview-%ld-%u.part", cache, (long)getpid(), ++prevSeq);
-    }
-    {
-        char *argv[13];
-        argv[0] = "curl";
-        argv[1] = "-fsSL";
-        argv[2] = "--max-time";
-        argv[3] = "30";
-        argv[4] = "--retry";
-        argv[5] = "1";
-        argv[6] = "--retry-delay";
-        argv[7] = "1";
-        argv[8] = "--create-dirs";
-        argv[9] = "-o";
-        argv[10] = scrapeChoicePrevPart;
-        argv[11] = url;
-        argv[12] = NULL;
-        scrapeChoicePrevProc = NsoSpawnArgv(NULL, argv);
-        if (!NsoProcOk(scrapeChoicePrevProc)) {
-            scrapeChoicePrevPart[0] = '\0';
-            return;
-        }
-        scrapeChoicePrevBusy = 1;
-    }
-}
-
-static Texture2D ScrapeMenu_ChoicePreview(void)
-{
-    ScrapeMenu_ChoicePrevPoll();
-    return scrapeChoicePrev;
-}
 
 #include "statuspanel.h"
 
@@ -3669,7 +3501,6 @@ static void App_Shutdown(Font font)
     CoverSize_Stop();
     for (int i = 0; i < port_asset_count && i < PG_MAX; i++)
         if (pgState[i] == PG_BUSY) atomic_store(&pgJob[i].cancel, true);
-    if (GameSel_Busy()) GameSel_Cancel();
     UnloadAllBoxarts();
     if (enterLogoOk) UnloadFont(enterLogoFont);
     if (enterTextOk) UnloadFont(enterTextFont);
@@ -4195,9 +4026,7 @@ int main(int argc, char **argv) {
             Sidebar_HandleInput(gpUp, gpDown, gpLeft, gpRight, gpConfirm, gpBack);
         }
 
-        ScrapeMenu_Poll();
         Update_Poll();
-        GameSel_Poll();
         Details_Update(dt);
         Status_Update(dt);
         {   /* move-mode look: linear, picom default rates (see Details) */

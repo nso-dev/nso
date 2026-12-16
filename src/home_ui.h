@@ -54,9 +54,6 @@ static void Home_DismissOverlays(void)
         gridLiftMoved = false;
     }
     if (padOpen) PadUi_Close();
-    if (GameSel_Busy()) GameSel_Cancel();
-    gsOpen = false;
-    if (scrape.busy) ScrapeMenu_Cancel();
     if (detailsOpen) Details_Close();
     HideFlip_Finish();
     if (statusOpen) Status_Close();
@@ -102,13 +99,12 @@ static void Home_SaveReturn(void)
     if (SortPanel_Active()) { home.returnTo = HOME_RET_SORT; return; }
     if (gridLifted) { home.returnTo = HOME_RET_LIFT; return; }
     if (sidebar.open || sidebar.expandPending || sidebar.closing || sidebar.panelFocus
-        || padOpen || gsOpen || GameSel_Busy() || scrape.busy) {
+        || padOpen) {
         home.returnTo = HOME_RET_SIDEBAR;
         home.retSidebarItem = sidebar.item;
         home.retSetRow = sidebar.setRow;
         home.retPanelFocus = sidebar.panelFocus;
         home.retPad = padOpen;
-        home.retGameSel = gsOpen || GameSel_Busy();
         return;
     }
     if (currentState == MOSAIC)
@@ -393,7 +389,6 @@ static void Home_ApplyDeferredOverlay(void)
         sidebar.panelFocus = home.retPanelFocus;
         if (home.retPad)
             PadUi_Open(PadUi_KindOf(currentSystem));
-        if (home.retGameSel) GameSel_Open();
         break;
     default: break;
     }

@@ -1,17 +1,17 @@
 /* sortpanel.h - "Change order of titles" panel (hold keyboard or gamepad Y).
  * Included by main.c after the Y Move code; uses its statics. The chosen mode
- * is "<id>.sort" in config/nso.cfg; "custom" is the Y Move order file. Play
- * stats (last played, total seconds) live in config/played-<id>.txt.
+ * is "<id>.sort" in systems/<id>/config/nso.cfg; "custom" is the Y Move order file. Play
+ * stats (last played, total seconds) live in systems/<id>/config/played.txt.
  * The Favorites filter is a separate row under a Filter heading; it is
- * "<id>.favorites" in config/nso.cfg and the titles live in
- * config/favorites-<id>.txt. Per-game hides are config/hidden-<id>.txt
+ * "<id>.favorites" in systems/<id>/config/nso.cfg and the titles live in
+ * systems/<id>/config/favorites.txt. Per-game hides are systems/<id>/config/hidden.txt
  * and are excluded from every other view; "Show hidden" (<id>.show_hidden)
  * lists only those titles. "Hide unplayable" (<id>.hide_unplayable) is the
  * row below that; it defaults to on when the key is absent. */
 #ifndef NSO_SORTPANEL_H
 #define NSO_SORTPANEL_H
 
-static SortMode sortMode[sizeof(systems) / sizeof(systems[0])];
+static SortMode sortMode[MAX_SYSTEMS];
 static bool sortOpen = false;
 static int sortRow = 0;
 static float sortW = 0.0f, sortTarget = 0.0f;
@@ -21,12 +21,12 @@ static Texture2D sortDisc, sortRing;
 static bool SortPanel_Active(void) { return sortOpen || sortW > 0.5f || sortPhase != SORT_IDLE; }
 
 static void SortPanel_Path(int sys, char *dst, size_t n) {
-    snprintf(dst, n, "%s/config/played-%s.txt", GetBaseDirectory(), systems[sys].platform->id);
+    snprintf(dst, n, "%s/systems/%s/config/played.txt", GetBaseDirectory(), systems[sys].platform->id);
 }
 
-/* Release dates (YYYYMM) scraped from libretro-database: config/dates-<id>.txt. */
+/* Release dates (YYYYMM) scraped from libretro-database: systems/<id>/config/dates.txt. */
 static void SortPanel_DatesPath(int sys, char *dst, size_t n) {
-    snprintf(dst, n, "%s/config/dates-%s.txt", GetBaseDirectory(), systems[sys].platform->id);
+    snprintf(dst, n, "%s/systems/%s/config/dates.txt", GetBaseDirectory(), systems[sys].platform->id);
 }
 
 static int SortPanel_DatesLoad(int sys, const char *const *titles, SortKeys *keys, int count) {
@@ -40,62 +40,8 @@ static int SortPanel_DatesLoad(int sys, const char *const *titles, SortKeys *key
     return 1;
 }
 
-/* Games of the shown system that still have no date. */
-static int SortPanel_DatesMissing(void) {
-    int count = *systems[currentSystem].gameCount, missing = 0;
-    if (count <= 0 || count > MAX_GAMES) return 0;
-    const char *titles[MAX_GAMES];
-    SortKeys keys[MAX_GAMES] = { 0 };
-    for (int i = 0; i < count; i++) titles[i] = systems[currentSystem].games[i].title;
-    SortPanel_DatesLoad(currentSystem, titles, keys, count);
-    for (int i = 0; i < count; i++) if (keys[i].release == 0) missing++;
-    return missing;
-}
-
-static void SortPanel_Refresh(void);
-
-/* Fill the missing dates of the shown system from the two downloaded metadat
- * files (same Scrape_MatchLoose as the covers), then keep the list sorted. */
-static void SortPanel_DatesScrape(const char *yearText, const char *monthText) {
-    int sys = currentSystem, count = *systems[sys].gameCount;
-    char **yn = NULL, **mn = NULL;
-    int *yv = NULL, *mv = NULL, ny = 0, nm = 0;
-    if (count <= 0 || count > MAX_GAMES) return;
-    if (Scrape_ParseDat(yearText, "releaseyear", &yn, &yv, &ny) != 0) return;
-    if (Scrape_ParseDat(monthText, "releasemonth", &mn, &mv, &nm) != 0) {
-        Scrape_FreeNames(yn, ny);
-        free(yv);
-        return;
-    }
-    const char *titles[MAX_GAMES];
-    SortKeys keys[MAX_GAMES] = { 0 };
-    for (int i = 0; i < count; i++) titles[i] = systems[sys].games[i].title;
-    SortPanel_DatesLoad(sys, titles, keys, count);
-    for (int i = 0; i < count; i++) {
-        if (keys[i].release != 0) continue;
-        const char *hit = Scrape_MatchLoose(titles[i], (const char **)yn, ny);
-        for (int a = 0; hit && a < ny; a++) {
-            if (yn[a] != hit) continue;
-            int month = 0;
-            for (int b = 0; b < nm; b++) if (strcmp(mn[b], hit) == 0) { month = mv[b]; break; }
-            if (yv[a] > 0) keys[i].release = (long long)yv[a] * 100 + month;
-            break;
-        }
-    }
-    static char buf[MAX_GAMES * 300];
-    char path[2112];
-    SortPanel_DatesPath(sys, path, sizeof(path));
-    if (Sort_DatesFormat(buf, sizeof(buf), titles, keys, count) != 0 || !SaveFileText(path, buf))
-        fprintf(stderr, "NSO: cannot save %s\n", path);
-    Scrape_FreeNames(yn, ny);
-    Scrape_FreeNames(mn, nm);
-    free(yv);
-    free(mv);
-    SortPanel_Refresh();
-}
-
 static void Fav_Path(int sys, char *dst, size_t n) {
-    snprintf(dst, n, "%s/config/favorites-%s.txt", GetBaseDirectory(), systems[sys].platform->id);
+    snprintf(dst, n, "%s/systems/%s/config/favorites.txt", GetBaseDirectory(), systems[sys].platform->id);
 }
 
 static void Fav_SetText(int sys, const char *text) {
@@ -113,7 +59,7 @@ static const char *Fav_TextOf(int sys) {
 }
 
 static void Fav_LoadAll(void) {
-    for (int s = 0; s < SYSTEM_COUNT; s++) {
+    for (int s = 0; s < systemCount; s++) {
         char path[2112];
         Fav_Path(s, path, sizeof(path));
         if (!FileExists(path)) continue;
@@ -125,10 +71,9 @@ static void Fav_LoadAll(void) {
 }
 
 static void Fav_SaveList(int sys) {
-    char dir[2048], path[2112];
-    snprintf(dir, sizeof(dir), "%s/config", GetBaseDirectory());
-    MakeDirectory(dir);
+    char path[2112];
     Fav_Path(sys, path, sizeof(path));
+    EnsureParentDirectory(path);
     const char *text = Fav_TextOf(sys);
     if (!text[0]) {
         if (FileExists(path)) remove(path);
@@ -171,7 +116,7 @@ static bool Fav_ToggleCurrent(void) {
 }
 
 static void Hidden_Path(int sys, char *dst, size_t n) {
-    snprintf(dst, n, "%s/config/hidden-%s.txt", GetBaseDirectory(), systems[sys].platform->id);
+    snprintf(dst, n, "%s/systems/%s/config/hidden.txt", GetBaseDirectory(), systems[sys].platform->id);
 }
 
 static void Hidden_SetText(int sys, const char *text) {
@@ -193,7 +138,7 @@ static bool Hidden_Any(int sys) {
 }
 
 static void Hidden_LoadAll(void) {
-    for (int s = 0; s < SYSTEM_COUNT; s++) {
+    for (int s = 0; s < systemCount; s++) {
         char path[2112];
         Hidden_Path(s, path, sizeof(path));
         if (!FileExists(path)) continue;
@@ -205,10 +150,9 @@ static void Hidden_LoadAll(void) {
 }
 
 static void Hidden_SaveList(int sys) {
-    char dir[2048], path[2112];
-    snprintf(dir, sizeof(dir), "%s/config", GetBaseDirectory());
-    MakeDirectory(dir);
+    char path[2112];
     Hidden_Path(sys, path, sizeof(path));
+    EnsureParentDirectory(path);
     const char *text = Hidden_TextOf(sys);
     if (!text[0]) {
         if (FileExists(path)) remove(path);
@@ -318,9 +262,7 @@ static void SortPanel_Apply(int sys, SortMode mode, bool live) {
 }
 
 static void Hide_Save(int sys) {
-    char dir[2048], cfg[2112], key[64];
-    snprintf(dir, sizeof(dir), "%s/config", GetBaseDirectory());
-    MakeDirectory(dir);
+    char cfg[2112], key[64];
     Lang_ConfigPath(cfg, sizeof(cfg));
     snprintf(key, sizeof(key), "%s.hide_unplayable", systems[sys].platform->id);
     if (!Cfg_SaveKey(cfg, key, Cfg_FlagValue(hideOn[sys]))) fprintf(stderr, "NSO: cannot save %s\n", cfg);
@@ -359,11 +301,6 @@ static void SortPanel_Save(int sys) {
     if (!Cfg_SaveKey(cfg, key, Sort_ModeName(sortMode[sys]))) fprintf(stderr, "NSO: cannot save %s\n", cfg);
 }
 
-/* New dates arrived: re-sort the shown system if it is sorted by them. */
-static void SortPanel_Refresh(void) {
-    if (sortMode[currentSystem] == SORT_RELEASE) SortPanel_Apply(currentSystem, SORT_RELEASE, true);
-}
-
 /* Startup: the saved sort / filter choices and the favorites / hidden lists. A system applies them
  * to its games when it is first opened (SortPanel_Prepare). */
 static void SortPanel_LoadAll(void) {
@@ -373,9 +310,9 @@ static void SortPanel_LoadAll(void) {
     Fav_LoadAll();
     Hidden_LoadAll();
     /* Fresh configs (or a missing key): Hide unplayable is on. A saved 0 stays off. */
-    for (int s = 0; s < SYSTEM_COUNT; s++) hideOn[s] = true;
+    for (int s = 0; s < systemCount; s++) hideOn[s] = true;
     if (!text) return;
-    for (int s = 0; s < SYSTEM_COUNT; s++) {
+    for (int s = 0; s < systemCount; s++) {
         char key[64];
         snprintf(key, sizeof(key), "%s.sort", systems[s].platform->id);
         if (Cfg_Get(text, key, v, sizeof(v))) sortMode[s] = Sort_ModeParse(v);

@@ -236,7 +236,7 @@ static void System_Prepare(int s)
 
 
 static void StartEnterMosaic(void) {
-    if (trans.sliding || scrape.busy) { home.enterGame = -1; return; }
+    if (trans.sliding) { home.enterGame = -1; return; }
 
     System_Prepare(currentSystem);
 

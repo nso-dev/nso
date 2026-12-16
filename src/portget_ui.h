@@ -349,19 +349,4 @@ static bool PortGet_RomSeen(const PortAsset *a, char *dst, size_t n)
     return ok[i];
 }
 
-/* Why a build port failed: the tools it is missing (its missing.txt), if that was it. */
-static bool PortGet_Missing(const PortAsset *a, char *dst, size_t n)
-{
-    char rel[512];
-    if (!a || !a->build || n == 0) return false;
-    snprintf(rel, sizeof(rel), "%s/missing.txt", a->dir);
-    FILE *f = fopen(GetDataPath(rel), "r");
-    dst[0] = '\0';
-    if (!f) return false;
-    if (!fgets(dst, (int)n, f)) dst[0] = '\0';
-    fclose(f);
-    dst[strcspn(dst, "\r\n")] = '\0';
-    return dst[0] != '\0';
-}
-
 #endif

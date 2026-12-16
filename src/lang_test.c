@@ -12,9 +12,22 @@ static int fails = 0;
 
 static int count(const char *s, const char *sub) {
     int n = 0;
-    for (const char *p = strstr(s, sub); p; p = strstr(p + 1, sub)) n++;
+    const char *p;
+    for (p = strstr(s, sub); p; p = strstr(p + 1, sub)) n++;
     return n;
 }
+
+/* Fake config layout for the layout block: nes.game.* -> game file, other nes.* -> system
+ * file; everything else global. */
+static char llSys[256], llGame[256];
+static const char *LL_Owner(const char *key, char *out, size_t n)
+{
+    if (strncmp(key, "nes.", 4) != 0) return NULL;
+    if (strncmp(key + 4, "game.", 5) == 0) { snprintf(out, n, "%s", llGame); return out; }
+    snprintf(out, n, "%s", llSys);
+    return out;
+}
+static void LL_Files(Cfg_FileEach each, void *u) { each(llSys, u); each(llGame, u); }
 
 int main(void)
 {
@@ -104,8 +117,8 @@ int main(void)
     char out[256];
     Msg_Clear(&m); Msg_Format(&m, out, sizeof(out)); CHECK(out[0] == '\0');
     Lang_Set(LANG_EN);
-    Msg_Set(&m, S_SCRAPE_DONE_MISSED, 3, NULL); Msg_Format(&m, out, sizeof(out));
-    CHECK(strcmp(out, "Done, 3 missed") == 0);
+    Msg_Set(&m, S_EMB_SLOT, 3, NULL); Msg_Format(&m, out, sizeof(out));
+    CHECK(strcmp(out, "Save slot 3") == 0);
     Msg_Set(&m, S_REPO_ROM_NEEDED, 0, "sm.smc"); Msg_Format(&m, out, sizeof(out));
     CHECK(strcmp(out, "ROM needed: sm.smc") == 0);
     Lang_Set(LANG_PT);
@@ -119,6 +132,51 @@ int main(void)
     /* on / off config switch: default off, only "1" is on */
     CHECK(strcmp(Cfg_FlagValue(true), "1") == 0 && strcmp(Cfg_FlagValue(false), "0") == 0);
     CHECK(Cfg_FlagParse("1") && !Cfg_FlagParse("0") && !Cfg_FlagParse("") && !Cfg_FlagParse(NULL));
+
+    {   /* config layout: the split, the merged read and the per-key routing */
+        char dir[] = "/tmp/nso-layout-XXXXXX";
+        char gpath[256], buf[512], v[32];
+        size_t n;
+        FILE *g;
+        char *text, *merged;
+        CHECK(mkdtemp(dir) != NULL);
+        snprintf(llSys, sizeof(llSys), "%s/sys.cfg", dir);
+        snprintf(llGame, sizeof(llGame), "%s/game.cfg", dir);
+        snprintf(gpath, sizeof(gpath), "%s/global.cfg", dir);
+        g = fopen(gpath, "w");
+        CHECK(g != NULL);
+        if (g) { fputs("language=en\nctrl.x=1\nnes.pixel=1\nnes.game.smb.map.up=W\nmegadrive.rumble=1\n", g); fclose(g); }
+        Cfg_SetLayout(gpath, LL_Owner, LL_Files);
+        text = Cfg_ReadAll(gpath);
+        CHECK(text && Cfg_SplitWrite(text));
+        free(text);
+        merged = Cfg_ReadAll(gpath);
+        CHECK(merged && Cfg_Get(merged, "nes.pixel", v, sizeof(v)) && strcmp(v, "1") == 0);
+        CHECK(merged && Cfg_Get(merged, "nes.game.smb.map.up", v, sizeof(v)) && strcmp(v, "W") == 0);
+        CHECK(merged && Cfg_Get(merged, "language", v, sizeof(v)) && strcmp(v, "en") == 0);
+        free(merged);
+        CHECK(Cfg_SaveKey(gpath, "nes.pixel", "0"));   /* routed to the system file */
+        CHECK(Cfg_SaveKey(gpath, "language", "pt"));   /* stays global */
+        g = fopen(llSys, "r");
+        CHECK(g != NULL);
+        if (g) { n = fread(buf, 1, sizeof(buf) - 1, g); buf[n] = '\0'; fclose(g); }
+        CHECK(strstr(buf, "nes.pixel=0") != NULL);
+        CHECK(strstr(buf, "language") == NULL);
+        g = fopen(llGame, "r");
+        CHECK(g != NULL);
+        if (g) { n = fread(buf, 1, sizeof(buf) - 1, g); buf[n] = '\0'; fclose(g); }
+        CHECK(strstr(buf, "nes.game.smb.map.up=W") != NULL);
+        g = fopen(gpath, "r");
+        CHECK(g != NULL);
+        if (g) { n = fread(buf, 1, sizeof(buf) - 1, g); buf[n] = '\0'; fclose(g); }
+        CHECK(strstr(buf, "language=pt") != NULL);
+        CHECK(strstr(buf, "nes.pixel") == NULL);
+        CHECK(strstr(buf, "ctrl.x=1") != NULL);
+        CHECK(strstr(buf, "megadrive.rumble=1") != NULL);   /* a gone system's key stays global */
+        Cfg_SetLayout(NULL, NULL, NULL);
+        unlink(gpath); unlink(llSys); unlink(llGame);
+        CHECK(rmdir(dir) == 0);
+    }
 
     if (fails) return 1;
     puts("lang_test: ok");
