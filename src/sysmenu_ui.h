@@ -225,7 +225,7 @@ static const Color SYS_SLOT_EMPTY     = { 38, 38, 38, 255 };   /* the row's empt
 
 static float sysRingI, sysRingFrom, sysRingTo, sysRingT = 1.0f;
 static bool sysRingInited;
-static float sysFocus[sizeof(systems) / sizeof(systems[0])];
+static float sysFocus[MAX_SYSTEMS];
 static float sysPressT = 1.0f;
 static float sysRowFocusA = 1.0f;     /* 1 = the row has focus (ring + title shown) */
 static float barFocusA = 0.0f;        /* 1 = the dock has focus */
@@ -263,7 +263,7 @@ static void HomeAnim_Update(float dt)
         sysRingInited = true;
     }
     HomeGlide(&sysRingI, &sysRingFrom, &sysRingTo, &sysRingT, (float)currentSystem, SYS_RING_GLIDE_SEC, dt);
-    for (int i = 0; i < SYSTEM_COUNT; i++)
+    for (int i = 0; i < systemCount; i++)
         HomeApproach(&sysFocus[i], (row && i == currentSystem) ? 1.0f : 0.0f, 0.14f, dt);
     if (sysPressT < 1.0f) { sysPressT += dt / SYS_PRESS_SEC; if (sysPressT > 1.0f) sysPressT = 1.0f; }
     HomeApproach(&sysRowFocusA, row ? 1.0f : 0.0f, HOME_FOCUS_SWAP_SEC, dt);
@@ -288,7 +288,7 @@ static void HomeAnim_Update(float dt)
 static float SystemTileScale(int i)
 {
     float s;
-    if (i < 0 || i >= SYSTEM_COUNT) return 1.0f;
+    if (i < 0 || i >= systemCount) return 1.0f;
     s = 1.0f + SYS_FOCUS_LIFT * HomeEaseOut(sysFocus[i]);
     if (i == currentSystem && sysPressT < 1.0f) s *= 1.0f - SYS_PRESS_DIP * sinf(sysPressT * 3.14159265f);
     return s;
@@ -323,7 +323,7 @@ static void DrawSystemMenuBar(float offsetX, float sw, float sh, SystemRowLayout
     midY = by + bh * 0.5f;
     icon = MENU_BAR_ICON * k;
     firstCx = bx + pad;
-    const int cps[MENU_BAR_ICON_COUNT] = { MENU_BAR_DOWNLOAD, MENU_BAR_CONTROLLERS, MENU_BAR_POWER };
+    const int cps[MENU_BAR_ICON_COUNT] = { MENU_BAR_DOWNLOAD, MENU_BAR_CLOUD, MENU_BAR_CONTROLLERS, MENU_BAR_POWER };
     Rectangle bar = { bx, by, bw, bh };
 
     DrawRectangleRounded(bar, 1.0f, 64, MENU_BAR_FILL);
@@ -370,7 +370,8 @@ static void DrawSystemMenuBar(float offsetX, float sw, float sh, SystemRowLayout
                 }
             }
             if (sel) {   /* the focused icon's name floats under it, fading/rising in on each move */
-                const char *lab = T(i == MENU_BAR_PWR ? S_BAR_SHUTDOWN : i == MENU_BAR_CTL ? S_BAR_CONTROLLERS : S_BAR_DOWNLOADS);
+                const char *lab = T(i == MENU_BAR_PWR ? S_BAR_SHUTDOWN : i == MENU_BAR_CTL ? S_BAR_CONTROLLERS
+                                    : i == MENU_BAR_GET ? S_BAR_DOWNLOADS : S_UPD_TITLE);
                 float lfs = 36.0f * kHud, u = HomeEaseOut(barLabelT);
                 Vector2 lm = MeasureTextEx(textFont, lab, lfs, 0.0f);
                 float ly = midY + diam * 0.5f + 10.0f * kHud + (1.0f - u) * 6.0f * kHud;
@@ -464,12 +465,12 @@ static void DrawSystemMenu(float offsetX) {
     float r = card * MENU_CARD_ROUNDNESS * 0.5f; /* corner radius in px */
 
     /* Empty slots fill the rest of the row, as on the Switch 2 home. */
-    for (int i = SYSTEM_COUNT; i < SYSTEM_COUNT + 16; i++) {
+    for (int i = HomeCount(); i < HomeCount() + 16; i++) {
         float x = x0 + (float)i * pitch;
         if (x >= offsetX + sw) break;
         DrawRectangleRounded((Rectangle){ x, y, card, card }, MENU_CARD_ROUNDNESS, 16, SYS_SLOT_EMPTY);
     }
-    for (int i = 0; i < SYSTEM_COUNT; i++) {
+    for (int i = 0; i < HomeCount(); i++) {
         float s = SystemTileScale(i), c = card * s;
         Rectangle dst = { x0 + (float)i * pitch - (c - card) * 0.5f, y - (c - card) * 0.5f, c, c };
         if (dst.x > offsetX + sw || dst.x + c < offsetX) continue;
@@ -477,7 +478,7 @@ static void DrawSystemMenu(float offsetX) {
     }
 
     /* The ring glides between tiles (sysRingI) and fades over to the dock cursor when the dock has focus. */
-    if (sysRowFocusA > 0.001f && SYSTEM_COUNT > 0) {
+    if (sysRowFocusA > 0.001f && HomeCount() > 0) {
         float gapT, ringT, a = HomeEaseOut(sysRowFocusA), s = SystemTileScale(currentSystem);
         float ringX = x0 + sysRingI * pitch;
         MenuSelectRingParams(card, &gapT, &ringT);
@@ -489,6 +490,7 @@ static void DrawSystemMenu(float offsetX) {
     if (powerDialogOpen || powerDlgA > 0.001f) DrawPowerDialog(sw, sh);
     Ctl_DrawSmooth(sw, sh);   /* draws while open and while its close animation runs */
     Upd_DrawSmooth(sw, sh);
+    Downloads_DrawSmooth(sw, sh);
 }
 
 #endif

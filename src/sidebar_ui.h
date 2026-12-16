@@ -8,7 +8,7 @@
  * four line icons (Single player, Play together, Play online, Settings),
  * icon + label rows when open, and a Settings panel over the blurred grid.
  * Icons are raylib primitives (no art). The first three have no function;
- * Two Players and Play online show a short Coming soon toast. ---- */
+ * Two Players and Play online show a short Coming soon notification (notify.h). ---- */
 typedef enum { SB_ITEM_SINGLE = 0, SB_ITEM_TOGETHER, SB_ITEM_ONLINE, SB_ITEM_SETTINGS,
                SB_ITEM_COUNT } SidebarItem;
 static_assert(SB_ITEM_SINGLE == 0, "sidebar.item starts zeroed");
@@ -17,7 +17,7 @@ enum { SB_SET_VER_NA = 0, SB_SET_VER_NA_EU, SB_SET_RUMBLE, SB_SET_CONTROLS, SB_S
        SB_SET_COUNT };   /* PAD: the controller screen (NES/SNES/N64/GameCube);
                           * CRTGEOM: N64/GameCube only (NES/SNES have it as SB_RETRO_CRTGEOM) */
 
-/* Stored per system in config/nso.cfg ("<id>.versions", "<id>.rumble",
+/* Stored per system in systems/<id>/config/nso.cfg ("<id>.versions", "<id>.rumble",
  * "<id>.show_controls"; NES/SNES also independent "<id>.pixel" and
  * "<id>.scanlines", each "0" or "1", default both on). A one-time
  * "<id>.screen_ver" = "2" stamp forces both on and drops leftover
@@ -35,7 +35,7 @@ typedef struct {
     int scale;        /* NES: Integer Scaling ("nes.scale": 0 off, 1 Original, 2 2x, 4 4x; NsoScaleParse) */
 } SysSettings;
 static const char *const SCREEN_MODE_KEYS[3] = { "4:3", "pixel", "crt" };
-static SysSettings sysSettings[sizeof(systems) / sizeof(systems[0])];
+static SysSettings sysSettings[MAX_SYSTEMS];
 
 
 static void SysSettings_LoadAll(void) {
@@ -44,7 +44,7 @@ static void SysSettings_LoadAll(void) {
     Lang_ConfigPath(cfg, sizeof(cfg));
     char *text = Cfg_ReadAll(cfg);   /* the whole file: it outgrew 4 KB */
     if (!text) return;
-    for (int i = 0; i < SYSTEM_COUNT; i++) {
+    for (int i = 0; i < systemCount; i++) {
         const char *id = systems[i].platform->id;
         char key[64];
         /* defaults: NA, rumble on, controls shown, Pixel Perfect + Scanlines on */
@@ -71,24 +71,18 @@ static void SysSettings_LoadAll(void) {
     if (retroReset) {
         static char a[65536], b[65536];
         bool ok = Cfg_RetroScreenStamp(text, "nes", a, sizeof(a))
-               && Cfg_RetroScreenStamp(a, "snes", b, sizeof(b));
-        if (ok) {
-            FILE *w = fopen(cfg, "w");
-            if (w) { ok = fputs(b, w) >= 0; ok = (fclose(w) == 0) && ok; }
-            else ok = false;
-        }
+               && Cfg_RetroScreenStamp(a, "nes", b, sizeof(b));
+        if (ok) ok = Cfg_WriteAll(cfg, b);   /* each line routes to its owner file */
         if (!ok) fprintf(stderr, "NSO: cannot reset NES/SNES Game Screen in %s\n", cfg);
     }
     free(text);
 }
 
 static void SysSettings_Save(int sys) {
-    char dir[2048], cfg[2112], key[64];
+    char cfg[2112], key[64];
     const char *id = systems[sys].platform->id;
     const SysSettings *s = &sysSettings[sys];
     bool ok = true;
-    snprintf(dir, sizeof(dir), "%s/config", GetBaseDirectory());
-    MakeDirectory(dir);
     Lang_ConfigPath(cfg, sizeof(cfg));
     snprintf(key, sizeof(key), "%s.versions", id);
     ok &= Cfg_SaveKey(cfg, key, s->versions ? "na_eu" : "na");
@@ -123,21 +117,21 @@ static bool SysIsGamecube(int sys) {
     return strcmp(systems[sys].platform->id, "gamecube") == 0;
 }
 static bool SysIdIsRetro(const char *id) {
-    return id && (strcmp(id, "nes") == 0 || strcmp(id, "snes") == 0);
+    return id && (strcmp(id, "nes") == 0 || false);
 }
 /* The systems with a controller screen (padui.h): NES, SNES, N64 and GameCube. */
 static bool SysHasPad(int sys) {
-    return SysIsNes(sys) || SysIsSnes(sys) || SysIsN64(sys) || SysIsGamecube(sys);
+    return SysIsNes(sys) || SysIsN64(sys) || SysIsGamecube(sys);
 }
 static StrId PadEntryLabel(int sys) {
-    return SysIsGamecube(sys) ? S_PC_ENTRY_GC : SysIsN64(sys) ? S_PC_ENTRY_N64
-         : SysIsSnes(sys) ? S_PC_ENTRY_SNES : S_PC_ENTRY;
+    (void)sys;
+    return S_PC_ENTRY;
 }
 /* 0 NES, 1 SNES, 2 N64, 3 GameCube — the PadUi_Open / PadUi_Select kind. */
 static int PadUi_KindOf(int sys) {
     if (SysIsGamecube(sys)) return 3;
     if (SysIsN64(sys)) return 2;
-    if (SysIsSnes(sys)) return 1;
+    return 0;
     return 0;
 }
 
@@ -295,7 +289,16 @@ static void DrawSidebarIcon(int item, Vector2 c, float s, Color col, Color fill,
             float e = on ? 1.0f - (1.0f - p) * (1.0f - p) : 0.0f;  /* ease out */
             float angle = on ? sbGearFromAngle + (sbGearRestAngle - sbGearFromAngle) * e
                              : sbGearRestAngle;
-            IconGear(c, s, th, angle, col);
+            if (sbGearNerdLoaded) {
+                /* nf-cod-gear spun around its ink centre, so it turns like the drawn gear */
+                int gi = GetGlyphIndex(sbGearNerdFont, SB_NERD_GEAR);
+                float scale = s / (float)sbGearNerdFont.baseSize;
+                Vector2 org = { (sbGearNerdFont.glyphs[gi].offsetX + sbGearNerdFont.recs[gi].width * 0.5f) * scale,
+                                (sbGearNerdFont.glyphs[gi].offsetY + sbGearNerdFont.recs[gi].height * 0.5f) * scale };
+                DrawTextPro(sbGearNerdFont, sbGearUtf8, c, org, angle, s, 1.0f, col);
+            } else {
+                IconGear(c, s, th, angle, col);
+            }
         } break;
     }
 }

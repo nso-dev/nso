@@ -21,13 +21,9 @@
 #include <stdbool.h>
 #include <stdatomic.h>
 #include <pthread.h>
-#ifndef _WIN32
 #include <unistd.h>
-#endif
-#ifdef __linux__
 #include <fcntl.h>
 #include <sys/inotify.h>
-#endif
 
 #include "menu_launcher.h"
 
@@ -59,6 +55,8 @@
 #include "repos.h"
 #define PORTGET_IMPLEMENTATION
 #include "portget.h"
+#define DOWNLOADS_IMPLEMENTATION
+#include "downloads.h"
 #include "portsrc.h"
 #define COVERS_IMPLEMENTATION
 #include "covers.h"
@@ -67,13 +65,7 @@
 #define NSO_IMPLEMENTATION
 #include "nso.h"
 #define NES_IMPLEMENTATION
-#include "systems/nes.h"
-#define SNES_IMPLEMENTATION
-#include "systems/snes.h"
-#define N64_IMPLEMENTATION
-#include "systems/n64.h"
-#define GAMECUBE_IMPLEMENTATION
-#include "systems/gamecube.h"
+#include "../systems/nes/nes.h"
 #define SFX_IMPLEMENTATION
 #include "sfx.h"
 #define ENTERANIM_IMPLEMENTATION
@@ -98,8 +90,7 @@ static bool Ctl_GuidePressed(bool raylibPressed);   /* ctl_ui.h: Home / guide fr
  * wiki-live display rows one system can add (SYSLIST_MAX). Adding games to a
  * system header raises this automatically. */
 #define NSO_COUNT(a) (sizeof(a) / sizeof((a)[0]))
-#define MAX_GAMES ((int)(NSO_COUNT(nes_games) + NSO_COUNT(snes_games) \
-                       + NSO_COUNT(n64_games) + NSO_COUNT(gamecube_games) + SYSLIST_MAX))
+#define MAX_GAMES ((int)(NSO_COUNT(nes_games) + SYSLIST_MAX))
 
 #define ORDER_IMPLEMENTATION
 #include "order.h"
@@ -123,6 +114,8 @@ static void Hide_Toggle(void);
 static void Hide_Resync(bool live);
 static void CoverSize_Note(int index, int w, int h);
 static void EnsureDirectoryTree(const char *path);
+static const char *GameSlug(const GameEntry *game, char *slug, size_t cap);
+static void Lang_ConfigPath(char *dst, size_t n);
 static bool GameIsLaunchable(const GameEntry *game);
 static void ScrapeMenu_ChoicePrevPoll(void);
 static void ScrapeMenu_ChoicePrevStop(void);
@@ -145,6 +138,8 @@ static void Upd_Open(void);
 static void Upd_Close(void);
 static void Upd_Input(bool up, bool down, bool ok, bool back);
 static void Upd_DrawSmooth(float sw, float sh);
+static void Downloads_DrawSmooth(float sw, float sh);
+static int HomeCount(void);
 static void Ctl_Draw(float sw, float sh);
 static void Ctl_DrawSmooth(float sw, float sh);
 static int Ctl_PlayerOfPad(int gp);
@@ -180,31 +175,26 @@ typedef struct {
     const int     *gameCount;
 } System;
 
+#define MAX_SYSTEMS 1
+#define SYSTEM_COUNT 1
+
 static System systems[] = {
     { &nes_platform,      nes_games,      &nes_game_count },
-    { &snes_platform,     snes_games,     &snes_game_count },
-    /* N64: the PC ports (Super Mario 64 built from its official source, portget.h, and the
-     * other ports in repos.h). */
-    { &n64_platform,      n64_games,      &n64_game_count },
-#if !defined(NSO_RELEASE) || defined(NSO_SHOW_ALL_SYSTEMS)
-    /* The release build hides GameCube (all its code stays; build with -DNSO_SHOW_ALL_SYSTEMS to show it). */
-    { &gamecube_platform, gamecube_games, &gamecube_game_count },
-#endif
 };
 
-static const int SYSTEM_COUNT = (int)(sizeof(systems) / sizeof(systems[0]));
+static const int systemCount = (int)(MAX_SYSTEMS);
 
 /* Hide unplayable / Favorites filter (hide.h, fav.h, per system): the games
  * array keeps every title; hidden ones are moved to the back and only the
  * first hideShown are shown while hideReady (a filter is on). */
-static bool hideOn[sizeof(systems) / sizeof(systems[0])];
-static bool hideReady[sizeof(systems) / sizeof(systems[0])];
-static int hideShown[sizeof(systems) / sizeof(systems[0])];
-static bool favOn[sizeof(systems) / sizeof(systems[0])];
-static char *favText[sizeof(systems) / sizeof(systems[0])];
-static bool showHidden[sizeof(systems) / sizeof(systems[0])];
-static char *hiddenText[sizeof(systems) / sizeof(systems[0])];
-static char *coverRevealText[sizeof(systems) / sizeof(systems[0])];
+static bool hideOn[MAX_SYSTEMS];
+static bool hideReady[MAX_SYSTEMS];
+static int hideShown[MAX_SYSTEMS];
+static bool favOn[MAX_SYSTEMS];
+static char *favText[MAX_SYSTEMS];
+static bool showHidden[MAX_SYSTEMS];
+static char *hiddenText[MAX_SYSTEMS];
+static char *coverRevealText[MAX_SYSTEMS];
 
 static Texture2D gameBoxarts[MAX_GAMES];
 /* Scraped cover not yet shown: the tile stays the red NEW placeholder
@@ -305,7 +295,7 @@ static float SidebarOpenWidth(void) {
 }
 
 static System *ActiveSystem(void) {
-    if (currentSystem < 0 || currentSystem >= SYSTEM_COUNT) {
+    if (currentSystem < 0 || currentSystem >= systemCount) {
         return &systems[0];
     }
     return &systems[currentSystem];
@@ -628,6 +618,28 @@ const char *GetBaseDirectory(void) {
     return baseDir;
 }
 
+/* The home row shows the installed systems: the leading systems[] entries whose systems/<id>/assets/
+ * folder is on disk (the system's own files, from its download; systems/<id>/config/ alone is made by
+ * any run, so it does not count). Systems are listed in the order they can be downloaded. -1 until
+ * counted. A fresh NSO starts on an empty home row. */
+static int homeCount = -1;
+
+static void Home_CountSystems(void)
+{
+    char rel[64];
+    homeCount = 0;
+    while (homeCount < systemCount && systems[homeCount].platform
+           && snprintf(rel, sizeof(rel), "systems/%s/assets", systems[homeCount].platform->id) < (int)sizeof(rel)
+           && DirectoryExists(GetDataPath(rel)))
+        homeCount++;
+}
+
+static int HomeCount(void)
+{
+    if (homeCount < 0) Home_CountSystems();
+    return homeCount;
+}
+
 const char *GetDataPath(const char *relativePath) {
     static char fullPath[2048];
 
@@ -636,7 +648,9 @@ const char *GetDataPath(const char *relativePath) {
     if (!relativePath || relativePath[0] == '\0') {
         snprintf(fullPath, sizeof(fullPath), "%s", base);
     } else {
-        snprintf(fullPath, sizeof(fullPath), "%s/%s", base, relativePath);
+        size_t bl = strlen(base), room = bl + 1 < sizeof(fullPath) ? sizeof(fullPath) - bl - 2 : 0;
+        /* bounded copy: a longer relative path is cut, as a plain snprintf would cut it */
+        snprintf(fullPath, sizeof(fullPath), "%s/%.*s", base, (int)room, relativePath);
     }
 
     return fullPath;
@@ -685,13 +699,6 @@ static const char *NsoExeDir(void)
     return nsoExeDirBuf;
 }
 
-static void NsoEnsureConfigDir(void)
-{
-    char dir[2112];
-    snprintf(dir, sizeof(dir), "%s/config", GetBaseDirectory());
-    EnsureDirectoryTree(dir);
-}
-
 /* Materialize shaders/crtgeom.glsl on disk so a child port can load it
  * (the pack hook only serves this process). */
 static void NsoEnsureShaderFile(void)
@@ -707,6 +714,250 @@ static void NsoEnsureShaderFile(void)
     EnsureDirectoryTree(dir);
     SaveFileText(dest, text);
     UnloadFileText(text);
+}
+
+/* Copy the folder tree from -> to (to and its parents made here). */
+static bool SaveTree_Copy(const char *from, const char *to)
+{
+    EnsureDirectoryTree(to);
+    if (!DirectoryExists(to)) return false;
+    FilePathList list = LoadDirectoryFiles(from);
+    bool ok = true;
+    for (unsigned int i = 0; ok && i < list.count; i++) {
+        const char *name = GetFileName(list.paths[i]);
+        char dst[2400];
+        if (snprintf(dst, sizeof(dst), "%s/%s", to, name) >= (int)sizeof(dst)) { ok = false; break; }
+        if (DirectoryExists(list.paths[i])) ok = SaveTree_Copy(list.paths[i], dst);
+        else ok = Ss_CopyFile(list.paths[i], dst) == 0;
+    }
+    UnloadDirectoryFiles(list);
+    return ok;
+}
+
+/* The game's saves used to live in saves/<system>/<id>; they now live in the game's own folder
+ * (systems/<system>/<id>/saves, the GameEntry.stateDir). At startup a copy of the old folder goes
+ * there once, so existing suspend points carry over (the old folder stays); through a temp folder
+ * so a failed copy leaves no half-done save folder (the next start copies over the temp folder
+ * again). */
+static void Saves_CopyOldPerGame(void)
+{
+    for (int s = 0; s < systemCount; s++) {
+        const char *sys = systems[s].platform->id;
+        for (int i = 0; i < *systems[s].gameCount; i++) {
+            const GameEntry *g = &systems[s].games[i];
+            const char *slash;
+            char rel[512], from[2112], to[2112], tmp[2200];
+            if (!g->stateDir || !g->stateDir[0] || !g->dir || !g->dir[0]) continue;
+            slash = strrchr(g->dir, '/');
+            snprintf(rel, sizeof(rel), "saves/%s/%s", sys, slash ? slash + 1 : g->dir);
+            snprintf(from, sizeof(from), "%s", GetDataPath(rel));
+            snprintf(to, sizeof(to), "%s", GetDataPath(g->stateDir));
+            if (!DirectoryExists(from) || DirectoryExists(to) || FileExists(to)) continue;
+            snprintf(tmp, sizeof(tmp), "%s.copying", to);
+            if (!SaveTree_Copy(from, tmp) || rename(tmp, to) != 0)
+                fprintf(stderr, "NSO: could not copy %s to %s\n", from, to);
+        }
+    }
+}
+
+/* The CRT Effect per-game steps used to live in config/crtgeom/<system>/<title slug>.cfg; they now
+ * live in the game's own folder (<dir>/config/crtgeom.cfg). At startup the file matching each
+ * catalog game moves there and the cfgs whose game no longer exists are removed; the system
+ * default _default.cfg stays. */
+static void Crtgeom_MovePerGame(void)
+{
+    for (int s = 0; s < systemCount; s++) {
+        const char *sys = systems[s].platform->id;
+        for (int i = 0; i < *systems[s].gameCount; i++) {
+            const GameEntry *g = &systems[s].games[i];
+            char slug[128], old[2112], dir[2112], to[2112];
+            if (!g->dir || !g->dir[0]) continue;
+            GameSlug(g, slug, sizeof(slug));
+            snprintf(old, sizeof(old), "%s", GetDataPath(TextFormat("config/crtgeom/%s/%s.cfg", sys, slug)));
+            if (!FileExists(old)) continue;
+            snprintf(dir, sizeof(dir), "%s", GetDataPath(TextFormat("%s/config", g->dir)));
+            snprintf(to, sizeof(to), "%s", GetDataPath(TextFormat("%s/config/crtgeom.cfg", g->dir)));
+            EnsureDirectoryTree(dir);
+            if (FileExists(to)) { remove(old); continue; }   /* stale duplicate: the game folder is the live one */
+            if (rename(old, to) != 0)
+                fprintf(stderr, "NSO: could not move %s to %s\n", old, to);
+        }
+    }
+    DIR *root = opendir(GetDataPath("config/crtgeom"));
+    if (!root) return;
+    struct dirent *sy;
+    while ((sy = readdir(root)) != NULL) {
+        if (sy->d_name[0] == '.') continue;
+        char sysDir[2200];
+        snprintf(sysDir, sizeof(sysDir), "%s", GetDataPath(TextFormat("config/crtgeom/%s", sy->d_name)));
+        DIR *sd = opendir(sysDir);
+        if (!sd) continue;
+        struct dirent *fl;
+        while ((fl = readdir(sd)) != NULL) {
+            size_t n = strlen(fl->d_name);
+            if (n < 5 || strcmp(fl->d_name + n - 4, ".cfg") != 0) continue;
+            if (strcmp(fl->d_name, "_default.cfg") == 0) continue;   /* system default: kept */
+            char path[2300];
+            snprintf(path, sizeof(path), "%s", GetDataPath(TextFormat("config/crtgeom/%s/%s", sy->d_name, fl->d_name)));
+            if (remove(path) != 0)
+                fprintf(stderr, "NSO: could not remove %s\n", path);
+        }
+        closedir(sd);
+    }
+    closedir(root);
+}
+
+/* The per-system state files used to live in config/<kind>-<id>.txt; they now live in the
+ * system's own folder (systems/<id>/config/<kind>.txt). At startup the file matching each
+ * catalog system moves there; a stale duplicate loses to the new one. Systems no longer in
+ * the catalog keep their files in config/ (nothing reads them anymore). */
+static void SysCfg_MovePerSystem(void)
+{
+    static const char *const kinds[] = { "dates", "favorites", "hidden", "order", "played", "versions" };
+    for (int s = 0; s < systemCount; s++) {
+        const char *id = systems[s].platform->id;
+        for (size_t k = 0; k < sizeof kinds / sizeof *kinds; k++) {
+            char old[2112], to[2112], dir[2112];
+            snprintf(old, sizeof(old), "%s", GetDataPath(TextFormat("config/%s-%s.txt", kinds[k], id)));
+            if (!FileExists(old)) continue;
+            snprintf(dir, sizeof(dir), "%s", GetDataPath(TextFormat("systems/%s/config", id)));
+            EnsureDirectoryTree(dir);
+            snprintf(to, sizeof(to), "%s", GetDataPath(TextFormat("systems/%s/config/%s.txt", id, kinds[k])));
+            if (FileExists(to)) { remove(old); continue; }
+            if (rename(old, to) != 0)
+                fprintf(stderr, "NSO: could not move %s to %s\n", old, to);
+        }
+    }
+}
+
+/* The ROM trees used to live in roms/<FOLDER>; they now live in the system's own folder
+ * (systems/<id>/roms). At startup the tree of each system the catalog still knows moves
+ * there; the folders of systems it no longer knows keep their place in roms/. */
+static void Roms_MovePerSystem(void)
+{
+    static const struct { const char *id, *old; } pairs[] = {
+        { "nes", "NES" }, { "snes", "SNES" }, { "n64", "N64" }, { "gamecube", "GameCube" },
+    };
+    for (size_t i = 0; i < sizeof pairs / sizeof *pairs; i++) {
+        char old[2112], to[2112], parent[2112];
+        snprintf(old, sizeof(old), "%s", GetDataPath(TextFormat("roms/%s", pairs[i].old)));
+        if (!DirectoryExists(old)) continue;
+        snprintf(parent, sizeof(parent), "%s", GetDataPath(TextFormat("systems/%s", pairs[i].id)));
+        EnsureDirectoryTree(parent);
+        snprintf(to, sizeof(to), "%s", GetDataPath(TextFormat("systems/%s/roms", pairs[i].id)));
+        if (DirectoryExists(to)) continue;   /* already migrated */
+        if (rename(old, to) != 0)
+            fprintf(stderr, "NSO: could not move %s to %s\n", old, to);
+    }
+}
+
+/* ---- the config layout (lang.h Cfg_SetLayout): a key's owner file and the catalog's
+ * config files. "<sys>.game.<slug>.*" and "crteffect.<sys>.<slug>" belong to the game's
+ * folder; "<sys>.*" to systems/<sys>/config/; everything else (ctrl.*, language, keys of
+ * gone systems) stays in the global config/nso.cfg. ---- */
+static bool Cfg_GameOwner(const char *sys, const char *slug, char *out, size_t n)
+{
+    for (int s = 0; s < systemCount; s++) {
+        if (strcmp(systems[s].platform->id, sys) != 0) continue;
+        for (int i = 0; i < *systems[s].gameCount; i++) {
+            const GameEntry *g = &systems[s].games[i];
+            char gs[128], rel[2112];
+            int w;
+            if (!g->dir || !g->dir[0]) continue;
+            GameSlug(g, gs, sizeof(gs));
+            if (strcmp(gs, slug) != 0) continue;
+            snprintf(rel, sizeof(rel), "%s/config/nso.cfg", g->dir);
+            w = snprintf(out, n, "%s", GetDataPath(rel));
+            return w > 0 && (size_t)w < n;
+        }
+    }
+    return false;
+}
+
+static const char *Cfg_LayoutOwner(const char *key, char *out, size_t n)
+{
+    const char *rest, *d1, *d2;
+    char sys[32], slug[128];
+    size_t sl;
+    int w;
+    if (strncmp(key, "crteffect.", 10) == 0) {
+        /* crteffect.<sys>.<slug>: the game's on / off switch; the slug is the rest */
+        rest = key + 10;
+        d1 = strchr(rest, '.');
+        if (!d1) return NULL;
+        sl = (size_t)(d1 - rest);
+        if (sl == 0 || sl >= sizeof sys) return NULL;
+        memcpy(sys, rest, sl);
+        sys[sl] = '\0';
+        rest = d1 + 1;
+        sl = strlen(rest);
+    } else {
+        const char *dot = strchr(key, '.');
+        if (!dot || dot == key) return NULL;
+        sl = (size_t)(dot - key);
+        if (sl >= sizeof sys) return NULL;
+        memcpy(sys, key, sl);
+        sys[sl] = '\0';
+        rest = dot + 1;
+        if (strncmp(rest, "game.", 5) != 0) {
+            for (int s = 0; s < systemCount; s++)
+                if (strcmp(systems[s].platform->id, sys) == 0) {
+                    char rel[2112];
+                    snprintf(rel, sizeof(rel), "systems/%s/config/nso.cfg", sys);
+                    w = snprintf(out, n, "%s", GetDataPath(rel));
+                    return (w > 0 && (size_t)w < n) ? out : NULL;
+                }
+            return NULL;
+        }
+        rest += 5;
+        d2 = strchr(rest, '.');
+        if (!d2) return NULL;
+        sl = (size_t)(d2 - rest);
+    }
+    if (sl == 0 || sl >= sizeof slug) return NULL;
+    memcpy(slug, rest, sl);
+    slug[sl] = '\0';
+    return Cfg_GameOwner(sys, slug, out, n) ? out : NULL;
+}
+
+static void Cfg_LayoutFiles(Cfg_FileEach each, void *u)
+{
+    for (int s = 0; s < systemCount; s++) {
+        char path[2112];
+        snprintf(path, sizeof(path), "systems/%s/config/nso.cfg", systems[s].platform->id);
+        each(GetDataPath(path), u);
+        for (int i = 0; i < *systems[s].gameCount; i++) {
+            const GameEntry *g = &systems[s].games[i];
+            if (!g->dir || !g->dir[0]) continue;
+            snprintf(path, sizeof(path), "%s/config/nso.cfg", g->dir);
+            each(GetDataPath(path), u);
+        }
+    }
+}
+
+/* The global config used to live in config/nso.cfg; it now lives at the NSO root (nso.cfg).
+ * Move an existing one once, and remove the now-empty config folder. */
+static void NsoConfig_ToRoot(void)
+{
+    char old[2112], to[2112];
+    snprintf(old, sizeof(old), "%s/config/nso.cfg", GetBaseDirectory());
+    snprintf(to, sizeof(to), "%s/nso.cfg", GetBaseDirectory());
+    if (FileExists(old) && !FileExists(to)) {
+        if (rename(old, to) != 0) fprintf(stderr, "NSO: could not move %s to %s\n", old, to);
+    }
+    rmdir(GetDataPath("config"));   /* empty now; rmdir fails harmlessly if not */
+}
+
+/* The config used to be one file, config/nso.cfg; its keys now live per system and per
+ * game (Cfg_SetLayout). Split the old file once: every line goes to its owner. */
+static void NsoSplitConfig(void)
+{
+    char cfg[2112];
+    Lang_ConfigPath(cfg, sizeof(cfg));
+    char *text = Cfg_ReadRaw(cfg);
+    if (!text || !text[0]) { free(text); return; }   /* fresh install: nothing to split */
+    Cfg_SplitWrite(text);
+    free(text);
 }
 
 /* Installed = the game's binary exists (built / downloaded). */
@@ -759,11 +1010,12 @@ static void *CardArt_Decode(void *arg)
 
 static void PlatformArts_Load(void)
 {
-    CardArt art[SYSTEM_COUNT] = {};
-    pthread_t th[SYSTEM_COUNT];
-    bool threaded[SYSTEM_COUNT] = {}, wanted[SYSTEM_COUNT] = {};
-    for (int i = 0; i < SYSTEM_COUNT; i++) {
+    CardArt art[MAX_SYSTEMS] = {};
+    pthread_t th[MAX_SYSTEMS];
+    bool threaded[MAX_SYSTEMS] = {}, wanted[MAX_SYSTEMS] = {};
+    for (int i = 0; i < systemCount; i++) {
         const PlatformEntry *p = systems[i].platform;
+        Nso_PlatformInit(systems[i].platform);
         if (!p || !p->imagePath || p->texture.id) continue;
         snprintf(art[i].path, sizeof(art[i].path), "%s", GetDataPath(p->imagePath));
         if (!FileExists(art[i].path)) continue;   /* art is not shipped: no file, the name is drawn */
@@ -771,7 +1023,7 @@ static void PlatformArts_Load(void)
         threaded[i] = pthread_create(&th[i], NULL, CardArt_Decode, &art[i]) == 0;
         if (!threaded[i]) CardArt_Decode(&art[i]);
     }
-    for (int i = 0; i < SYSTEM_COUNT; i++) {
+    for (int i = 0; i < systemCount; i++) {
         if (threaded[i]) pthread_join(th[i], NULL);
         if (wanted[i]) Nso_PlatformUpload(systems[i].platform, art[i].img);
     }
@@ -780,15 +1032,11 @@ static void PlatformArts_Load(void)
 /* Boot: only what the systems menu draws. A system's games (wiki covers, ROM versions, order, sort) wait
  * for System_Prepare, the first time the system is opened. */
 static void InitSystems(void) {
-    WikiLive_Setup(&wikiSnes, "snes", "assets/data/snes-titles.txt",
-                   snes_games, &snes_game_count);
-    WikiLive_Setup(&wikiGc, "gamecube", "assets/data/gamecube-titles.txt",
-                   gamecube_games, &gamecube_game_count);
     PlatformArts_Load();
 }
 
 static void UnloadSystems(void) {
-    for (int i = 0; i < SYSTEM_COUNT; i++) {
+    for (int i = 0; i < systemCount; i++) {
         Nso_PlatformUnload(systems[i].platform);
     }
 }
@@ -938,7 +1186,7 @@ static struct {
     NsoMsg msg;
     bool only[MAX_GAMES];   /* with onlyOn: covers of these games only (Select games) */
     bool onlyOn;
-    bool romOnly;           /* next Start() is scoped to ROMs in roms/<System>/ */
+    bool romOnly;           /* next Start() is scoped to ROMs in systems/<id>/roms/ */
     bool autoPick;          /* Download all: pick the best No-Intro name, no picker */
     int choiceN, choiceCur;
     const char *choices[SCRAPE_CHOICE_MAX];
@@ -1013,37 +1261,6 @@ static bool gameEnterHandoff = false;   /* first game frame presented under full
 static bool gameEnterFailed = false;
 static bool GameEnterActive(void) { return gameEnterPhase != GAME_ENTER_NONE; }
 
-static NsoMsg launchMsg = { -1, 0, "" };
-static double launchMsgUntil;
-
-static void LaunchMsg_Show(int id)
-{
-    Msg_Set(&launchMsg, id, 0, NULL);
-    launchMsgUntil = GetTime() + 4.0;
-}
-
-static void LaunchMsg_Draw(Font font)
-{
-    char text[192];
-    float sw, sh, fs, tw, pad, w, h, x, y;
-    if (launchMsg.id < 0 || GetTime() >= launchMsgUntil) return;
-    Msg_Format(&launchMsg, text, sizeof(text));
-    if (!text[0] || font.texture.id == 0) return;
-    sw = (float)GetScreenWidth();
-    sh = (float)GetScreenHeight();
-    fs = sh * 0.028f;
-    tw = MeasureTextEx(font, text, fs, 1.0f).x;
-    pad = sh * 0.018f;
-    w = tw + pad * 2.0f;
-    if (w > sw * 0.9f) w = sw * 0.9f;
-    h = fs + pad;
-    x = (sw - w) * 0.5f;
-    y = sh * 0.86f;
-    DrawRectangleRounded((Rectangle){ x, y, w, h }, 0.25f, 8,
-                         (Color){ 20, 20, 20, 230 });
-    DrawTextEx(font, text, (Vector2){ x + pad, y + (h - fs) * 0.5f },
-               fs, 1.0f, WHITE);
-}
 /* NSO menu > Quit of an external game: its process is still shutting down while the card-return
  * animation plays and after it. No black cover and no second enter intro for that wait. */
 static bool externalQuitting = false;
@@ -1539,9 +1756,7 @@ static bool enterLogoOk = false, enterTextOk = false;
  * uses the coin, SNES and NES have their own; -1 = none. */
 static int SystemSelectJingle(const PlatformEntry *p)
 {
-    if (p == &n64_platform)  return (int)SFX_COIN;
-    if (p == &snes_platform) return (int)SFX_SNES;
-    if (p == &nes_platform)  return (int)SFX_NES;
+    (void)p;
     return -1;
 }
 static bool enterJinglePending = false;
@@ -1602,6 +1817,12 @@ static bool hintCNerdLoaded;   /* N64 C-Up / C-Down in hintLetterFont: drawn lik
 static Font favNerdFont;
 static bool favNerdLoaded;
 static bool hideNerdLoaded;
+/* The sidebar Settings gear: nf-cod-gear (Nerd Fonts 3.5.1 glyphnames.json), drawn
+ * rotated like the drawn gear; sbGearUtf8 holds its 3-byte UTF-8 (filled at load). */
+#define SB_NERD_GEAR 0xEAF8 /* nf-cod-gear */
+static Font sbGearNerdFont;
+static bool sbGearNerdLoaded;
+static char sbGearUtf8[4];
 
 
 /* Switch 2 home carousel (1920x1080), tile size, gap and row y measured from a 4K capture and halved.
@@ -1713,10 +1934,12 @@ static Rectangle SystemTileRect(int i, float *radius) {
 #define MENU_BAR_DOWNLOAD     0xF019   /* nf-fa-download */
 #define MENU_BAR_CONTROLLERS  0xF02B4  /* nf-md-google_controller */
 #define MENU_BAR_POWER        0xF0425  /* nf-md-power */
-#define MENU_BAR_ICON_COUNT   3
-enum { MENU_BAR_DL = 0, MENU_BAR_CTL = 1, MENU_BAR_PWR = 2 };   /* menuBarFocus */
+#define MENU_BAR_CLOUD        0xF0ED   /* nf-fa-cloud_download: the Downloads screen */
+#define MENU_BAR_ICON_COUNT   4
+enum { MENU_BAR_DL = 0, MENU_BAR_GET = 1, MENU_BAR_CTL = 2, MENU_BAR_PWR = 3 };   /* menuBarFocus */
 static bool ctlOpen;   /* the Controllers screen (ctl_ui.h) */
 static bool updOpen;   /* the Updates screen (upd_ui.h) */
+static bool dlOpen;    /* the Downloads screen (downloads_ui.h) */
 static bool uiInRt;   /* drawing into an offscreen target already (the home cross-fade) */
 struct CtlTip { char name[128]; int player, type; bool gone; };   /* gone: a disconnect tip */
 typedef struct CtlTip CtlTip;
@@ -1760,7 +1983,7 @@ static bool SidebarMenuSettled(void)
 #include "repo_ui.h"
 
 static void Lang_ConfigPath(char *dst, size_t n) {
-    snprintf(dst, n, "%s/config/nso.cfg", GetBaseDirectory());
+    snprintf(dst, n, "%s/nso.cfg", GetBaseDirectory());
 }
 
 #include "sidebar_ui.h"
@@ -1771,6 +1994,7 @@ static void Lang_ConfigPath(char *dst, size_t n) {
 #include "ctl_ui.h"
 #include "padgame_ui.h"
 #include "upd_ui.h"
+#include "notify.h"
 
 /* The map of a system (padmap.h) is the games' buttons; NSO's own menus do not read it (one input on
  * every screen: the nav pad, ctl_ui.h). */
@@ -1779,9 +2003,6 @@ static const PadSys *MenuPad_System(int sys, const PadSysMap **map)
     const PadSys *ps = NULL;
     const PadSysMap *m = NULL;
     if (SysIsNes(sys)) { ps = &PADSYS_NES; m = &nesPad; }
-    else if (SysIsSnes(sys)) { ps = &PADSYS_SNES; m = &snesPad; }
-    else if (SysIsN64(sys)) { ps = &PADSYS_N64; m = &n64Pad; }
-    else if (SysIsGamecube(sys)) { ps = &PADSYS_GC; m = &gcPad; }
     if (map) *map = m;
     return ps;
 }
@@ -1791,7 +2012,7 @@ static void Embed_UseMenuPadMap(void)
 {
     const PadSysMap *own;
     const PadSys *ps = MenuPad_System(currentSystem, &own);
-    int kind = SysIsGamecube(currentSystem) ? 3 : SysIsN64(currentSystem) ? 2 : SysIsSnes(currentSystem) ? 1 : 0;
+    int kind = 0;
     if (own == &nesPad) own = Pad_GameMap();   /* the running NES game's own map, when it has one */
     Embed_SetPadMap(ps && own ? Ctl_GameMap(ps, own) : NULL, kind);
 }
@@ -2052,8 +2273,6 @@ static void DrawSlotImages_Others(const GridLayout *layout, Texture2D *images, i
             }
             DrawMissingCover(lay, (Rectangle){ox, oy, draw_w, draw_h}, ColorTint(GameTint(i), othersTint),
                              (i < ActiveGameCount()) ? &ActiveGames()[i] : NULL);
-            if (Repo_Offer(Game_Repo(&ActiveGames()[i])))
-                Repo_BadgeDraw(slotFont, (Rectangle){ox, oy, draw_w, draw_h});
         }
     }
 }
@@ -2141,8 +2360,6 @@ static void DrawSlotImages_Selected(const GridLayout *layout, Texture2D *images,
     DrawMissingCover(lay, (Rectangle){draw_x, draw_y_scaled, scaled_w, scaled_h},
                      GameTint(GameIdx),
                      (GameIdx < ActiveGameCount()) ? &ActiveGames()[GameIdx] : NULL);
-    if (Repo_Offer(Game_Repo(&ActiveGames()[GameIdx])))
-        Repo_BadgeDraw(slotFont, (Rectangle){draw_x, draw_y_scaled, scaled_w, scaled_h});
 
     float pulse = sinf((float)GetTime() * 5.6f) * 0.5f + 0.5f;
     unsigned char r = (unsigned char)(255 * (1.0f - pulse));
@@ -2367,7 +2584,7 @@ static void Sidebar_HandleInput(bool gpUp, bool gpDown, bool gpLeft, bool gpRigh
         SidebarAnim_Play(sidebar.item, +1);   /* no function: replay the one-shot */
         Sfx_Play(SFX_CLICK);
         if (sidebar.item == SB_ITEM_TOGETHER || sidebar.item == SB_ITEM_ONLINE)
-            LaunchMsg_Show(S_COMING_SOON);
+            Notify_Show(T(S_COMING_SOON), (Texture2D){ 0 }, false);
     }
 }
 
@@ -2377,34 +2594,20 @@ static bool OverlayActive(void) {
         || sbWidthPhase != SB_WIDTH_IDLE
         || mosaicExitPhase != MOSAIC_EXIT_NONE
         || liveConfirm != 0
-        || powerDialogOpen || ctlOpen || updOpen;
+        || powerDialogOpen || ctlOpen || updOpen || dlOpen;
 }
 
-/* Select-games pipeline (gamesel.h) of a catalog game, -1 = none. */
-static int GamePipelineOf(const GameEntry *game) {
-    for (int s = 0; s < SYSTEM_COUNT; s++) {
-        const GameEntry *g = systems[s].games;
-        if (game >= g && game < g + *systems[s].gameCount)
-            return Gs_FindPipeline(systems[s].platform->id, game->title);
-    }
-    return -1;
-}
-
-/* Playable: the binary plus whatever its pipeline says the game also needs
- * (assets, the provisioned ROM). */
+/* A game is launchable once its configured binary exists. */
 static bool GameIsLaunchable(const GameEntry *game) {
-    int p;
-    if (!GameBinaryPresent(game)) return false;
-    p = GamePipelineOf(game);
-    return p < 0 || Gs_NeedsMet(&gs_pipelines[p], GsRelExists, NULL);
+    return GameBinaryPresent(game);
 }
 
 /* Path consumed by the next LaunchGame / StartEmbeddedGame (NSO_STATE_LOAD). */
 static char stateLoadPath[1200];
 
-/* ---- Y Move: user game order, config/order-<system id>.txt ---- */
+/* ---- Y Move: user game order, systems/<system id>/config/order.txt ---- */
 static void Order_Path(int sys, char *dst, size_t n) {
-    snprintf(dst, n, "%s/config/order-%s.txt", GetBaseDirectory(), systems[sys].platform->id);
+    snprintf(dst, n, "%s/systems/%s/config/order.txt", GetBaseDirectory(), systems[sys].platform->id);
 }
 
 /* Move loaded covers and slot sizes onto the rebuilt list by game key, not
@@ -2481,6 +2684,7 @@ static void Covers_SyncToGames(const GameEntry *games, int count, int shown)
 }
 
 #include "portget_ui.h"
+#include "downloads_ui.h"
 
 /* At startup, before any cover is loaded: apply each system's saved order. */
 #include "catpick.h"
@@ -2529,7 +2733,7 @@ static void Order_Load(int s) {
 static void Order_SaveActive(void) {
     static char buf[MAX_GAMES * 256];
     const char *titles[MAX_GAMES], *full[MAX_GAMES];
-    char dir[2048], path[2112];
+    char path[2112];
     int count = ActiveGameTotal(), shown = ActiveGameCount();
     if (count <= 0 || count > MAX_GAMES) return;
     for (int i = 0; i < count; i++) titles[i] = ActiveGames()[i].title;
@@ -2544,8 +2748,7 @@ static void Order_SaveActive(void) {
         fprintf(stderr, "NSO: game order too long, not saved\n");
         return;
     }
-    snprintf(dir, sizeof(dir), "%s/config", GetBaseDirectory());
-    MakeDirectory(dir);
+    EnsureParentDirectory(path);
     if (!SaveFileText(path, buf)) fprintf(stderr, "NSO: cannot save %s\n", path);
 }
 
@@ -2795,7 +2998,7 @@ static Texture2D ScrapeMenu_ChoicePreview(void)
 
 static void SelectSystem(int direction) {
     int next = currentSystem + direction;
-    if (next >= 0 && next < SYSTEM_COUNT) currentSystem = next;
+    if (next >= 0 && next < systemCount) currentSystem = next;
 }
 
 /* Unload large frontend images once a game is running, keeping the current
@@ -2967,7 +3170,7 @@ static void Debug_EnvHooks(void)
                 if (b >= 0 && b < MENU_BAR_ICON_COUNT) menuBarFocus = b;
             } else {
                 int n = atoi(hf);
-                if (n >= 0 && n < SYSTEM_COUNT) { menuBarFocus = -1; currentSystem = n; }
+                if (n >= 0 && n < systemCount) { menuBarFocus = -1; currentSystem = n; }
             }
         }
     }
@@ -2988,6 +3191,19 @@ static void Debug_EnvHooks(void)
                 for (int n = 0, dn = getenv("NSO_CTL_DOWN") ? atoi(getenv("NSO_CTL_DOWN")) : 0; n < dn; n++)
                     Ctl_Input(false, true, false, false, false, false);
             }
+        }
+    }
+
+    {   /* Debug: NSO_OPEN_DOWNLOADS=bar focuses the dock's cloud icon after the intro; 1 opens the
+         * Downloads screen, detail its first system's page, run that page with its download started */
+        static bool dlAuto = false;
+        const char *od = getenv("NSO_OPEN_DOWNLOADS");
+        if (od && od[0] && !dlAuto && currentState == SYSTEMS && introFrames >= INTRO_FRAMES) {
+            dlAuto = true;
+            menuBarFocus = MENU_BAR_GET;
+            if (strcmp(od, "bar") != 0) Downloads_Open();
+            if (!strcmp(od, "detail") || !strcmp(od, "run")) Downloads_Input(false, false, false, false, true, false);
+            if (!strcmp(od, "run")) Downloads_Input(false, false, false, false, true, false);
         }
     }
 
@@ -3014,7 +3230,7 @@ static void Debug_EnvHooks(void)
     if (autoSel && !autoSelected && currentState == SYSTEMS && GetTime() > 1.5) {
         autoSelected = true;
         int idx = atoi(autoSel);
-        if (idx >= 0 && idx < SYSTEM_COUNT) currentSystem = idx;
+        if (idx >= 0 && idx < systemCount) currentSystem = idx;
         Sfx_Play(SFX_CLICK);
         StartEnterMosaic();
     }
@@ -3031,6 +3247,15 @@ static void Debug_EnvHooks(void)
         launchingGameIdx = GameIdx;
         currentState = LAUNCHING;
         GameEnter_Begin();
+    }
+
+    /* Debug: NSO_PORTBUILD=<id> starts that port's get/build job at once (scripted runs). */
+    static bool portStarted = false;
+    const char *portBuild = getenv("NSO_PORTBUILD");
+    if (portBuild && !portStarted) {
+        portStarted = true;
+        for (int k = 0; k < port_asset_count; k++)
+            if (strcmp(port_assets[k].id, portBuild) == 0) PortGet_Start(&port_assets[k]);
     }
 }
 
@@ -3051,6 +3276,13 @@ static void HandleSystemsInput(const NavInput *in, bool canNavigate, bool overla
                   IsKeyPressed(KEY_A) || gpConfirm, IsKeyPressed(KEY_B) || gpBack);
         return;
     }
+    if (dlOpen) {
+        Downloads_Input(IsKeyPressed(KEY_UP) || gpUp, IsKeyPressed(KEY_DOWN) || gpDown,
+                        IsKeyPressed(KEY_LEFT) || gpLeft, IsKeyPressed(KEY_RIGHT) || gpRight,
+                        IsKeyPressed(KEY_A) || gpConfirm, IsKeyPressed(KEY_B) || gpBack);
+        return;
+    }
+    if (HomeCount() == 0 && menuBarFocus < 0) menuBarFocus = 0;   /* nothing installed: the dock has focus */
     if (ctlOpen) {
         Ctl_Input(IsKeyPressed(KEY_UP) || gpUp, IsKeyPressed(KEY_DOWN) || gpDown,
                   IsKeyPressed(KEY_LEFT) || gpLeft, IsKeyPressed(KEY_RIGHT) || gpRight,
@@ -3073,7 +3305,7 @@ static void HandleSystemsInput(const NavInput *in, bool canNavigate, bool overla
         }
         return;
     }
-    if (canNavigate && menuBarFocus < 0 && SYSTEM_COUNT > 1) {
+    if (canNavigate && menuBarFocus < 0 && HomeCount() > 1) {
         if (IsKeyPressed(KEY_LEFT) || gpLeft) {
             SelectSystem(-1);
         }
@@ -3095,7 +3327,7 @@ static void HandleSystemsInput(const NavInput *in, bool canNavigate, bool overla
         menuBarFocus = 0;
         Sfx_Play(SFX_NAVIGATE);
     }
-    if (canNavigate && (IsKeyPressed(KEY_UP) || gpUp) && menuBarFocus >= 0) {
+    if (canNavigate && (IsKeyPressed(KEY_UP) || gpUp) && menuBarFocus >= 0 && HomeCount() > 0) {
         menuBarFocus = -1;
         Sfx_Play(SFX_NAVIGATE);
     }
@@ -3106,6 +3338,9 @@ static void HandleSystemsInput(const NavInput *in, bool canNavigate, bool overla
         if (menuBarFocus == MENU_BAR_DL && okBar) {
             Upd_Open();   /* the Updates screen (upd_ui.h) */
             Sfx_Play(SFX_CLICK);
+        } else if (menuBarFocus == MENU_BAR_GET && okBar) {
+            Downloads_Open();   /* the Downloads screen (downloads_ui.h) */
+            Sfx_Play(SFX_CLICK);
         } else if (menuBarFocus == MENU_BAR_CTL && okBar) {
             Ctl_Open();
             Sfx_Play(SFX_CLICK);
@@ -3113,7 +3348,7 @@ static void HandleSystemsInput(const NavInput *in, bool canNavigate, bool overla
             powerDialogOpen = true;
             powerDialogRow = 2;   /* Cancel */
             Sfx_Play(SFX_CLICK);
-        } else if (menuBarFocus < 0 && ok) {
+        } else if (menuBarFocus < 0 && ok && HomeCount() > 0) {
             HomeAnim_Press();
             Sfx_Play(SFX_CLICK);   /* the selection; the system's jingle follows the transition */
             StartEnterMosaic();
@@ -3169,7 +3404,7 @@ static void HandleMosaicInput(const NavInput *in, bool canNavigate, bool overlay
     }
 
     if (detailsOpen || detailsT > 0.0f) {
-        Details_HandleInput(gpConfirm, gpBack, gpLeft, gpRight, gpUp, gpDown);
+        Details_HandleInput(gpBack, gpLeft, gpRight);
         return;
     }
 
@@ -3363,7 +3598,8 @@ static void Debug_Screenshot(void)
     const char *shot = getenv("NSO_SCREENSHOT");
     if (shot && shot[0] && currentState == SYSTEMS && introFrames >= INTRO_FRAMES
         && (menuBarFocus == 0 || getenv("NSO_HOME_FOCUS")
-            || (getenv("NSO_OPEN_CONTROLLERS") && menuBarFocus == MENU_BAR_CTL))) {
+            || (getenv("NSO_OPEN_CONTROLLERS") && menuBarFocus == MENU_BAR_CTL)
+            || (getenv("NSO_OPEN_DOWNLOADS") && menuBarFocus == MENU_BAR_GET))) {
         static int shotFrames = 0;
         shotFrames++;
         if (ctlOpen && ctlView == CTL_VIEW_BT) Ctl_BtPoll();
@@ -3371,7 +3607,7 @@ static void Debug_Screenshot(void)
         const char *sfr = getenv("NSO_SCREENSHOT_FRAMES");
         int shotAt = sfr && atoi(sfr) > 0 ? atoi(sfr)
                    : ctlOpen && ctlView == CTL_VIEW_BT ? 8 * FPS
-                   : (ctlOpen || getenv("NSO_OPEN_UPDATES") || getenv("NSO_HOME_FOCUS")) ? 2 * FPS : 2;
+                   : (ctlOpen || getenv("NSO_OPEN_UPDATES") || getenv("NSO_OPEN_DOWNLOADS") || getenv("NSO_HOME_FOCUS")) ? 2 * FPS : 2;
         if (shotFrames >= shotAt) {   /* a full frame is in the back buffer */
             rlDrawRenderBatchActive();   /* what is still batched (after an offscreen pass) */
             TakeScreenshot(shot);
@@ -3431,7 +3667,8 @@ static void App_Shutdown(Font font)
     else Embed_Stop();
     CoverLoader_Stop();
     CoverSize_Stop();
-    if (NsoProcOk(repoProc)) NsoSpawnKill(repoProc);
+    for (int i = 0; i < port_asset_count && i < PG_MAX; i++)
+        if (pgState[i] == PG_BUSY) atomic_store(&pgJob[i].cancel, true);
     if (GameSel_Busy()) GameSel_Cancel();
     UnloadAllBoxarts();
     if (enterLogoOk) UnloadFont(enterLogoFont);
@@ -3459,6 +3696,11 @@ static void App_Shutdown(Font font)
         UnloadFont(statusNerdFont);
         statusNerdFont = (Font){ 0 };
         statusNerdLoaded = false;
+    }
+    if (sbGearNerdLoaded) {
+        UnloadFont(sbGearNerdFont);
+        sbGearNerdFont = (Font){ 0 };
+        sbGearNerdLoaded = false;
     }
     Ctl_BtStop();   /* discovery off, the BlueZ worker ended */
     Bz_Stop();
@@ -3514,8 +3756,18 @@ int main(int argc, char **argv) {
     if (NsoChdir(base) != 0) {
         perror("Failed to chdir to base directory");
     }
-    NsoEnsureConfigDir();
     NsoEnsureShaderFile();
+    Saves_CopyOldPerGame();   /* saves/<system>/<id> -> systems/<system>/<id>/saves (a copy) */
+    Crtgeom_MovePerGame();    /* config/crtgeom/<system>/<slug>.cfg -> <game dir>/config/crtgeom.cfg */
+    SysCfg_MovePerSystem();   /* config/<kind>-<system>.txt -> systems/<system>/config/<kind>.txt */
+    Roms_MovePerSystem();     /* roms/<FOLDER> -> systems/<system>/roms */
+    NsoConfig_ToRoot();       /* config/nso.cfg -> nso.cfg */
+    {   /* the config layout: a key's owner file and the catalog's config files */
+        char cfg[2112];
+        Lang_ConfigPath(cfg, sizeof(cfg));
+        Cfg_SetLayout(cfg, Cfg_LayoutOwner, Cfg_LayoutFiles);
+    }
+    NsoSplitConfig();         /* config/nso.cfg -> systems/<id>/config/ + <game>/config/ */
     InitSystems();
     {
         char cfg[2112];
@@ -3747,7 +3999,10 @@ int main(int argc, char **argv) {
         if (HideFlip_Active()) canNavigate = false;
         Pad_Update(dt);
 #ifndef _WIN32
-        if (currentState != EMBED) PortGet_Poll();   /* a finished port install relists its folder: not on a game's frames */
+        if (currentState != EMBED) {   /* a finished port install relists its folder: not on a game's frames */
+            PortGet_Poll();
+            Downloads_Poll();
+        }
         if (Rewind_IsLocal()) {   /* an in-process game: its own history (embed.h) */
             if (!Embed_IsActive()) Rewind_End();
             else {
@@ -3943,8 +4198,6 @@ int main(int argc, char **argv) {
         ScrapeMenu_Poll();
         Update_Poll();
         GameSel_Poll();
-        Repo_Poll();
-        if (!Live_Busy() && currentState != EMBED) Repo_Watch();   /* disk scan of every repo: not while a game plays */
         Details_Update(dt);
         Status_Update(dt);
         {   /* move-mode look: linear, picom default rates (see Details) */
@@ -3955,19 +4208,7 @@ int main(int argc, char **argv) {
             railSlideT = gridLifted ? fminf(1.0f, railSlideT + rs) : fmaxf(0.0f, railSlideT - rs);
         }
 
-        /* A on an install notice builds that game (one press). Not while a
-         * game, Details, a scrape or a slide owns input. */
-        bool noticeTookInput = false;
-        if (Repo_NoticeActionable() && !trans.sliding && !isLaunching && !Live_Busy()
-            && !detailsOpen && detailsT <= 0.0f && !scrape.busy && !OverlayActive()
-            && currentState != LAUNCHING && currentState != SPLASH && currentState != EMBED
-            && (IsKeyPressed(KEY_A) || gpConfirm)) {
-            Repo_Enqueue(repoNotice.repo, true);
-            repoNotice.repo = -1;
-            noticeTookInput = true;
-        }
-
-        if (!trans.sliding && !noticeTookInput) {
+        if (!trans.sliding) {
             NavInput nav = { gp, gpLeft, gpRight, gpUp, gpDown, gpConfirm, gpBack };
             if (currentState == SYSTEMS) HandleSystemsInput(&nav, canNavigate, overlayConsumedConfirm);
             else if (currentState == MOSAIC) HandleMosaicInput(&nav, canNavigate, overlayConsumedConfirm, gameCount, &grid);
@@ -4016,10 +4257,10 @@ int main(int argc, char **argv) {
             if (Rewind_Session())
                 Rewind_Draw(font, T(S_RW_SUSPEND), T(S_RW_REWIND), T(S_RW_SELECT), T(S_RW_APPLY), T(S_RW_BACK));
         } else if (!isLaunching && currentState != EMBED) {
-            Repo_NoticeDraw(font);
             PadNotice_Draw(font);
         }
 
+        Notify_Draw();   /* the floating notification, over everything */
         Debug_Screenshot();
 
         EndDrawing();

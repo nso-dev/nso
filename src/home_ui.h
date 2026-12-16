@@ -75,6 +75,7 @@ static void Home_DismissOverlays(void)
     powerDialogOpen = false;
     if (ctlOpen) Ctl_Close();
     if (updOpen) Upd_Close();
+    if (dlOpen) Downloads_Close();
     if (currentState == MOSAIC) InfoBar_Request(INFO_BAR_MOSAIC);
 }
 
@@ -116,7 +117,7 @@ static void Home_SaveReturn(void)
 
 static void Home_PrepareGrid(int sys, int game, float viewY)
 {
-    if (sys >= 0 && sys < SYSTEM_COUNT) currentSystem = sys;
+    if (sys >= 0 && sys < systemCount) currentSystem = sys;
     System_Prepare(currentSystem);
     Hide_Resync(false);
     int n = ActiveGameCount();
@@ -293,6 +294,7 @@ static void Home_GoToMainMenu(void)
     powerDialogOpen = false;
     if (ctlOpen) Ctl_Close();
     if (updOpen) Upd_Close();
+    if (dlOpen) Downloads_Close();
     introOpacity = 0.0f;
     introFrames = INTRO_FRAMES;
     mosaicIntroPhase = MOSAIC_INTRO_NONE;

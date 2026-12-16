@@ -8,11 +8,12 @@
 #include "nobuild.h"
 
 #include <ctype.h>
+#include <sys/stat.h>
 #include <limits.h>
 #include <stdint.h>
 
 #define RAYLIB_WHOLE "-Wl,--whole-archive", "-lraylib", "-Wl,--no-whole-archive"
-#define RAYLIB_EXPORT "-Wl,--dynamic-list=build-release/raylib.dynlist"
+#define RAYLIB_EXPORT "-Wl,--dynamic-list=objs/raylib.dynlist"
 #define RELEASE_LIBS "-L/usr/local/lib", "-Wl,-Bstatic", RAYLIB_WHOLE, "-Wl,-Bdynamic", \
     RAYLIB_EXPORT, "-lGL", "-lX11", "-lXtst", "-lXext", "-lm", "-ldl", "-lpthread"
 
@@ -187,7 +188,7 @@ static int name_cmp(const void *a, const void *b)
 
 /* The names of raylib's public API (every RLAPI function of raylib.h and rlgl.h) plus the host symbols of
  * tools/host-exports.txt, one per line, as an ld --dynamic-list: nso links raylib whole and exports exactly
- * these, so a port module (systems/nsomod.h, "Shared raylib") calls NSO's own raylib and rlgl, in NSO's GL
+ * these, so a port module (sdk/nsomod.h, "Shared raylib") calls NSO's own raylib and rlgl, in NSO's GL
  * context, without linking raylib itself. */
 static void write_dynlist(Cstr output, Cstr host_exports, Cstr_Array headers)
 {
@@ -247,17 +248,17 @@ static void build_dynlist(void)
 {
     Cstr include_dir = getenv("RAYLIB_INC");
     if (!include_dir || !include_dir[0]) include_dir = "/usr/local/include";
-    Cstr output = "build-release/raylib.dynlist";
+    Cstr output = "objs/raylib.dynlist";
     Cstr_Array headers = cstr_array_make(CONCAT(include_dir, "/raylib.h"), CONCAT(include_dir, "/rlgl.h"), NULL);
     Cstr_Array inputs = cstr_array_make("tools/host-exports.txt", headers.elems[0], headers.elems[1], NULL);
     Cstr signature = cstr_array_join("\x1f", inputs);
-    MKDIRS("build-release");
-    if (!inputs_need_rebuild(output, "build-release/raylib-dynlist.flags", signature, inputs)) {
+    MKDIRS("objs");
+    if (!inputs_need_rebuild(output, "objs/raylib-dynlist.flags", signature, inputs)) {
         INFO("Up to date: %s", output);
         return;
     }
     write_dynlist(output, "tools/host-exports.txt", headers);
-    write_signature("build-release/raylib-dynlist.flags", signature);
+    write_signature("objs/raylib-dynlist.flags", signature);
 }
 
 static void put_u32(FILE *file, uint32_t value)
@@ -332,40 +333,35 @@ static void build_assets_pack(void)
     static const Cstr assets[] = {
         "assets/fonts/NotoSansCJKkr-Regular.otf", "assets/fonts/SymbolsNerdFont-Regular.ttf",
         "assets/fonts/LICENSE-NotoSansCJK.txt", "assets/fonts/LICENSE-NerdFonts.txt",
-        "assets/images/ui/download.png", "assets/images/ui/gamecube-lines.png", "assets/images/ui/gear.png",
-        "assets/images/ui/gear1.png", "assets/images/ui/pad-gamecube.png", "assets/images/ui/pad-n64.png",
-        "assets/images/ui/pad-nes.png", "assets/images/ui/pad-snes.png", "assets/images/systems/nes/nes.png",
-        "assets/images/systems/snes/snes.png", "assets/images/systems/n64/n64.png",
-        "assets/images/systems/gamecube/gamecube.png",
-        "assets/data/snes-titles.txt", "assets/data/gamecube-titles.txt",
-        "assets/sounds/navigate.ogg", "assets/sounds/click.ogg",
-        "assets/sounds/coin.ogg", "assets/sounds/audio.ogg", "assets/sounds/snes_open.wav",
-        "assets/sounds/nes_open.wav", "assets/sounds/game_open.ogg", "assets/sounds/rewind_open.ogg",
-        "assets/sounds/menu_open.wav", "assets/sounds/menu_tick.wav", "assets/sounds/menu_enter.wav",
-        "assets/sounds/side_enter.wav", "assets/sounds/side_leave.wav", "assets/sounds/side_nav.wav",
-        "assets/sounds/side_accept.wav", "assets/sounds/side_back.wav",
+        "assets/ui/gamecube-lines.png",
+        "assets/ui/pad-gamecube.png", "assets/ui/pad-n64.png",
+        "assets/ui/pad-nes.png", "assets/ui/pad-snes.png", "assets/ui/megadrive-lines.png",
+        "systems/nes/assets/nes.png",
+        "systems/nes/assets/nes_open.ogg", "assets/sounds/game_open.ogg", "assets/sounds/navigate.ogg", "assets/sounds/click.ogg",
+        "assets/sounds/coin.ogg", "assets/sounds/audio.ogg", "assets/sounds/rewind_open.ogg",
+        "assets/sounds/menu_open.ogg", "assets/sounds/menu_tick.ogg", "assets/sounds/menu_enter.ogg",
+        "assets/sounds/side_enter.ogg", "assets/sounds/side_leave.ogg", "assets/sounds/side_nav.ogg",
+        "assets/sounds/side_accept.ogg", "assets/sounds/side_back.ogg",
         "shaders/crtgeom.glsl",
         NULL
     };
-    Cstr output = "build-release/assets.pack";
+    Cstr output = "objs/assets.pack";
     Cstr_Array files = cstr_array_make(NULL);
     for (size_t i = 0; assets[i]; ++i) files = cstr_array_append(files, assets[i]);
-    if (PATH_EXISTS("assets/images/n64_controller.png"))
-        files = cstr_array_append(files, "assets/images/n64_controller.png");
     Cstr signature = cstr_array_join("\x1f", files);
-    MKDIRS("build-release");
-    if (inputs_need_rebuild(output, "build-release/assets-pack.flags", signature, files)) {
+    MKDIRS("objs");
+    if (inputs_need_rebuild(output, "objs/assets-pack.flags", signature, files)) {
         write_assets_pack(output, files);
-        write_signature("build-release/assets-pack.flags", signature);
+        write_signature("objs/assets-pack.flags", signature);
     } else {
         INFO("Up to date: %s", output);
     }
 
     /* the blob as a C array (#embed), linked into nso */
-    Cstr object = "build-release/assets-pack.o";
+    Cstr object = "objs/assets-pack.o";
     Cstr_Array object_args = cstr_array_make(cc(), "-std=c23", "-c", "-o", object, "tools/assets-pack.c", NULL);
     Cstr_Array object_inputs = cstr_array_make("tools/assets-pack.c", output, NULL);
-    run_if_inputs_changed(object, "build-release/assets-pack-object.flags", object_args, object_inputs);
+    run_if_inputs_changed(object, "objs/assets-pack-object.flags", object_args, object_inputs);
 }
 
 struct NsoSource { Cstr name, path; };
@@ -379,9 +375,9 @@ static const struct NsoSource nso_sources[] = {
 static Cstr compile_nso_object(Cstr mode, const struct NsoSource *source,
                                int release, Cstr version)
 {
-    Cstr output = PATH("build", mode, CONCAT(source->name, ".o"));
-    Cstr depfile = PATH("build", mode, CONCAT(source->name, ".d"));
-    Cstr signature_file = PATH("build", mode, CONCAT(source->name, ".flags"));
+    Cstr output = PATH("objs", mode, CONCAT(source->name, ".o"));
+    Cstr depfile = PATH("objs", mode, CONCAT(source->name, ".d"));
+    Cstr signature_file = PATH("objs", mode, CONCAT(source->name, ".flags"));
     Cstr_Array args = cstr_array_make(cc(), "-std=c23", "-Wall", "-Wextra", "-Werror",
                                      release ? "-O3" : "-O0", NULL);
     if (!release) args = cstr_array_append(args, "-g");
@@ -416,12 +412,12 @@ static void build_nso(int release, Cstr version)
 {
     Cstr mode = release ? "release" : "dev";
     Cstr output = release ? "dist/nso" : "nso";
-    Cstr link_signature_file = PATH("build", mode, "link.flags");
+    Cstr link_signature_file = PATH("objs", mode, "link.flags");
     Cstr objects[sizeof(nso_sources) / sizeof(nso_sources[0])];
     size_t object_count = 0;
     Cstr_Array args;
     Cstr_Array inputs;
-    MKDIRS("build", mode);
+    MKDIRS("objs", mode);
     for (size_t i = 0; nso_sources[i].path; ++i) {
         if (release || strcmp(nso_sources[i].name, "assetpack") != 0)
             objects[object_count++] =
@@ -441,7 +437,7 @@ static void build_nso(int release, Cstr version)
     args = cstr_array_append(args, output);
     for (size_t i = 0; i < object_count; ++i) args = cstr_array_append(args, objects[i]);
     if (release) {
-        args = cstr_array_append(args, "build-release/assets-pack.o");
+        args = cstr_array_append(args, "objs/assets-pack.o");
         args = cstr_array_append(args, "-L/usr/local/lib");
         args = cstr_array_append(args, "-Wl,-Bstatic");
     }
@@ -449,7 +445,7 @@ static void build_nso(int release, Cstr version)
     args = cstr_array_append(args, "-lraylib");
     args = cstr_array_append(args, "-Wl,--no-whole-archive");
     if (release) args = cstr_array_append(args, "-Wl,-Bdynamic");
-    args = cstr_array_append(args, CONCAT("-Wl,--dynamic-list=build-release/raylib.dynlist"));
+    args = cstr_array_append(args, CONCAT("-Wl,--dynamic-list=objs/raylib.dynlist"));
     if (release) args = cstr_array_append(args, "-lGL");
     args = cstr_array_append(args, "-lm");
     args = cstr_array_append(args, "-ldl");
@@ -458,9 +454,9 @@ static void build_nso(int release, Cstr version)
     args = cstr_array_append(args, "-lXext");
     if (release) args = cstr_array_append(args, "-lpthread");
 
-    inputs = cstr_array_make("build-release/raylib.dynlist", NULL);
+    inputs = cstr_array_make("objs/raylib.dynlist", NULL);
     for (size_t i = 0; i < object_count; ++i) inputs = cstr_array_append(inputs, objects[i]);
-    if (release) inputs = cstr_array_append(inputs, "build-release/assets-pack.o");
+    if (release) inputs = cstr_array_append(inputs, "objs/assets-pack.o");
     if (PATH_EXISTS("/usr/local/lib/libraylib.a"))
         inputs = cstr_array_append(inputs, "/usr/local/lib/libraylib.a");
     if (PATH_EXISTS("/usr/local/lib/libraylib.so"))
@@ -473,9 +469,9 @@ static void build_norumble(int release)
 {
     Cstr mode = release ? "release" : "dev";
     Cstr output = "nso-norumble.so";
-    Cstr depfile = PATH("build", mode, "norumble.d");
-    Cstr signature_file = PATH("build", mode, "norumble.flags");
-    MKDIRS("build", mode);
+    Cstr depfile = PATH("objs", mode, "norumble.d");
+    Cstr signature_file = PATH("objs", mode, "norumble.flags");
+    MKDIRS("objs", mode);
     Cstr_Array args = cstr_array_make(cc(), "-std=c23", "-Wall", "-Wextra", "-Werror",
         release ? "-O3" : "-O0", NULL);
     if (!release) args = cstr_array_append(args, "-g");
@@ -499,6 +495,21 @@ static void build_norumble(int release)
     }
 }
 
+static void copy_file(const char *from, const char *to)
+{
+    FILE *in = fopen(from, "rb");
+    FILE *out;
+    uint8_t buf[65536];
+    size_t n;
+    if (!in) PANIC("could not read %s", from);
+    out = fopen(to, "wb");
+    if (!out) PANIC("could not write %s: %s", to, strerror(errno));
+    while ((n = fread(buf, 1, sizeof(buf), in)) > 0)
+        if (fwrite(buf, 1, n, out) != n) PANIC("could not write %s", to);
+    fclose(in);
+    if (fclose(out) != 0) PANIC("could not close %s", to);
+}
+
 static void build_release(const char *version)
 {
     static const Cstr legacy_smbr_assets[] = {
@@ -513,9 +524,7 @@ static void build_release(const char *version)
         if (!(isalnum(c) || c == '.' || c == '-' || c == '_')) PANIC("invalid version: %s", version);
     }
 
-    Cstr name = CONCAT("nso-", version, "-linux-x86_64");
-    Cstr directory = PATH("dist", name);
-    Cstr archive = CONCAT(directory, ".tar.gz");
+    Cstr asset = CONCAT("dist/nso-", version, "-linux-x86_64");
     for (size_t i = 0; legacy_smbr_assets[i]; ++i)
         if (PATH_EXISTS(legacy_smbr_assets[i])) RM(legacy_smbr_assets[i]);
     build_dynlist();
@@ -524,11 +533,10 @@ static void build_release(const char *version)
 
     MKDIRS("dist");
     build_nso(1, version);
-    RM(directory);
-    MKDIRS("dist", name);
-    CMD("cp", "-f", "dist/nso", "nso-norumble.so", "README.md", "CHANGELOG.md", directory);
-    CMD("tar", "-C", "dist", "-czf", archive, name);
-    INFO("Wrote %s", archive);
+    RM(asset);
+    copy_file("dist/nso", asset);
+    chmod(asset, 0755);
+    INFO("Wrote %s", asset);
 }
 
 struct Test { Cstr source, output, libraries; };
@@ -537,6 +545,7 @@ static const struct Test test_list[] = {
     {"src/update_test.c", "tests/update_test", NULL}, {"src/savestate_test.c", "tests/savestate_test", NULL},
     {"src/updcore_test.c", "tests/updcore_test", "-pthread -ldl"},
     {"src/repos_test.c", "tests/repos_test", NULL}, {"src/portget_test.c", "tests/portget_test", NULL},
+    {"src/downloads_test.c", "tests/downloads_test", NULL},
     {"src/lang_test.c", "tests/lang_test", NULL}, {"src/launch_test.c", "tests/launch_test", "-lm"},
     {"src/input_test.c", "tests/input_test", NULL}, {"src/order_test.c", "tests/order_test", NULL},
     {"src/gridlayout_test.c", "tests/gridlayout_test", "-lm"}, {"src/sort_test.c", "tests/sort_test", NULL},
@@ -547,7 +556,6 @@ static const struct Test test_list[] = {
     {"src/sysstatus_test.c", "tests/sysstatus_test", NULL}, {"src/enteranim_test.c", "tests/enteranim_test", "-lm"},
     {"src/rewindanim_test.c", "tests/rewindanim_test", "-lm"}, {"src/hideanim_test.c", "tests/hideanim_test", "-lm"},
     {"src/embed_test.c", "tests/embed_test", "-lm"}, {"src/sfx_test.c", "tests/sfx_test", "-lraylib -lm"},
-    {"systems/n64/sm64/reloc_test.c", "tests/sm64reloc_test", NULL},
     {"src/padmap_test.c", "tests/padmap_test", NULL}, {"src/crtparams_test.c", "tests/crtparams_test", "-lm"},
     {"src/ctrl_test.c", "tests/ctrl_test", NULL}, {"src/dbus_test.c", "tests/dbus_test", "-pthread"},
     {"src/bluez_test.c", "tests/bluez_test", "-pthread"}, {"src/jspad_test.c", "tests/jspad_test", NULL},
@@ -560,8 +568,8 @@ static const struct Test test_list[] = {
 static int build_test_program(Cstr source, Cstr output, Cstr libraries, Cstr_Array extra)
 {
     Cstr name = path_basename(output);
-    Cstr depfile = PATH("build", "tests", CONCAT(name, ".d"));
-    Cstr signature_file = PATH("build", "tests", CONCAT(name, ".flags"));
+    Cstr depfile = PATH("objs", "tests", CONCAT(name, ".d"));
+    Cstr signature_file = PATH("objs", "tests", CONCAT(name, ".flags"));
     Cstr_Array args = cstr_array_make(cc(), "-std=c23", "-Wall", "-Wextra", "-Werror", "-O0", "-g", "-Isrc", NULL);
     args = cstr_array_append(args, "-MMD");
     args = cstr_array_append(args, "-MP");
@@ -590,12 +598,12 @@ static int build_test_program(Cstr source, Cstr output, Cstr libraries, Cstr_Arr
 /* A test runs when it was just rebuilt or when it did not pass the last time it ran (no .passed stamp). */
 static int test_needs_run(Cstr output, int rebuilt)
 {
-    return rebuilt || !PATH_EXISTS(PATH("build", "tests", CONCAT(path_basename(output), ".passed")));
+    return rebuilt || !PATH_EXISTS(PATH("objs", "tests", CONCAT(path_basename(output), ".passed")));
 }
 
 static void run_test(Cstr_Array args, Cstr output)
 {
-    Cstr stamp = PATH("build", "tests", CONCAT(path_basename(output), ".passed"));
+    Cstr stamp = PATH("objs", "tests", CONCAT(path_basename(output), ".passed"));
     unlink(stamp);
     run(args);
     write_signature(stamp, "passed");
@@ -608,7 +616,7 @@ static void check(void)
     setenv("PULSE_SERVER", "none", 1);
     setenv("ALSA_CONFIG_PATH", "/dev/null", 1);
     MKDIRS("tests");
-    MKDIRS("build", "tests");
+    MKDIRS("objs", "tests");
     build_dynlist();
     for (size_t i = 0; test_list[i].source; ++i) {
         const struct Test *test = &test_list[i];
@@ -622,14 +630,14 @@ static void check(void)
     int shared_rebuilt = build_test_program("src/sharedrl_test.c", "tests/sharedrl_test", NULL,
                                             cstr_array_make("-pthread", RELEASE_LIBS, NULL));
     if (test_needs_run("tests/sharedrl_test", mod_rebuilt || shared_rebuilt)) {
-        Cstr stamp = "build/tests/sharedrl_test.passed";
+        Cstr stamp = "objs/tests/sharedrl_test.passed";
         unlink(stamp);
         CMD("./tests/sharedrl_test", "./tests/sharedrl_testmod.so");
         CMD("sh", "-c",
             "nm -D --defined-only tests/sharedrl_test | grep -qw rlDrawRenderBatchActive && "
             "nm -D --defined-only tests/sharedrl_test | grep -qw LoadRenderTexture && "
             "! nm -D --defined-only tests/sharedrl_test | grep -qw main");
-        CMD("sh", "-c", "grep -qw NsoLusEmbedHost build-release/raylib.dynlist");   /* host symbols modules leave undefined */
+        CMD("sh", "-c", "grep -qw NsoLusEmbedHost objs/raylib.dynlist");   /* host symbols modules leave undefined */
         write_signature(stamp, "passed");
         ran++;
     }
@@ -666,15 +674,15 @@ static void test_target(void)
 
 static void clean(void)
 {
-    RM("build");
-    RM("build-release");
+    RM("objs");
+    
     RM("dist/nso");
     static const Cstr outputs[] = {
         "nso", "nso-norumble.so", "nobuild.old",
         "tests/scrape_test", "tests/romid_test", "tests/update_test", "tests/updcore_test", "tests/savestate_test",
-        "tests/repos_test", "tests/portget_test", "tests/lang_test", "tests/launch_test",
+        "tests/repos_test", "tests/portget_test", "tests/downloads_test", "tests/lang_test", "tests/launch_test",
         "tests/input_test", "tests/order_test", "tests/gridlayout_test", "tests/embed_test",
-        "tests/sfx_test", "tests/sm64reloc_test", "tests/sort_test", "tests/catalog_test",
+        "tests/sfx_test", "tests/sort_test", "tests/catalog_test",
         "tests/gamesel_test", "tests/syslist_test", "tests/hide_test", "tests/fav_test",
         "tests/covers_test", "tests/coverreveal_test", "tests/status_test", "tests/enteranim_test",
         "tests/rewindanim_test", "tests/hideanim_test", "tests/padmap_test", "tests/ctrl_test", "tests/dbus_test", "tests/bluez_test", "tests/jspad_test", "tests/crtparams_test",

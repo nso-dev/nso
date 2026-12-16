@@ -221,11 +221,11 @@ static void BeginMosaicEnterIntro(void) {
 /* Everything a system's grid needs, built once, the first time the system is opened (A on its tile, or a
  * return into its grid): wiki covers, ROM versions, custom order, cover sizes, sort and filters. A system
  * nobody opens costs nothing at boot. */
-static bool sysPrepared[sizeof(systems) / sizeof(systems[0])];
+static bool sysPrepared[MAX_SYSTEMS];
 
 static void System_Prepare(int s)
 {
-    if (s < 0 || s >= SYSTEM_COUNT || sysPrepared[s]) return;
+    if (s < 0 || s >= systemCount || sysPrepared[s]) return;
     sysPrepared[s] = true;
     WikiLive_LoadScrapedCovers(WikiLive_ById(systems[s].platform->id));
     Version_Install(s);
@@ -281,6 +281,7 @@ static void StartEnterMosaic(void) {
     powerDialogOpen = false;
     if (ctlOpen) Ctl_Close();
     if (updOpen) Upd_Close();
+    if (dlOpen) Downloads_Close();
     /* Splash first: the enter transition over the menu, then the system's own art. */
     EnterFonts_Load();
     currentState = SPLASH;
@@ -670,6 +671,7 @@ static void UpdateSplash(float dt) {
             enterJinglePending = false;
             int jingle = SystemSelectJingle(ActiveSystem()->platform);
             if (jingle >= 0 && Sfx_Has((SfxId)jingle)) { Sfx_Play((SfxId)jingle); splashJingle = jingle; }
+            if (ActiveSystem()->platform->openSoundPath) { Nes_PlayOpenSound(); }
         }
         return;
     }
@@ -795,7 +797,6 @@ static void DrawMosaic(Color background, Font font) {
     /* Above blur / panel so accept/back help stays readable.
      * While the status card is up, Status_Draw draws the bars after its dim. */
     if (statusT <= 0.0f) InfoBar_Draw(font);
-    LaunchMsg_Draw(font);
 }
 
 static void SlideEffect(Color mosaicBg, Font font)
@@ -825,6 +826,7 @@ static void SlideEffect(Color mosaicBg, Font font)
                     powerDialogOpen = false;
                     if (ctlOpen) Ctl_Close();
                     if (updOpen) Upd_Close();
+                    if (dlOpen) Downloads_Close();
                     sidebar.expandPending = false;
                     sidebar.open = false;
                     sidebar.closing = false;

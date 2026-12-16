@@ -8,6 +8,8 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <sys/types.h>
 
 typedef enum { LANG_EN = 0, LANG_PT, LANG_COUNT } NsoLang;
 
@@ -116,6 +118,9 @@ typedef enum {
     S_PWR_SHUTDOWN, S_PWR_CLOSE, S_PWR_CANCEL,
     /* main-menu dock labels (focused bar icon) */
     S_BAR_DOWNLOADS, S_BAR_SHUTDOWN, S_BAR_CONTROLLERS,
+    /* Downloads screen (downloads_ui.h) */
+    S_DL_DOWNLOAD, S_DL_ST_SYSTEM, S_DL_ST_GAME, S_DL_DONE, S_DL_FAILED, S_DL_GAME_DONE, S_DL_EMPTY,
+    S_DL_G_WAIT, S_DL_G_BUILDING, S_DL_G_READY, S_DL_G_INSTALLED, S_DL_G_NO_ROM, S_DL_G_FAILED,
     /* Controllers screen (ctrl.h) */
     S_CTL_TITLE, S_CTL_KEYBOARD, S_CTL_GRIP, S_CTL_SEARCH, S_CTL_MAPPING,
     S_CTL_GRIP_PROMPT, S_CTL_GRIP_DONE, S_CTL_BT_SCANNING, S_CTL_BT_NONE, S_CTL_BT_MISSING,
@@ -151,12 +156,19 @@ extern const char *const nso_strings[LANG_COUNT][S_COUNT];
 void Lang_Set(NsoLang lang);
 NsoLang Lang_Get(void);
 const char *T(StrId id);
-/* Config text -> language; anything missing / unknown = English. */
+int Repo_LocalState(bool cloned, bool rom, bool built, bool ready, bool exitready);
+int Repo_ListForSystem(const char *system, int *idx, int max);
+bool Repo_ExitReady(int code);
+const char *Repo_ExitStr(int code);
+int Repo_StatusKey(const char *key);
+int Repo_Transition(bool is_new, StrId from, StrId to);
+bool Repo_CanInstall(StrId status, int code);
 NsoLang Lang_Parse(const char *text);
 NsoLang Lang_Load(const char *path);
 bool Lang_Save(const char *path, NsoLang lang);   /* keeps the file's other keys */
 
-/* config/nso.cfg is "key=value" lines. Cfg_Get copies key's value (false if
+/* The config is "key=value" lines (the root nso.cfg; with a layout, the per-system and
+ * per-game files). Cfg_Get copies key's value (false if
  * absent); Cfg_Put writes text with key set (replaced in place or appended),
  * keeping every other line (false if out is too small). Cfg_SaveKey does a
  * read-modify-write of the file. */
@@ -173,6 +185,20 @@ static inline bool Cfg_FlagParse(const char *value) { return value && strcmp(val
 char *Cfg_ReadAll(const char *path);
 bool Cfg_WriteAll(const char *path, const char *text);
 bool Cfg_SetKey(char **text, const char *key, const char *value);
+
+/* The config layout, registered by main.c with the catalog (Cfg_SetLayout): without it the
+ * whole config is one file, the root nso.cfg. With it a key's owner is the game's folder
+ * ("<sys>.game.<slug>.*", "crteffect.<sys>.<slug>") or systems/<sys>/config/ ("<sys>.*");
+ * everything else (ctrl.*, language, keys of gone systems) stays in the global file.
+ * Reads of the global path merge every owner file into one text; writes route each line to
+ * its owner. Owner and file-list paths are absolute. Callers that pass another path (the
+ * tests) always see that file untouched. */
+typedef void (*Cfg_FileEach)(const char *path, void *u);
+void Cfg_SetLayout(const char *globalPath,
+                   const char *(*ownerOf)(const char *key, char *out, size_t n),
+                   void (*eachFile)(Cfg_FileEach each, void *u));
+/* The owner file of a key (absolute); false = the global file. */
+bool Cfg_OwnerPath(const char *key, char *out, size_t n);
 
 /* NES/SNES Game Screen: "<id>.pixel" and "<id>.scanlines" (0/1), default both
  * on. "<id>.screen_ver" = "2" means the one-time reset has been applied
@@ -353,7 +379,7 @@ const char *const nso_strings[LANG_COUNT][S_COUNT] = {
         [S_PG_BAR] = "    Hold ZR: Reset      X: Do Not Set Button      🅑: Back      🅐: OK   ",
         [S_PG_BAR_TURBO] = "    Hold ZR: Reset      X: Do Not Set Button      Y: Turbo      🅑: Back      🅐: OK   ",
         [S_GS_START] = "Download and install (%d)",
-        [S_GS_NO_ROMS] = "No ROMs in roms/ for this system",
+        [S_GS_NO_ROMS] = "No ROMs for this system",
         [S_GS_HINT] = "B: back   A: check",
         [S_GS_HINT_RUN] = "B: cancel",
         [S_GS_INSTALLER] = "Installer",
@@ -562,6 +588,19 @@ const char *const nso_strings[LANG_COUNT][S_COUNT] = {
         [S_BAR_DOWNLOADS] = "Downloads",
         [S_BAR_SHUTDOWN] = "Shutdown",
         [S_BAR_CONTROLLERS] = "Controllers",
+        [S_DL_DOWNLOAD] = "Download",
+        [S_DL_ST_SYSTEM] = "Downloading the system...",
+        [S_DL_ST_GAME] = "Setting up %s...",
+        [S_DL_DONE] = "%s download complete",
+        [S_DL_FAILED] = "%s download failed",
+        [S_DL_GAME_DONE] = "%s is ready",
+        [S_DL_EMPTY] = "The system's repository is empty: nothing new to copy",
+        [S_DL_G_WAIT] = "Waiting",
+        [S_DL_G_BUILDING] = "Building...",
+        [S_DL_G_READY] = "Ready",
+        [S_DL_G_INSTALLED] = "Already installed",
+        [S_DL_G_NO_ROM] = "ROM missing",
+        [S_DL_G_FAILED] = "Failed",
         [S_CTL_TITLE] = "Controllers",
         [S_CTL_KEYBOARD] = "Keyboard",
         [S_CTL_GRIP] = "Change Grip/Order",
@@ -603,7 +642,7 @@ const char *const nso_strings[LANG_COUNT][S_COUNT] = {
         [S_TAB_PLACEHOLDER] = "Nothing here yet.",
         [S_STATUS_LEGEND] = "    🅑 Back      🅐 Accept   ",
         [S_STATUS_LEGEND_SCRAPER] = "    󰰱 Download all      🅑 Back      🅐 Accept   ",
-        [S_EMU_NO_ROMS] = "No ROMs in roms/%s",
+        [S_EMU_NO_ROMS] = "No ROMs in %s",
         [S_EMU_CHOOSE] = "Choose box art",
         [S_STATUS_LEGEND_PORTS] = "    🅑 Back   ",
         [S_PORTS_NONE] = "No PC ports for %s",
@@ -804,7 +843,7 @@ const char *const nso_strings[LANG_COUNT][S_COUNT] = {
         [S_PG_BAR] = "    Segure ZR: Restaurar      X: Não definir botão      🅑: Voltar      🅐: OK   ",
         [S_PG_BAR_TURBO] = "    Segure ZR: Restaurar      X: Não definir botão      Y: Turbo      🅑: Voltar      🅐: OK   ",
         [S_GS_START] = "Baixar e instalar (%d)",
-        [S_GS_NO_ROMS] = "Nenhuma ROM em roms/ para este sistema",
+        [S_GS_NO_ROMS] = "Nenhuma ROM para este sistema",
         [S_GS_HINT] = "B: voltar   A: marcar",
         [S_GS_HINT_RUN] = "B: cancelar",
         [S_GS_INSTALLER] = "Instalador",
@@ -1013,6 +1052,19 @@ const char *const nso_strings[LANG_COUNT][S_COUNT] = {
         [S_BAR_DOWNLOADS] = "Downloads",
         [S_BAR_SHUTDOWN] = "Desligar",
         [S_BAR_CONTROLLERS] = "Controles",
+        [S_DL_DOWNLOAD] = "Baixar",
+        [S_DL_ST_SYSTEM] = "Baixando o sistema...",
+        [S_DL_ST_GAME] = "Preparando %s...",
+        [S_DL_DONE] = "Download de %s concluído",
+        [S_DL_FAILED] = "Falha no download de %s",
+        [S_DL_GAME_DONE] = "%s está pronto",
+        [S_DL_EMPTY] = "O repositório do sistema está vazio: nada novo para copiar",
+        [S_DL_G_WAIT] = "Aguardando",
+        [S_DL_G_BUILDING] = "Compilando...",
+        [S_DL_G_READY] = "Pronto",
+        [S_DL_G_INSTALLED] = "Já instalado",
+        [S_DL_G_NO_ROM] = "ROM ausente",
+        [S_DL_G_FAILED] = "Falhou",
         [S_CTL_TITLE] = "Controles",
         [S_CTL_KEYBOARD] = "Teclado",
         [S_CTL_GRIP] = "Mudar empunhadura/ordem",
@@ -1054,7 +1106,7 @@ const char *const nso_strings[LANG_COUNT][S_COUNT] = {
         [S_TAB_PLACEHOLDER] = "Nada aqui ainda.",
         [S_STATUS_LEGEND] = "    🅑 Voltar      🅐 Confirmar   ",
         [S_STATUS_LEGEND_SCRAPER] = "    󰰱 Baixar todas      🅑 Voltar      🅐 Confirmar   ",
-        [S_EMU_NO_ROMS] = "Nenhuma ROM em roms/%s",
+        [S_EMU_NO_ROMS] = "Nenhuma ROM em %s",
         [S_EMU_CHOOSE] = "Escolher capa",
         [S_STATUS_LEGEND_PORTS] = "    🅑 Voltar   ",
         [S_PORTS_NONE] = "Nenhum port de PC para %s",
@@ -1264,7 +1316,65 @@ bool Cfg_RetroScreenStamp(const char *text, const char *id, char *out, size_t n)
     return Cfg_Remove(c, key, out, n);
 }
 
-char *Cfg_ReadAll(const char *path)
+char *Cfg_ReadAll(const char *path);
+bool Cfg_WriteAll(const char *path, const char *text);
+bool Cfg_SetKey(char **text, const char *key, const char *value);
+
+/* The layout hooks and the global config file (Cfg_SetLayout, registered by main.c). */
+static char Cfg_GlobalPath[2112];
+static const char *(*cfg_owner_scan)(const char *key, char *out, size_t n);
+static void (*cfg_file_scan)(Cfg_FileEach each, void *u);
+
+void Cfg_SetLayout(const char *globalPath,
+                   const char *(*ownerOf)(const char *key, char *out, size_t n),
+                   void (*eachFile)(Cfg_FileEach each, void *u))
+{
+    cfg_owner_scan = ownerOf;
+    cfg_file_scan = eachFile;
+    snprintf(Cfg_GlobalPath, sizeof(Cfg_GlobalPath), "%s", globalPath ? globalPath : "");
+}
+
+/* Make a directory tree (POSIX mkdir; the headless tests link no raylib). */
+static void Cfg_MakeTree(const char *path)
+{
+    char cur[1200];
+    size_t len = strlen(path);
+    if (!len || len >= sizeof cur) return;
+    memcpy(cur, path, len + 1);
+    for (char *p = cur + 1; *p; ++p) {
+        if (*p != '/') continue;
+        *p = '\0';
+        mkdir(cur, 0755);
+        *p = '/';
+    }
+    mkdir(cur, 0755);
+}
+
+static void Cfg_MakeParent(const char *path)
+{
+    char dir[2200];
+    char *slash;
+    snprintf(dir, sizeof(dir), "%s", path);
+    slash = strrchr(dir, '/');
+    if (slash) *slash = '\0';
+    Cfg_MakeTree(dir);
+}
+
+static bool Cfg_IsGlobalPath(const char *path)
+{
+    return Cfg_GlobalPath[0] && path && path[0] && strcmp(path, Cfg_GlobalPath) == 0;
+}
+
+bool Cfg_OwnerPath(const char *key, char *out, size_t n)
+{
+    if (out && n) out[0] = '\0';
+    if (!key || !key[0] || !cfg_owner_scan) return false;
+    if (!cfg_owner_scan(key, out, n)) return false;
+    return out[0] != '\0';
+}
+
+/* One file read verbatim (no layout merge). */
+static char *Cfg_ReadRaw(const char *path)
 {
     FILE *f = path ? fopen(path, "r") : NULL;
     size_t len = 0, cap = 4096;
@@ -1286,12 +1396,124 @@ char *Cfg_ReadAll(const char *path)
     return text;
 }
 
-bool Cfg_WriteAll(const char *path, const char *text)
+/* Growable text buffer, for the merge and the split. */
+typedef struct { char *text; size_t len, cap; } Cfg_Buf;
+
+static void Cfg_BufAppend(Cfg_Buf *b, const char *s)
+{
+    size_t add = strlen(s);
+    size_t need = b->len + add + (b->len ? 1 : 0) + 1;
+    if (need > b->cap) {
+        size_t cap = b->cap ? b->cap : 4096;
+        while (cap < need) cap *= 2;
+        char *t = realloc(b->text, cap);
+        if (!t) return;
+        b->text = t;
+        b->cap = cap;
+    }
+    if (b->len) b->text[b->len++] = '\n';
+    memcpy(b->text + b->len, s, add);
+    b->len += add;
+    b->text[b->len] = '\0';
+}
+
+static void Cfg_AppendPath(const char *path, void *u)
+{
+    char *more = Cfg_ReadRaw(path);
+    if (more && more[0]) Cfg_BufAppend((Cfg_Buf *)u, more);
+    free(more);
+}
+
+/* The whole config: the global file plus, with a layout, every owner file main.c lists. */
+char *Cfg_ReadAll(const char *path)
+{
+    char *text = Cfg_ReadRaw(path);
+    if (!text || !cfg_file_scan || !Cfg_IsGlobalPath(path)) return text;
+    Cfg_Buf b = { .text = NULL, .len = 0, .cap = 0 };
+    Cfg_BufAppend(&b, text);
+    free(text);
+    cfg_file_scan(Cfg_AppendPath, &b);
+    return b.text ? b.text : Cfg_ReadRaw(path);
+}
+
+static bool Cfg_WriteRaw(const char *path, const char *text)
 {
     FILE *f = path ? fopen(path, "w") : NULL;
     if (!f) return false;
     bool ok = fputs(text ? text : "", f) >= 0;
     return (fclose(f) == 0) && ok;
+}
+
+/* Splits text: every "key=value" line whose key has an owner (Cfg_SetLayout) goes to that
+ * owner's file, merged into whatever is already there; the rest stays in the global file.
+ * Used by Cfg_WriteAll on the global path and by the startup split of the old nso.cfg. */
+static bool Cfg_SplitWrite(const char *text)
+{
+    struct { char rel[2112]; char *buf; } owners[64];
+    int nOwners = 0;
+    bool ok = true;
+    Cfg_Buf global = { .text = NULL, .len = 0, .cap = 0 };
+    for (const char *p = text ? text : ""; *p; ) {
+        const char *eol = strchr(p, '\n');
+        size_t lineLen = eol ? (size_t)(eol - p) : strlen(p);
+        char line[4096], key[512], owner[2112], value[4096];
+        bool routed = false;
+        const char *eq;
+        if (lineLen >= sizeof line) lineLen = sizeof line - 1;
+        memcpy(line, p, lineLen);
+        line[lineLen] = '\0';
+        eq = strchr(line, '=');
+        if (eq && eq != line && line[0] != '#' && line[0] != ' ' && line[0] != '\t'
+            && cfg_owner_scan && (size_t)(eq - line) < sizeof key) {
+            memcpy(key, line, (size_t)(eq - line));
+            key[eq - line] = '\0';
+            routed = Cfg_OwnerPath(key, owner, sizeof owner);
+        }
+        if (!routed) {
+            Cfg_BufAppend(&global, line);
+        } else if (nOwners < (int)(sizeof owners / sizeof *owners)) {
+            int slot = -1;
+            size_t vl;
+            for (int i = 0; i < nOwners; i++) if (strcmp(owners[i].rel, owner) == 0) slot = i;
+            if (slot < 0) {
+                slot = nOwners++;
+                snprintf(owners[slot].rel, sizeof owners[slot].rel, "%s", owner);
+                owners[slot].buf = NULL;   /* new slot: the array is uninitialized */
+            }
+            if (!owners[slot].buf) owners[slot].buf = Cfg_ReadRaw(owner);
+            if (!owners[slot].buf) owners[slot].buf = calloc(1, 1);
+            vl = strlen(eq + 1);
+            if (vl >= sizeof value) vl = sizeof value - 1;
+            memcpy(value, eq + 1, vl);
+            value[vl] = '\0';
+            if (!Cfg_SetKey(&owners[slot].buf, key, value)) ok = false;
+        } else {
+            Cfg_BufAppend(&global, line);   /* overflow: keep the key in the global file */
+        }
+        p = eol ? eol + 1 : p + lineLen;
+    }
+    if (global.len) Cfg_BufAppend(&global, "");   /* text files end with a newline */
+    Cfg_MakeParent(Cfg_GlobalPath);
+    ok = Cfg_WriteRaw(Cfg_GlobalPath, global.text ? global.text : "") && ok;
+    for (int i = 0; i < nOwners; i++) {
+        char abs[2200], dir[2200];
+        char *slash;
+        memcpy(abs, owners[i].rel, sizeof(owners[i].rel));   /* rel is always terminated */
+        memcpy(dir, abs, sizeof(abs));
+        slash = strrchr(dir, '/');
+        if (slash) *slash = '\0';
+        Cfg_MakeTree(dir);
+        ok = Cfg_WriteRaw(abs, owners[i].buf ? owners[i].buf : "") && ok;
+        free(owners[i].buf);
+    }
+    free(global.text);
+    return ok;
+}
+
+bool Cfg_WriteAll(const char *path, const char *text)
+{
+    if (cfg_owner_scan && Cfg_IsGlobalPath(path)) return Cfg_SplitWrite(text);
+    return Cfg_WriteRaw(path, text);
 }
 
 bool Cfg_SetKey(char **text, const char *key, const char *value)
@@ -1310,11 +1532,19 @@ bool Cfg_SetKey(char **text, const char *key, const char *value)
     return true;
 }
 
-/* Reads and writes the whole file: an earlier fixed 4 KB buffer cut longer configs. */
+/* Reads and writes the whole file: an earlier fixed 4 KB buffer cut longer configs.
+ * On the global path with a layout, the key's owner file is the one read and written. */
 bool Cfg_SaveKey(const char *path, const char *key, const char *value)
 {
-    char *text = Cfg_ReadAll(path);
-    bool ok = text && Cfg_SetKey(&text, key, value ? value : "") && Cfg_WriteAll(path, text);
+    const char *target = path;
+    char owner[2112];
+    char *text;
+    bool ok;
+    if (cfg_owner_scan && Cfg_IsGlobalPath(path) && Cfg_OwnerPath(key, owner, sizeof owner))
+        target = owner;
+    Cfg_MakeParent(target);
+    text = Cfg_ReadRaw(target);
+    ok = text && Cfg_SetKey(&text, key, value ? value : "") && Cfg_WriteRaw(target, text);
     free(text);
     return ok;
 }

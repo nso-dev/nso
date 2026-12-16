@@ -1,107 +1,51 @@
-/* portget_ui.h - PC ports NSO gets ready in the background: download / build jobs per port asset
- * and their ROM checks. Part of main.c's single translation unit: main.c includes it at this point
- * of the file, after everything it uses. */
+/* portget_ui.h - PC ports NSO gets ready in the background: build jobs per port asset and their
+ * ROM checks. Part of main.c's single translation unit: main.c includes it at this point of the
+ * file, after everything it uses.
+ *
+ * Every job runs in a C worker thread (the same pattern as the updater's) and nothing is downloaded
+ * or compressed: a port's source is its checkout in systems/<system>/repos/<id> (uncompacted, dev
+ * and release alike), copied minus .git and build, NSO's module adapter (sdk/nsomod.h) is
+ * staged, and the port's own nobuild.c is spawned with fork/execvp - the compiler and nobuild are
+ * the only programs run, and the port's repository holds its build recipe. */
 #ifndef NSO_PORTGET_UI_H
 #define NSO_PORTGET_UI_H
 
+#include <ctype.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <pthread.h>
+#include <stdatomic.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
 /* ---- PC ports NSO gets ready in the background (the PC Ports tab's A or "PC port" in the
- * info menu). Binary ports download their checked release and adapter; build ports download checked
- * source and compile locally against the user's verified ROM. NSO_PORTS_URL overrides the release
- * asset prefix. ---- */
+ * info menu): build ports compile their own nobuild.c locally against the user's verified ROM. ---- */
 typedef enum { PG_IDLE = 0, PG_BUSY, PG_FAIL } PgState;
 #define PG_MAX 8
 static PgState pgState[PG_MAX];
-static NsoProc pgProc[PG_MAX];
 #ifndef NSO_VERSION
 #define NSO_VERSION "0.2.3"
 #endif
-static const char *PortGet_Script =
-    "set -e\n"
-    "url=$1; dest=$2; file=$3; gurl=$4; gsha=$5; gbin=$6\n"
-    "mkdir -p \"$dest\"\n"
-    "tmp=$(mktemp -d \"$dest/.nso-get.XXXXXX\")\n"
-    "trap 'rm -rf \"$tmp\"' EXIT\n"
-    "if [ ! -x \"$dest/$gbin\" ]; then\n"
-    "  curl -fsSL --max-time 600 --retry 2 -A nso -o \"$tmp/g.tar.gz\" \"$gurl\"\n"
-    "  echo \"$gsha  $tmp/g.tar.gz\" | sha256sum -c --status\n"
-    "  mkdir \"$tmp/g\"\n"
-    "  tar --no-same-owner -xzf \"$tmp/g.tar.gz\" -C \"$tmp/g\"\n"
-    "  top=${gbin%%/*}\n"
-    "  [ -f \"$tmp/g/$gbin\" ] && [ -x \"$tmp/g/$gbin\" ]\n"
-    "  rm -rf \"$dest/$top\"\n"
-    "  mv \"$tmp/g/$top\" \"$dest/$top\"\n"
-    "fi\n"
-    "if [ ! -s \"$dest/$file\" ]; then\n"
-    "  curl -fsSL --max-time 600 --retry 2 -A nso -o \"$tmp/p.tar.gz\" \"$url\"\n"
-    "  mkdir \"$tmp/x\"\n"
-    "  tar --no-same-owner --no-same-permissions -xzf \"$tmp/p.tar.gz\" -C \"$tmp/x\"\n"
-    "  f=$(find \"$tmp/x\" -mindepth 1 -maxdepth 2 -type f -name \"$file\" | head -n 1)\n"
-    "  [ -n \"$f\" ] && [ -s \"$f\" ]\n"
-    "  [ \"$(head -c 4 \"$f\" | tail -c 3)\" = ELF ]\n"
-    "  chmod 644 \"$f\"\n"
-    "  mv -f \"$f\" \"$dest/$file\"\n"
-    "fi\n";
 
-/* A "build" port (SM64, Star Fox 64, Mario Kart 64, SMBR): its recipe (systems/<system>/<id>/nso-build.sh in stage, written from
- * portsrc.h) names the tools it needs first (missing ones -> missing.txt, exit 21); then the official
- * source at its pin (sha256 checked) is built with NSO's module sources against the user's ROM (a
- * symlink, only read). Only the recipe's $outs stay in dest (the module last, so a half install is
- * never "ready"); the source, the build and the stage are deleted. Output -> dest/build.log, kept on
- * failure. */
-static const char *PortGet_BuildScript =
-    "dest=$1; source=$2; gsha=$3; rom=$4; stage=$5; recipe=$6; raylib=$7\n"
-    "log=\"$dest/build.log\"; miss=\"$dest/missing.txt\"\n"
-    "mkdir -p \"$dest\" || exit 1\n"
-    "rm -f \"$miss\"\n"
-    "exec >\"$log\" 2>&1\n"
-    "case $dest in *' '*) at=${TMPDIR:-/tmp} ;; *) at=$dest ;; esac\n"   /* make cannot take spaces */
-    "tmp=$(mktemp -d \"$at/.nso-build.XXXXXX\") || exit 1\n"
-    "trap 'rm -rf \"$tmp\" \"$stage\"' EXIT\n"
-    "need=''\n"
-    "have() { command -v \"$1\" >/dev/null 2>&1 || need=\"$need $1\"; }\n"
-    "chk() {\n"
-    "  printf '#include <%s>\\nint main(void) { return 0; }\\n' \"$1\" >\"$tmp/t.c\"\n"
-    "  cc $2 -o \"$tmp/t\" \"$tmp/t.c\" $3 >/dev/null 2>&1 || need=\"$need $4\"\n"
-    "}\n"
-    "fetch() {\n"
-    "  echo \"source: $1\"\n"
-    "  curl -fsSL --max-time 900 --retry 2 -A nso -o \"$tmp/a.tar.gz\" \"$1\"\n"
-    "  echo \"$2  $tmp/a.tar.gz\" | sha256sum -c\n"
-    "  mkdir -p \"$3\"\n"
-    "  tar --no-same-owner -xzf \"$tmp/a.tar.gz\" -C \"$3\" --strip-components=1\n"
-    "  rm -f \"$tmp/a.tar.gz\"\n"
-    "}\n"
-    "if [ -d \"$source\" ]; then :; else for c in curl tar sha256sum; do have \"$c\"; done; fi\n"
-    ". \"$stage/$recipe\" || exit 1\n"
-    "nso_need\n"
-    "if [ -n \"$need\" ]; then\n"
-    "  echo \"missing:$need\"\n"
-    "  echo \"${need# }\" >\"$miss\"\n"
-    "  exit 21\n"
-    "fi\n"
-    "set -e\n"
-    "mkdir \"$tmp/nso\" \"$tmp/out\"\n"
-    "if command -v nso_source >/dev/null 2>&1; then nso_source; else fetch \"$source\" \"$gsha\" \"$tmp/src\"; fi\n"
-    "/bin/cp -R \"$stage/.\" \"$tmp/nso/\"\n"
-    "jobs=${NSO_BUILD_JOBS:-$(nproc 2>/dev/null || echo 2)}\n"
-    "nso_build\n"
-    "for f in $outs; do\n"
-    "  [ -s \"$tmp/out/$f\" ]\n"
-    "  case $f in *.so) [ \"$(head -c 4 \"$tmp/out/$f\" | tail -c 3)\" = ELF ] ;; esac\n"
-    "  /bin/cp -f \"$tmp/out/$f\" \"$dest/.$f.new\"\n"
-    "done\n"
-    "for f in $outs; do mv -f \"$dest/.$f.new\" \"$dest/$f\"; done\n"
-    "rm -f \"$log\"\n";
+typedef struct {
+    pthread_t th;
+    atomic_bool finished, cancel;
+    int index, result;
+    char rom[2048];   /* the verified ROM of the port, found at start */
+} PgJob;
+static PgJob pgJob[PG_MAX];
 
 static int PortGet_Index(const PortAsset *a) { return a ? (int)(a - port_assets) : -1; }
+static bool PortGet_RomSeen(const PortAsset *a, char *dst, size_t n);
+static void PortGet_Relist(const PortAsset *a);
 
 static bool PortGet_Ready(const PortAsset *a)
 {
-    char rel[512], bin[512];
+    char rel[512];
     if (!a) return false;
     snprintf(rel, sizeof(rel), "%s/%s", a->dir, a->file);
-    snprintf(bin, sizeof(bin), "%s/%s", a->dir, a->gameBin);
-    return FileExists(GetDataPath(rel)) && FileExists(GetDataPath(bin));
+    return FileExists(GetDataPath(rel));
 }
 
 static PgState PortGet_State(const PortAsset *a)
@@ -110,70 +54,250 @@ static PgState PortGet_State(const PortAsset *a)
     return (i >= 0 && i < PG_MAX) ? pgState[i] : PG_IDLE;
 }
 
+/* ---- job helpers ---- */
 
-/* Writes NSO's module sources of a build port (portsrc.h) under stage for the build script. */
-static bool PortGet_WriteStage(const PortSrc *src, const char *stage)
+/* PATH has this tool? (the way execvp would look for it) */
+static bool Pg_Have(const char *tool)
 {
-    for (int k = 0; src && k < src->count; k++) {
-        char path[2400], dir[2400];
-        snprintf(path, sizeof(path), "%s/%s", stage, src->files[k].path);
-        snprintf(dir, sizeof(dir), "%s", path);
-        char *slash = strrchr(dir, '/');
-        if (slash) { *slash = '\0'; EnsureDirectoryTree(dir); }
-        FILE *f = fopen(path, "wb");
-        if (!f) return false;
-        bool ok = fwrite(src->files[k].data, 1, src->files[k].size, f) == src->files[k].size;
-        if (fclose(f) != 0) ok = false;
-        if (!ok) return false;
+    char buf[4096];
+    snprintf(buf, sizeof(buf), "%s", getenv("PATH") ? getenv("PATH") : "");
+    for (char *tok = strtok(buf, ":"); tok; tok = strtok(NULL, ":")) {
+        char cand[4200];
+        if (!tok[0]) snprintf(cand, sizeof(cand), "./%s", tool);
+        else snprintf(cand, sizeof(cand), "%s/%s", tok, tool);
+        if (access(cand, X_OK) == 0) return true;
     }
-    return src != NULL;
+    return false;
+}
+
+/* Run argv with no shell in cwd; the child's stderr lands in logFd; envAdds are NAME=VALUE. */
+static int Pg_Run(char *const argv[], const char *cwd, const char *const *envAdds, int logFd)
+{
+    pid_t pid = fork();
+    int status = 0;
+    if (pid < 0) return -1;
+    if (pid == 0) {
+        if (cwd && chdir(cwd) != 0) _exit(127);
+        if (logFd >= 0 && logFd != 2) dup2(logFd, 2);
+        for (const char *const *e = envAdds; e && *e; e++) {
+            const char *eq = strchr(*e, '=');
+            if (eq) setenv(*e, eq + 1, 1);
+        }
+        execvp(argv[0], argv);
+        _exit(127);
+    }
+    while (waitpid(pid, &status, 0) < 0)
+        if (errno != EINTR) return -1;
+    return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+}
+
+/* Copy a source tree (the port's checkout): everything except .git and build (downloads.h). */
+static bool Pg_CopyTree(const char *src, const char *dst)
+{
+    EnsureDirectoryTree(dst);
+    return Dl_CopyTree(src, dst, false, NULL);
+}
+
+/* A fresh temp dir under dest (TMPDIR when dest has spaces, which mkdtemp handles poorly). */
+static bool Pg_Mkdtemp(const char *dest, const char *prefix, char *out, size_t n)
+{
+    char at[2200], pat[2300];
+    if (strchr(dest, ' ')) snprintf(at, sizeof(at), "%s", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp");
+    else snprintf(at, sizeof(at), "%s", dest);
+    if (snprintf(pat, sizeof(pat), "%s/%sXXXXXX", at, prefix) >= (int)sizeof(pat)) return false;
+    return mkdtemp(pat) != NULL && snprintf(out, n, "%s", pat) < (int)n;
+}
+
+/* <id> in upper case, for the port's <ID>_RAYLIB_VERSION variable. */
+static void Pg_IdUpper(const char *id, char *out, size_t n)
+{
+    size_t i = 0;
+    if (!out || n == 0) return;
+    for (; id && id[i] && i + 1 < n; i++) out[i] = (char)toupper((unsigned char)id[i]);
+    out[i] = '\0';
+}
+
+/* ---- the job ---- */
+
+/* The port's repository URL (repos.h), or "" when it has none. */
+static const char *Pg_Url(const PortAsset *a)
+{
+    for (int r = 0; a && r < nso_repo_count; r++)
+        if (!strcmp(nso_repos[r].dir, a->repoDir)) return nso_repos[r].url ? nso_repos[r].url : "";
+    return "";
+}
+
+/* Puts the port's source in its /tmp folder (PortGet_SourcePath), fresh each build: cloned from its
+ * repository, or, for a port without a URL, copied from its local source tree (a->sourceDir) when
+ * that is there. The folder is disposable and removed after the build. */
+static bool Pg_FetchSource(const PortAsset *a, int logFd)
+{
+    char src[2200], parent[2200];
+    if (!PortGet_SourcePath(a, src, sizeof(src))) return false;
+    UpdRmTree(src);
+    snprintf(parent, sizeof(parent), "%s", src);
+    char *slash = strrchr(parent, '/');
+    if (slash) *slash = 0;
+    EnsureDirectoryTree(parent);
+    const char *url = Pg_Url(a);
+    if (url[0]) {
+        if (!Pg_Have("git")) {
+            dprintf(logFd, "NSO: git is needed to download %s\n", url);
+            return false;
+        }
+        char *argv[7] = { "git", "clone", "--quiet", "--depth", "1", (char *)url, src };
+        if (Pg_Run(argv, NULL, NULL, logFd) != 0) {
+            dprintf(logFd, "NSO: could not clone %s into %s\n", url, src);
+            return false;
+        }
+        return true;
+    }
+    if (a->sourceDir && a->sourceDir[0]) {
+        char from[2200];
+        snprintf(from, sizeof(from), "%s/%s", GetBaseDirectory(), a->sourceDir);
+        if (DirectoryExists(from)) return Pg_CopyTree(from, src);
+    }
+    return false;
+}
+
+/* A build port: the port's own nobuild.c from its checkout, spawned from C. Nothing is downloaded
+ * and nothing is compressed; only NSO's module adapter is staged. */
+static bool Pg_Build(const PortAsset *a, PgJob *j)
+{
+    char dest[2112], tmp[2200], src[2400], local[2200], nob[2400], logp[2200], miss[2200];
+    char idUp[64], envRay[128], envNso[2400], hdr[2400];
+    const char *const envAdds[3] = { envRay, envNso, NULL };
+    bool ok = true;
+    int logFd;
+    if (snprintf(dest, sizeof(dest), "%s", GetDataPath(a->dir)) >= (int)sizeof(dest)) return false;
+    EnsureDirectoryTree(dest);
+    snprintf(miss, sizeof(miss), "%s/missing.txt", dest);
+    unlink(miss);
+    if (!Pg_Mkdtemp(dest, ".nso-build.", tmp, sizeof(tmp))) return false;
+    snprintf(logp, sizeof(logp), "%s/build.log", dest);
+    logFd = open(logp, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (logFd < 0) { UpdRmTree(tmp); return false; }
+    /* the source tree: the port's clone in /tmp (Pg_FetchSource), copied minus .git and build */
+    if (Pg_FetchSource(a, logFd)) {
+        if (!PortGet_SourcePath(a, local, sizeof(local))) local[0] = 0;
+        snprintf(nob, sizeof(nob), "%s/nobuild.c", local);
+        snprintf(src, sizeof(src), "%s/src", tmp);
+        if (!DirectoryExists(local) || !FileExists(nob)) {
+            dprintf(logFd, "NSO: the port checkout is missing: %s\n"
+                           "Clone it there (its nobuild.c is the build recipe) and start again.\n", local);
+            ok = false;
+        } else if (!Pg_CopyTree(local, src)) {
+            ok = false;
+        }
+    } else ok = false;
+    if (ok && !Pg_Have("cc")) {
+        FILE *f = fopen(miss, "w");
+        if (f) { fputs("cc\n", f); fclose(f); }
+        ok = false;
+    }
+    if (ok) {   /* NSO's module adapter, staged where nobuild finds it through NSO_DIR */
+        char dir[2400];
+        snprintf(dir, sizeof(dir), "%s/nso/sdk", tmp);
+        EnsureDirectoryTree(dir);
+        snprintf(hdr, sizeof(hdr), "%s/nso/sdk/nsomod.h", tmp);
+        FILE *f = fopen(hdr, "wb");
+        if (!f || fwrite(portsrc_api, 1, sizeof(portsrc_api), f) != sizeof(portsrc_api)
+            || fclose(f) != 0) ok = false;
+        /* NSO's shared module glue, staged beside the adapter */
+        if (ok) {
+            char from[2400];
+            snprintf(from, sizeof(from), "%s/sdk/nsomod_glue.h", GetBaseDirectory());
+            snprintf(hdr, sizeof(hdr), "%s/nso/sdk/nsomod_glue.h", tmp);
+            if (Ss_CopyFile(from, hdr) != 0) ok = false;
+        }
+        /* NSO's nobuild.h, staged beside it: the port's nobuild.c includes it from NSO_DIR */
+        if (ok) {
+            char from[2400];
+            snprintf(from, sizeof(from), "%s/nobuild.h", GetBaseDirectory());
+            snprintf(hdr, sizeof(hdr), "%s/nso/nobuild.h", tmp);
+            if (Ss_CopyFile(from, hdr) != 0) ok = false;
+        }
+    }
+    if (ok) {   /* nobuild, then the module */
+        Pg_IdUpper(a->id, idUp, sizeof(idUp));
+        snprintf(envRay, sizeof(envRay), "%s_RAYLIB_VERSION=%s", idUp, RAYLIB_VERSION);
+        snprintf(envNso, sizeof(envNso), "NSO_DIR=%s/nso", tmp);
+        char inc[2400];
+        snprintf(inc, sizeof(inc), "-I%s/nso", tmp);
+        char *argv1[11] = { "cc", "-std=c23", "-Wall", "-Wextra", "-Werror", inc, "-o", "nobuild", "nobuild.c", NULL };
+        char *nobArgv[8];
+        int na = 0;
+        nobArgv[na++] = "./nobuild";
+        nobArgv[na++] = "module";
+        nobArgv[na++] = j->rom;
+        nobArgv[na] = NULL;
+        if (Pg_Run(argv1, src, envAdds, logFd) != 0) ok = false;
+        if (ok && Pg_Run(nobArgv, src, envAdds, logFd) != 0) ok = false;
+    }
+    if (ok) {   /* the module out of build/, into the port's folder */
+        char out[2400], neu[2200], fin[2200];
+        uint8_t buf[65536];
+        size_t n;
+        FILE *in, *o;
+        snprintf(out, sizeof(out), "%s/src/build/%s", tmp, a->file);
+        snprintf(neu, sizeof(neu), "%s/.%s.new", dest, a->file);
+        in = fopen(out, "rb");
+        o = in ? fopen(neu, "wb") : NULL;
+        if (!in || !o) ok = false;
+        else {
+            while ((n = fread(buf, 1, sizeof(buf), in)) > 0)
+                if (fwrite(buf, 1, n, o) != n) { ok = false; break; }
+            fclose(in);
+            if (fclose(o) != 0) ok = false;
+        }
+        snprintf(fin, sizeof(fin), "%s/%s", dest, a->file);
+        if (ok && (!strstr(a->file, ".so") || UpdIsElf(neu)) && rename(neu, fin) != 0) ok = false;
+        if (!ok) unlink(neu);
+    }
+    close(logFd);
+    if (ok) unlink(logp);
+    UpdRmTree(tmp);
+    if (PortGet_SourcePath(a, src, sizeof(src))) UpdRmTree(src);   /* the /tmp clone is disposable */
+    return ok;
+}
+
+static void *Pg_Worker(void *arg)
+{
+    PgJob *j = arg;
+    const PortAsset *a = &port_assets[j->index];
+    if (atomic_load(&j->cancel)) j->result = PG_FAIL;
+    else j->result = Pg_Build(a, j) ? PG_IDLE : PG_FAIL;
+    atomic_store(&j->finished, true);
+    return NULL;
 }
 
 static void PortGet_Start(const PortAsset *a)
 {
 #ifndef _WIN32
     int i = PortGet_Index(a);
-    char url[4096], dest[2112], prefix[700];
-    const char *env = getenv("NSO_PORTS_URL");
-    char *argv[11];
     if (i < 0 || i >= PG_MAX || pgState[i] == PG_BUSY || PortGet_Ready(a)) return;
-    if (a->build) {
-        char rom[2048], stage[2200], localSource[2200], sourceFile[2400];
-        char *bargv[12];
-        const PortSrc *src = PortSrc_For(a->id);
-        const char *source = a->gameUrl;
-        if (!src || !PortGet_RomSeen(a, rom, sizeof(rom))) return;
-        if (a->sourceDir && a->sourceDir[0]) {
-            snprintf(localSource, sizeof(localSource), "%s/%s", GetBaseDirectory(), a->sourceDir);
-            snprintf(sourceFile, sizeof(sourceFile), "%s/nobuild.c", localSource);
-            if (DirectoryExists(localSource) && FileExists(sourceFile)) source = localSource;
-        }
-        if (source && !strstr(source, "://") && source[0] != '/') {
-            snprintf(prefix, sizeof(prefix), "%s", env && env[0] ? env : UPDATE_URL_PREFIX "releases/download/");
-            snprintf(url, sizeof(url), "%sv%s/%s", prefix, NSO_VERSION, source);
-            source = url;
-        }
-        snprintf(dest, sizeof(dest), "%s", GetDataPath(a->dir));
-        snprintf(stage, sizeof(stage), "%s/.nso-compat", dest);
-        EnsureDirectoryTree(dest);
-        if (!PortGet_WriteStage(src, stage)) { pgState[i] = PG_FAIL; return; }
-        bargv[0] = "sh"; bargv[1] = "-c"; bargv[2] = (char *)PortGet_BuildScript; bargv[3] = "nso-port-build";
-        bargv[4] = dest; bargv[5] = (char *)source; bargv[6] = (char *)a->gameSha256; bargv[7] = rom;
-        bargv[8] = stage; bargv[9] = (char *)src->recipe; bargv[10] = (char *)RAYLIB_VERSION; bargv[11] = NULL;
-        pgProc[i] = NsoSpawnArgv(NULL, bargv);
-        pgState[i] = NsoProcOk(pgProc[i]) ? PG_BUSY : PG_FAIL;
-        return;
-    }
-    snprintf(prefix, sizeof(prefix), "%s", env && env[0] ? env : UPDATE_URL_PREFIX "releases/download/");
-    if (!PortGet_Url(prefix, NSO_VERSION, a, url, sizeof(url))) return;
-    snprintf(dest, sizeof(dest), "%s", GetDataPath(a->dir));
-    argv[0] = "sh"; argv[1] = "-c"; argv[2] = (char *)PortGet_Script; argv[3] = "nso-port-get";
-    argv[4] = url; argv[5] = dest; argv[6] = (char *)a->file;
-    argv[7] = (char *)a->gameUrl; argv[8] = (char *)a->gameSha256; argv[9] = (char *)a->gameBin; argv[10] = NULL;
-    pgProc[i] = NsoSpawnArgv(NULL, argv);
-    pgState[i] = NsoProcOk(pgProc[i]) ? PG_BUSY : PG_FAIL;
+    pgJob[i].index = i;
+    pgJob[i].result = PG_FAIL;
+    atomic_store(&pgJob[i].finished, false);
+    atomic_store(&pgJob[i].cancel, false);
+    pgJob[i].rom[0] = '\0';
+    if (!PortGet_RomSeen(a, pgJob[i].rom, sizeof(pgJob[i].rom))) return;
+    pgState[i] = PG_BUSY;
+    if (pthread_create(&pgJob[i].th, NULL, Pg_Worker, &pgJob[i]) != 0) pgState[i] = PG_FAIL;
 #else
     (void)a;
+#endif
+}
+
+static void PortGet_Poll(void)
+{
+#ifndef _WIN32
+    for (int i = 0; i < port_asset_count && i < PG_MAX; i++) {
+        if (pgState[i] != PG_BUSY || !atomic_load(&pgJob[i].finished)) continue;
+        pgState[i] = (PgState)pgJob[i].result;
+        if (pgState[i] == PG_FAIL) fprintf(stderr, "NSO: could not get %s ready\n", port_assets[i].id);
+        else PortGet_Relist(&port_assets[i]);
+    }
 #endif
 }
 
@@ -193,21 +317,7 @@ static void PortGet_Relist(const PortAsset *a)
     }
 }
 
-static void PortGet_Poll(void)
-{
-#ifndef _WIN32
-    for (int i = 0; i < port_asset_count && i < PG_MAX; i++) {
-        int code = 0;
-        if (pgState[i] != PG_BUSY || !NsoSpawnExited(&pgProc[i], &code)) continue;
-        pgProc[i] = NsoProcNone();
-        pgState[i] = (code == 0 && PortGet_Ready(&port_assets[i])) ? PG_IDLE : PG_FAIL;
-        if (pgState[i] == PG_FAIL) fprintf(stderr, "NSO: could not get %s ready (exit %d)\n", port_assets[i].id, code);
-        else PortGet_Relist(&port_assets[i]);
-    }
-#endif
-}
-
-/* The game's own ROM: roms/<System>/ first (by SHA-1), else the config key's file if it is that ROM. */
+/* The game's own ROM: systems/<id>/roms/ first (by SHA-1), else the config key's file if it is that ROM. */
 static bool PortGet_Rom(const PortAsset *a, const char *cfgValue, char *dst, size_t n)
 {
     if (!a) return false;
@@ -232,11 +342,6 @@ static bool PortGet_RomSeen(const PortAsset *a, char *dst, size_t n)
     double now = GetTime();
     if (!seen[i] || now - at[i] > 2.0 || now < at[i]) {
         ok[i] = PortGet_Rom(a, NULL, path[i], sizeof(path[i]));
-        if (!ok[i] && a->sourceDir && a->sourceDir[0]) {
-            char root[2112];
-            snprintf(root, sizeof(root), "%s/%s", GetBaseDirectory(), a->sourceDir);
-            ok[i] = PortGet_FindRom(a, root, path[i], sizeof(path[i]));
-        }
         at[i] = now;
         seen[i] = true;
     }

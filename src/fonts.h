@@ -126,10 +126,29 @@ static void Fonts_LoadNerd(Font font)
             statusNerdFont = (Font){ 0 };
         }
     }
+    sbGearNerdLoaded = false;
+    sbGearNerdFont = (Font){ 0 };
+    if (nerd.data) {
+        /* Baked at 256: the sidebar draws it at ~225 px inside its 4x icon texture (downscale, crisp). */
+        int gearCp = SB_NERD_GEAR;
+        sbGearNerdFont = FontFile_Load(&nerd, 256, &gearCp, 1);
+        sbGearNerdLoaded = (sbGearNerdFont.texture.id != 0 && sbGearNerdFont.glyphCount >= 1
+                            && sbGearNerdFont.recs[0].width > 1.0f);
+        if (sbGearNerdLoaded) {
+            SetTextureFilter(sbGearNerdFont.texture, TEXTURE_FILTER_BILINEAR);
+            sbGearUtf8[0] = (char)(0xE0 | (SB_NERD_GEAR >> 12));   /* 3-byte UTF-8 (BMP) */
+            sbGearUtf8[1] = (char)(0x80 | ((SB_NERD_GEAR >> 6) & 0x3F));
+            sbGearUtf8[2] = (char)(0x80 | (SB_NERD_GEAR & 0x3F));
+            sbGearUtf8[3] = '\0';
+        } else if (sbGearNerdFont.texture.id) {
+            UnloadFont(sbGearNerdFont);
+            sbGearNerdFont = (Font){ 0 };
+        }
+    }
     menuBarFontLoaded = false;
     menuBarFont = (Font){ 0 };
     if (nerd.data) {
-        int barCps[MENU_BAR_ICON_COUNT] = { MENU_BAR_DOWNLOAD, MENU_BAR_CONTROLLERS, MENU_BAR_POWER };
+        int barCps[MENU_BAR_ICON_COUNT] = { MENU_BAR_DOWNLOAD, MENU_BAR_CLOUD, MENU_BAR_CONTROLLERS, MENU_BAR_POWER };
         menuBarFont = FontFile_Load(&nerd, 128, barCps, MENU_BAR_ICON_COUNT);
         menuBarFontLoaded = (menuBarFont.texture.id != 0 && menuBarFont.glyphCount >= MENU_BAR_ICON_COUNT);
         for (int g = 0; menuBarFontLoaded && g < MENU_BAR_ICON_COUNT; g++)   /* a glyph the font lacks is blank */
