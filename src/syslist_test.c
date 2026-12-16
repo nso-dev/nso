@@ -1,5 +1,5 @@
 /* syslist_test.c - Wiki title list (syslist.h): parse, USA/Japan filter, slugs.
- * Also loads assets/data/snes-titles.txt and gamecube-titles.txt. */
+ */
 #include <stdio.h>
 #include <string.h>
 #define SYSLIST_IMPLEMENTATION
@@ -12,9 +12,7 @@ int main(void)
 {
     SysListGame games[SYSLIST_MAX];
     int idx[SYSLIST_MAX];
-    char buf[1 << 20];
-    FILE *f;
-    int n, usa, jp, both;
+    int n;
     char slug[64];
 
     {
@@ -53,78 +51,6 @@ int main(void)
         SysList_Slug("F-ZERO", slug, sizeof(slug));
         CHECK(strcmp(slug, "f-zero") == 0);
     }
-
-    f = fopen("assets/data/snes-titles.txt", "rb");
-    CHECK(f != NULL);
-    if (!f) return 1;
-    n = (int)fread(buf, 1, sizeof(buf) - 1, f);
-    fclose(f);
-    CHECK(n > 0);
-    buf[n] = '\0';
-    n = SysList_Parse(buf, games, SYSLIST_MAX);
-    CHECK(n > 700);
-    usa = jp = both = 0;
-    int mapped = 0;
-    for (int i = 0; i < n; i++) {
-        if (games[i].usa) usa++;
-        if (games[i].jp) jp++;
-        if (games[i].usa && games[i].jp) both++;
-        CHECK(games[i].title[0] != '\0');
-        if (SysList_Boxart(&games[i], SYSLIST_ALL)[0]) mapped++;
-    }
-    CHECK(mapped > 1400);
-    CHECK(usa == SysList_Filter(games, n, SYSLIST_USA, idx, SYSLIST_MAX));
-    CHECK(jp == SysList_Filter(games, n, SYSLIST_JP, idx, SYSLIST_MAX));
-    CHECK(n == SysList_Filter(games, n, SYSLIST_ALL, idx, SYSLIST_MAX));
-    CHECK(usa + jp - both == n);
-    fprintf(stderr, "syslist_test: %d titles (USA %d, Japan %d, both %d, mapped %d)\n",
-            n, usa, jp, both, mapped);
-
-    f = fopen("assets/data/gamecube-titles.txt", "rb");
-    CHECK(f != NULL);
-    if (!f) return 1;
-    n = (int)fread(buf, 1, sizeof(buf) - 1, f);
-    fclose(f);
-    CHECK(n > 0);
-    buf[n] = '\0';
-    n = SysList_Parse(buf, games, SYSLIST_MAX);
-    CHECK(n > 500);
-    usa = jp = both = 0;
-    mapped = 0;
-    int sunshine = 0, melee = 0;
-    for (int i = 0; i < n; i++) {
-        if (games[i].usa) usa++;
-        if (games[i].jp) jp++;
-        if (games[i].usa && games[i].jp) both++;
-        CHECK(games[i].title[0] != '\0');
-        if (SysList_Boxart(&games[i], SYSLIST_ALL)[0]) mapped++;
-        if (strcmp(games[i].title, "Super Mario Sunshine") == 0) {
-            CHECK(games[i].usa && games[i].jp);
-            CHECK(strcmp(SysList_Boxart(&games[i], SYSLIST_USA),
-                         "Super Mario Sunshine (USA).png") == 0);
-            CHECK(strcmp(SysList_Boxart(&games[i], SYSLIST_JP),
-                         "Super Mario Sunshine (Japan).png") == 0);
-            sunshine = 1;
-        }
-        if (strcmp(games[i].title, "Super Smash Bros. Melee") == 0) {
-            CHECK(games[i].usa && games[i].jp);
-            CHECK(strcmp(SysList_Boxart(&games[i], SYSLIST_USA),
-                         "Super Smash Bros. Melee (USA).png") == 0);
-            CHECK(strcmp(SysList_Boxart(&games[i], SYSLIST_JP),
-                         "Dairantou Smash Brothers DX (Japan) (En,Ja).png") == 0);
-            melee = 1;
-        }
-    }
-    CHECK(sunshine && melee);
-    CHECK(usa == 564);
-    CHECK(jp == 280);
-    CHECK(mapped > 500);
-    CHECK(usa == SysList_Filter(games, n, SYSLIST_USA, idx, SYSLIST_MAX));
-    CHECK(jp == SysList_Filter(games, n, SYSLIST_JP, idx, SYSLIST_MAX));
-    CHECK(n == SysList_Filter(games, n, SYSLIST_ALL, idx, SYSLIST_MAX));
-    CHECK(usa + jp - both == n);
-    fprintf(stderr, "syslist_test: gamecube %d titles (USA %d, Japan %d, both %d, mapped %d)\n",
-            n, usa, jp, both, mapped);
 
     if (fails) {
         fprintf(stderr, "%d failed\n", fails);

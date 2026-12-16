@@ -317,7 +317,7 @@ All notable changes to NSO. Newest first. Versions follow the Git tags.
   with Starship's ExtractAssets and `starship.o2r` with GeneratePortO2R,
   keeps those and the two libraries in `ports/starship/` and deletes the
   rest; a failed build keeps `ports/starship/build.log`. The build ports
-  are now one script with a recipe per port (embed/<id>/nso-build.sh); the
+  are now built by each port's own nobuild.c; the
   module sources and recipes are built into `nso` (src/portsrc.h, which
   replaces src/sm64src.h). A port's ROM may be any of several dumps
   (PortAsset.romSha1 takes a comma list). Star Fox 64 also gets rewind /

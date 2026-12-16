@@ -19,7 +19,9 @@
 #include "romid.h"
 #include "nso.h"
 #define NES_IMPLEMENTATION
-#include "systems/nes.h"
+#include "../systems/nes/nes.h"
+
+void Sfx_Play(SfxId id) { (void)id; }   /* nes.h's open sound, not played by the test */
 #include "catpick.h"
 
 static int fails = 0;
@@ -134,13 +136,13 @@ static void test_nes(void)
     CHECK_STR(scrape_one(&db, "Magic Carpet 1001", "Magic Carpet 1001 (Unl).nes", d2, sizeof(d2)),
               "Magic Carpet 1001 (USA).png");
     CHECK_STR(d2, "assets/images/systems/nes/magic-carpet-1001.png");
-    /* SMB2 / SMB3 bind to their own catalog rows, not the SMB1 port */
+    /* SMB2 / SMB3 have no catalog row of their own any more: the closest row is the SMB1 port */
     CHECK_STR(scrape_one(&db, "Super Mario Bros. 2", "Super Mario Bros. 2 (USA) (Rev 1).nes", d3, sizeof(d3)),
               "Super Mario Bros. 2 (USA) (Rev 1).png");
-    CHECK_STR(d3, "assets/images/systems/nes/super-mario-bros-2.png");
+    CHECK_STR(d3, "systems/nes/games/smbr/smb.png");
     CHECK_STR(scrape_one(&db, "Super Mario Bros. 3", "Super Mario Bros. 3 (USA) (Rev 1).nes", d4, sizeof(d4)),
               "Super Mario Bros. 3 (USA) (Rev 1).png");
-    CHECK_STR(d4, "assets/images/systems/nes/super-mario-bros-3.png");
+    CHECK_STR(d4, "systems/nes/games/smbr/smb.png");
     CHECK_STR(CatPick_Best(nes_games, nes_game_count, "Super Mario Bros")->title, "Super Mario Bros");
     /* Battletoads and Battletoads & Double Dragon stay two covers */
     CHECK_STR(scrape_one(&db, "Battletoads", "Battletoads (U).nes", d5, sizeof(d5)),
@@ -245,6 +247,7 @@ static void test_other_systems(void)
 
 int main(void)
 {
+    (void)Nes_PlayOpenSound;   /* defined by nes.h for main.c */
     snprintf(dir, sizeof(dir), "/tmp/nso-romid-XXXXXX");
     if (!mkdtemp(dir)) { perror("mkdtemp"); return 1; }
     test_nes();

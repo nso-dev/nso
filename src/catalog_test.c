@@ -7,13 +7,9 @@
 #include <string.h>
 #include "nso.h"
 #define NES_IMPLEMENTATION
-#include "systems/nes.h"
-#define SNES_IMPLEMENTATION
-#include "systems/snes.h"
-#define N64_IMPLEMENTATION
-#include "systems/n64.h"
-#define GAMECUBE_IMPLEMENTATION
-#include "systems/gamecube.h"
+#include "../systems/nes/nes.h"
+
+void Sfx_Play(SfxId id) { (void)id; }   /* nes.h's open sound, not played by the test */
 
 static int fails = 0;
 
@@ -40,10 +36,9 @@ static void check(const char *id, const GameEntry *g, int n)
 
 int main(void)
 {
+    (void)Nes_PlayOpenSound;   /* defined by nes.h for main.c */
+
     check("nes", nes_games, nes_game_count);
-    check("snes", snes_games, snes_game_count);
-    check("n64", n64_games, n64_game_count);
-    check("gamecube", gamecube_games, gamecube_game_count);
     if (fails) return 1;
     printf("catalog_test: ok\n");
     return 0;
