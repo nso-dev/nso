@@ -1,11 +1,9 @@
 # NSO
 
 NSO is a Nintendo Switch Online-style launcher, written in C with Raylib.
-This release plays emulated games with the bundled Mednafen: NES, SNES, and
-Mega Drive; and N64 PC ports (Super
-Mario 64, built on your machine; its status menu has the PC Ports and Emulated
-(box art) tabs, no Statistics). GameCube is hidden in
-the release build. Put legally obtained ROMs in each system's folder under `roms/`.
+This release plays PC ports built on your machine from your own ROM: NES ports
+(Super Mario Bros, Contra), installed in `systems/nes/games/<id>/`.
+Put legally obtained ROMs in each system's folder under its `roms/`.
 Cover images are not shipped; scrape them from the Emulated tab of the
 status menu (S).
 
@@ -15,52 +13,45 @@ cover is shown as a "?" placeholder.
 
 ## Install (end users)
 
-Extract the release tarball (`nso-<version>-linux-x86_64.tar.gz`) into its own
-folder. You should have:
+Download the release binary (`nso-<version>-linux-x86_64`), make it executable and
+put it in its own folder: it is the launcher, self-contained (UI fonts, system cards
+and sounds are embedded). Nothing is compressed and nothing else is required at run
+time. `nso-norumble.so` is optional: next to the binary it makes "Rumble off" work;
+without it that toggle is simply unavailable.
 
-- `nso` — the launcher (self-contained; UI fonts, system cards and sounds are embedded)
-- `mednafen` — the bundled emulator (must sit next to `nso`; there is no
-  system-Mednafen fallback)
-- `nso-norumble.so` — used automatically when Rumble is turned off
-- `README.md`
-- `CHANGELOG.md`
-
-Put legally obtained ROMs next to the binary, in a per-system folder:
+Put legally obtained ROMs next to the binary, in each system folder's `roms/`:
 
 ```
-roms/NES/
-roms/SNES/
-roms/N64/
-roms/MegaDrive/
+systems/nes/roms/
+
+
 ```
 
 Loose files and per-game subfolders are both fine (see [ROM folders and versions](#rom-folders-and-versions) for how to name them). Then run `./nso` from that
 folder (or double-click it). Paths are resolved next to the executable, not
 from the current working directory (`NSO_BASE_DIR` can override that).
 
-On the first run NSO creates `config/` (settings, dates, custom order) next to
-the binary. Covers you scrape are saved under `assets/images/systems/<system>/`.
+NSO saves settings, dates and the custom order under each system's folder
+(`systems/<system>/config/`), making the folder when it first writes to it.
+Covers you scrape are saved under `assets/images/systems/<system>/`.
 You need `curl` only to scrape box art. OpenGL and X11 are required.
-
-If `mednafen` is missing from that folder, starting a game shows
-"Bundled Mednafen is missing" instead of doing nothing.
 
 
 ## ROM folders and versions
 
-Each game is a folder under `roms/<system>/`. The folder name is the game
+Each game is a folder under `systems/<system>/roms/`. The folder name is the game
 title: NSO matches it to the built-in list for the display name and cover.
 Files inside that folder are the versions of that game. Name each file with
 tags in parentheses or brackets so NSO can label it and pick a default:
 
 ```
-roms/NES/Abadox/Abadox (USA).nes
-roms/NES/Abadox/Abadox (Japan) [Hack].nes
+systems/nes/roms/Abadox/Abadox (USA).nes
+systems/nes/roms/Abadox/Abadox (Japan) [Hack].nes
 ```
 
 Typical tags: region (`USA`, `U`, `World`, `Europe`, `Japan`, …), revision
 (`Rev 1`), and `Hack` or a translation tag. Loose files directly in
-`roms/<system>/` still work, as a single-version game.
+`systems/<system>/roms/` still work, as a single-version game.
 
 The default version is USA, then World, then Europe, then Japan; hacks and
 mods come last. If a saved choice points at a file that is no longer there,
@@ -68,7 +59,7 @@ NSO uses that default at runtime and does not rewrite your config.
 
 ## What's new (Novidades)
 
-Version 0.2.3 adds the SMBR NES PC port, a per-game CRT Effect switch, NES Integer Scaling and a per-game NES controller remap screen alongside emulated NES, SNES, and Mega Drive games. The full feature list is in
+Version 0.2.3 adds the SMBR NES PC port, a per-game CRT Effect switch, NES Integer Scaling and a per-game NES controller remap screen. The full feature list is in
 [CHANGELOG.md](CHANGELOG.md). The screenshots below are NSO's own interface
 on a clean install, without ROMs or covers (missing covers show a "?").
 
@@ -95,7 +86,7 @@ Ports, Emulated, Statistics (Y cycles them).
 
 **Super Mario Bros (SMBR, NES):** in the PC Ports tab, A on SMBR builds the
 in-process game module on the user's machine from a verified Super Mario Bros
-(World/USA) ROM in roms/NES/ (40976 bytes, SHA-1 checked). The NSO release
+(World/USA) ROM in systems/nes/roms/ (40976 bytes, SHA-1 checked). The NSO release
 does not contain the game or a game source archive. When selected, NSO downloads
 the pinned SMBR source commit from its repository, compiles
 systems/nes/smbr/libsmbrmod.so locally, and embeds the user's ROM in that file;
@@ -113,7 +104,7 @@ names any that are missing; then it downloads sm64ex's source at the pinned
 nso-dev tag (github.com/nso-dev/sm64ex, sha256 checked),
 builds it together with NSO's own module (its source is inside `nso`) and the
 assets from your ROM, keeps only `libsm64mod.so` and `libsm64game.so` in
-`systems/n64/sm64/`, and deletes the source and the build. A few minutes; the state
+
 line reads "Getting ready..." meanwhile. If the build fails, the line says so
 and `systems/n64/sm64/build.log` is kept. Saves go to `saves/n64/sm64ex/`. In game:
 the Suspend Menu (Home), suspend points, and the rewind / fast-forward screen
@@ -133,7 +124,7 @@ build fetches its other libraries itself with git),
 builds it with NSO's own module (its source is inside `nso`), makes the game's
 asset archive `sf64.o2r` from your ROM with Starship's own extractor (no
 dialog), keeps only `libstarshipmod.so`, `libsf64game.so`, `sf64.o2r` and
-`starship.o2r` in `systems/n64/starship/`, and deletes the source and the build.
+
 Longer than SM64 (a big C++ build); the state line reads "Getting ready..."
 meanwhile, and a failed build keeps `systems/n64/starship/build.log`. Saves and
 Starship's settings go to `saves/n64/starship/`. In game: the Suspend Menu
@@ -150,7 +141,7 @@ pins, sha256 checked), and NSO's own module (source inside `nso`,
 `systems/n64/spaghettikart`),
 the asset archives `mk64.o2r` and `spaghetti.o2r` made from your ROM with
 SpaghettiKart's own extractor; only `libspaghettikartmod.so`, `libmk64game.so`,
-`mk64.o2r` and `spaghetti.o2r` stay in `systems/n64/spaghettikart/`, the source
+
 and the build are deleted, and a failed build keeps
 `systems/n64/spaghettikart/build.log`. Saves and SpaghettiKart's settings go to
 `saves/n64/spaghettikart/` (on the first start, a copy of an older
@@ -193,7 +184,7 @@ You need:
 - [Raylib](https://www.raylib.com/) **6.0 or newer**. NSO uses `FileMove` and
   `FileRemove`, which Raylib 5.5 and older do not have. Install its headers and
   static library in the default paths, or set `RAYLIB_INC` for nonstandard headers.
-- GNU Make and CMake for the bundled emulators and game builds started from
+- GNU Make and CMake for the game builds started from
   NSO's PC Ports interface. Release builds also use Python 3 and `tar`.
 - At run time: `curl` (cover scraping and source downloads), `git` (repository
   downloads), and `sha256sum` (verify source archives for PC ports).
@@ -233,7 +224,7 @@ debugging. Release binaries use `-O3`.
 `./nobuild check` builds and runs the headless checks. `./nobuild test` runs
 those checks and opens NSO on `DISPLAY=:1`. The driver rebuilds itself when
 `nobuild.c` or `nobuild.h` changes. It stores compiler objects and dependency
-files under `build/dev` and `build/release`, so a later build recompiles only
+files under `objs/dev` and `objs/release`, so a later build recompiles only
 the translation units whose source or included headers changed.
 
 Build a Linux release with:
@@ -242,23 +233,24 @@ Build a Linux release with:
 ./nobuild release
 ```
 
-This writes `dist/nso-<version>-linux-x86_64.tar.gz`. Pass a version as
-`./nobuild release 0.2.3` or set `VERSION=0.2.3`. Release builds use the local
-Mednafen source checkout; `./nobuild` invokes its own build
-tools. Mednafen is configured with only its NES, SNES and Mega Drive cores.
+This writes `dist/nso-<version>-linux-x86_64`, the plain binary the release carries
+(the updater swaps it in). Pass a version as
+`./nobuild release 0.2.3` or set `VERSION=0.2.3`.
 The release contains no ROM, game, SMBR source archive, or prebuilt SMBR module.
-When the user selects SMBR in PC Ports, NSO downloads its pinned source commit
-and builds `systems/nes/smbr/libsmbrmod.so` from the user's ROM in `roms/NES/`.
+When the user selects a port in PC Ports, NSO clones its repository into
+`/tmp/nso/repos/<system>/<id>`, builds it from the user's ROM in `systems/nes/roms/`
+and installs the module in `systems/<system>/games/<id>/`.
 NSO's fonts,
 main-menu system cards, UI art, UI sounds and CRT Effect shader are embedded
 in `nso`, and Raylib is linked statically. Scrapable game box art is not
-embedded; users scrape covers themselves. glibc, OpenGL and X11 remain dynamic
-(Mednafen also keeps SDL2, ALSA, libFLAC and zlib dynamic). The developer build
+embedded; users scrape covers themselves. glibc, OpenGL and X11 remain dynamic. The developer build
 still loads UI assets from the source tree.
 `./nso` works from any directory: data paths are resolved next to the binary
-(override with `NSO_BASE_DIR=/path/to/nso`). NSO creates `config/` on the first
-run, and `assets/cache`, `assets/images/...`, `repos/`, `logs/` and `saves/` as
-needed.
+(override with `NSO_BASE_DIR=/path/to/nso`). NSO creates the folders it writes
+to as needed: `assets/cache`, `assets/images/...`, `systems/<system>/repos/`,
+`systems/<system>/roms/`, `systems/<system>/config/` and `logs/`. The global config is
+`nso.cfg` at the root, written the first time a global key (like a controller
+mapping) is saved.
 
 ## Usage
 
@@ -280,9 +272,9 @@ On the main menu, Down moves to the dock: **Downloads** (the self-updater),
 
 **Controllers** lists the keyboard and only the pads connected now (name, player LEDs,
 a battery gauge under each pad when BlueZ or sysfs reports a level). **Change Grip/Order**: each pad's first press takes the next
-player slot; B ends it. The slot is saved per pad (`ctrl.<id>.player` in `config/nso.cfg`; the id
-is the Bluetooth address, else the USB port plus vendor/product) and feeds Mednafen ports 1-4,
-the embedded games. With no slot saved, player N is pad N as before.
+player slot; B ends it. The slot is saved per pad (`ctrl.<id>.player` in `nso.cfg`; the id
+is the Bluetooth address, else the USB port plus vendor/product) and picks the player
+slot of the embedded games. With no slot saved, player N is pad N as before.
 **Search for Controllers** talks to BlueZ itself over the system D-Bus (no external tools): it
 scans, lists only game pads, and A pairs, trusts and connects the selected one. Y on a paired or
 connected pad asks to confirm, then disconnects and removes (forgets) it. **Button Mapping**
@@ -300,10 +292,10 @@ mappings.
 background at startup (silent when offline, never blocks the UI). If its tag is
 newer than the running version, the Downloads icon glows, and while the cursor
 is on it a short note says which version is available. Pressing it downloads the
-release's linux tarball, verifies it (SHA-256 when GitHub publishes one, plus
-structure and ELF checks), swaps `nso`, the bundled `mednafen` and
-`nso-norumble.so` in with atomic renames (rolled back on failure) and restarts
-NSO. With no update the button does nothing. Source/dev builds never self-update.
+release's plain linux binary, verifies it (SHA-256 when GitHub publishes one, plus
+an ELF check) and swaps `nso` in with an atomic rename (rolled back on failure),
+then restarts NSO. Nothing is extracted: the update is one file. With no update the
+button does nothing. Source/dev builds never self-update.
 `NSO_UPDATE_API` overrides the API URL (a `file://` JSON works) for testing.
 
 In the status menu's **Emulated** tab, **Download all box arts** scrapes a
@@ -329,7 +321,7 @@ Starting a different game first asks "Close <game>?": Yes (A) closes
 the paused game and starts the new one, No (B / Backspace) goes back to the
 grid. Quitting NSO closes the paused game too.
 
-While a Mednafen game or a reparented port owns the screen, NSO stops
+While a reparented port owns the screen, NSO stops
 redrawing the 1920×1080 4×-MSAA grid and waits on input (End still opens
 the menu, and the enter/leave animations still play). Embedded modules
 keep the game loop and only skip that extra frontend drawing. While a
@@ -344,10 +336,10 @@ same happens at startup, after the existing enter animation.
 
 ### Settings
 
-Open a system, press O for the sidebar and pick **Settings** (per-system
+Open a system, open the sidebar and pick **Settings** (per-system
 options such as Pixel Perfect, Scanlines, CRT Effect, Show controls and the
 controller map). The language is set with `language=pt-BR` (or `en`) in
-`config/nso.cfg`. The N64 / GameCube / source-port / recompilation sections
+`nso.cfg`. The N64 / GameCube / source-port / recompilation sections
 below describe the source tree; the release build hides GameCube (N64 shows its PC Ports and Emulated tabs) and
 the Recompilation / Native source port statistics (build with
 `-DNSO_SHOW_ALL_SYSTEMS` to show them).
@@ -359,17 +351,16 @@ the Recompilation / Native source port statistics (build with
   GitHub raw files, No-Intro names); no account or API key is needed. They are
   saved to `assets/images/systems/<system>/`. A short message is shown when a
   title has no matching art.
-- **Repository download:** pick a port (or "Download all") to clone it into
-  `repos/<system>/...` and build it with `tools/repo_sync.sh`. The status column
-  shows progress; full logs are in `logs/repos/<name>.log`. Missing build tools
-  are listed as "Missing deps: ...". N64 and GameCube ports are large and can take a
-  long time to build.
+- **PC Ports:** pick a port to get it ready. NSO clones its repository into
+  `/tmp/nso/repos/<system>/<id>`, builds the port's own `nobuild.c` there against the
+  user's ROM, installs the module in `systems/<system>/games/<id>/` and removes the
+  temporary clone. A failed build keeps `build.log` in the game's folder.
 - **Language:** English / Português.
 - **CRT Effect (below Scanlines on NES / SNES; "Game Screen" on N64 / GameCube):** a
   CRT-monitor look (screen curvature, rounded corners, beam scanlines, glow, dot mask)
   from the shader in `shaders/crtgeom.glsl`. It draws inside the picture area picked by
   Pixel Perfect / 4:3, so those keep their sizes. Saved per system as `<system>.crtgeom`
-  in `config/nso.cfg` (off by default). A toggles it On or Off. When it is on,
+  in `systems/<system>/config/nso.cfg` (off by default). A toggles it On or Off. When it is on,
   the shader always uses the faster path (no 3-tap scanline filter, cheaper
   glow, no filmic tone map).
   The shader runs at an internal size of about 960×720 (4:3) into a
@@ -382,10 +373,6 @@ the Recompilation / Native source port statistics (build with
     overlay: raylib shader, built once at start. NES/SNES: the shader draws the scanlines
     (they follow the Scanlines toggle) instead of the plain dark bands. N64: always with its
     beam scanlines (no Scanlines toggle there).
-  - **NES / SNES games run by Mednafen** (all `roms` games): a Mednafen with a small
-    patch, `tools/mednafen-nsocrt.patch` (apply to the `mednafen/` tree; an unpatched
-    Mednafen fails to start with the toggle on). The rewind overlay uses the same shader,
-    so holding rewind does not change the look.
   - **Zelda: Ocarina of Time (Ship of Harkinian):** `tools/soh-nsocrt.patch` (apply with
     `patch -p1` in `repos/n64/soh-src`, then rebuild `soh.elf`) draws the game picture through
     the same shader: ImGui draw-list callbacks around the game image switch to the
@@ -424,9 +411,7 @@ the Recompilation / Native source port statistics (build with
   - **Fine settings (End menu > "CRT Effect"):** the pause menu of every
     covered game has a "CRT Effect" item (also with the system toggle off) that opens a screen
     with an On / Off switch for that game on top (it starts as the system's toggle; Reset returns
-    to it), saved as `crteffect.<system>.<title>` in `config/nso.cfg`. In-process games change at once;
-    Mednafen and hooked PC ports pick the switch up on the next launch ("next launch" shows beside
-    it). Below it, the sliders (dimmed while the effect is off; Back returns to the list): CRT Gamma, Monitor
+    to it), saved as `crteffect.<system>.<title>` in the game's own `config/nso.cfg`. In-process games change at once. Below it, the sliders (dimmed while the effect is off; Back returns to the list): CRT Gamma, Monitor
     Gamma, Overscan, Saturation, Curvature, Distance, Angle, Aspect, Corner Size, Corner
     Smooth, Halation, Filmic (the MAME-PSGS.vsh parameters). Left / Right move a slider (held:
     auto-repeat), the middle of each bar is the stock value (CRT Gamma 2.4, Monitor Gamma 2.2,
@@ -435,13 +420,10 @@ the Recompilation / Native source port statistics (build with
     angle` stays untouched until you move it; Curvature runs backwards (right = rounder, a
     smaller R). Hold A 0.9 s: this slider returns to the default; on the last row, all of them.
     A live preview of the paused picture sits on the right; Back / End saves and the game
-    uses the values when it resumes. Per game in `config/crtgeom/<system>/<title>.cfg`
-    (`key=step`, steps 0-40, 20 = stock; an unset key inherits `config/crtgeom/<system>/_default.cfg`,
-    a hand-edited file of the same format, then the stock value). Mednafen is a separate
-    process: NSO writes the resolved values to `saves/<system>/mednafen/nso-crtgeom.params`
-    (`NSO_CRTGEOM_PARAMS`) and the patched Mednafen re-reads it whenever it changes. The
-    preview of a Mednafen game uses its raw frame from the rewind shared memory (the End
-    menu's screenshot already carries Mednafen's shader).
+    uses the values when it resumes. Per game in the game folder's `config/crtgeom.cfg` (for
+    example `systems/nes/smbr/config/crtgeom.cfg`; `key=step`, steps 0-40, 20 = stock; an unset key
+    inherits `config/crtgeom/<system>/_default.cfg`,
+    a hand-edited file of the same format, then the stock value).
 - **NES / SNES / N64 controller (below the scrape/Hide rows of each):** shows the pad and
   lights each button you press in white. Holding A for 0.9 s starts the mapping (a ring
   fills on the hint bar's A glyph; the holds' controls light only the button they are bound to): it asks for one button at a time (Up, Down, Left,
@@ -451,11 +433,11 @@ the Recompilation / Native source port statistics (build with
   the custom map. Leaving the screen takes holding B for 0.9 s (a ring fills on the B
   glyph); during the mapping, holding a button for 0.9 s skips that prompt and keeps its
   mapping. Saved as `nes.map.*` in `config/nso.cfg` after the last button; it
-  applies to Mednafen (via `nes.input.port1.gamepad.*`), the embedded NES games
+  applies to the embedded NES games
   and the NESRecomp ports (written to their `config.ini` on launch). OpenMadoola
   and OpenDana keep their own input settings. The SNES screen is the same (Up, Down, Left,
   Right, Select, Start, Y, B, X, A, L, R, ZL, ZR; saved as `snes.map.*`) and it applies to
-  Mednafen (`snes.input.port1.gamepad.*`), the embedded SNES games (Super Mario World, Star Fox),
+  the embedded SNES games (Super Mario World, Star Fox),
   zelda3 and sm (the `Controls` lines of `zelda3.ini` / `sm.ini`, keys and pad) and the snesrecomp
   ports (`keybinds.ini` `[player1]`: those ports only take keyboard keys, so a mapped pad button
   does not reach them). ZL / ZR are drawn and mappable like the Switch Online pad's; no SNES game
@@ -467,7 +449,7 @@ the Recompilation / Native source port statistics (build with
   analog stick keeps working when none of them is held) and the stick's rings shift with the tilt.
   It applies to the N64 games NSO runs inside its window (the embedded ones: Super Mario 64, Star Fox
   64, ...). The external N64 ports (SoH, Perfect Dark, Ship ports, the recomps ...) read their own
-  controller setup through SDL and are not touched, and there is no Mednafen N64 module: set their
+  controller setup through SDL and are not touched: set their
   controls in their own menus. A Switch-mode N64 pad (057e:2009 / 2019) keeps its C buttons as the
   right stick everywhere; they light the C directions on this screen too.
   A system's map also drives NSO's menus while that system is selected: its D-pad and A / B / Start
@@ -478,21 +460,20 @@ the Recompilation / Native source port statistics (build with
 
 NSO never downloads ROMs. When a port needs one the status shows
 "ROM needed: <file>"; copy your own dump to the path shown (for example
-`roms/NES/`, `repos/snes/smw/smw.sfc`, or `repos/n64/sm64ex/baserom.us.z64`).
-SMBR reads its verified ROM from `roms/NES/`; in a developer checkout it also
-finds a ROM in `repos/nes/smbr/`. Fire 'n Ice (OpenDana) takes the European
-*Solomon's Key 2* ROM dropped directly in `repos/nes/opendana/`; it is imported
-on first launch.
+`systems/nes/roms/`, `systems/snes/repos/smw/smw.sfc`, or
+`systems/n64/repos/sm64ex/baserom.us.z64`).
+SMBR reads its verified ROM from `systems/nes/roms/`; in a developer checkout it
+also finds a ROM in `systems/nes/repos/smbr/`.
 
 ### System images
 
 System art is not included. Without it the main menu and the system splash
 show the console name as text. To use your own art, save a 1920x1080 PNG at:
 
-- `assets/images/systems/nes/nes.png`
-- `assets/images/systems/snes/snes.png`
-- `assets/images/systems/n64/n64.png`
-- `assets/images/systems/gamecube/gamecube.png`
+
+
+
+
 
 The menu card shows a square centre crop of the image. The gear icon
 (`assets/images/ui/gear.png`, optional) falls back to a drawn gear.
@@ -553,11 +534,6 @@ Force Gemini, Conker's Bad Fur Day, Banjo-Tooie
 Most N64 ones need `clang`, `lld` (`ld.lld`), `cmake`, `ninja`, SDL2 and
 GTK 3; GoldenEye 007 also needs `xdelta3`. A missing tool is reported in the
 gear screen before anything is built.
-
-## Third-party emulators
-
-NES, SNES and Mega Drive ROMs run in [Mednafen](https://mednafen.github.io/) (GPL-2.0-or-later).
-It runs as its own process; its license is in its tree.
 
 ## Third-party font
 

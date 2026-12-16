@@ -1,10 +1,10 @@
-/* sidebar_ui.h - In-system sidebar: per-system settings, rail icons, the B/O menu and the NES/SNES
+/* sidebar_ui.h - In-system sidebar: per-system settings, rail icons, the B menu and the NES/SNES
  * Game Screen settings panel. Part of main.c's single translation unit: main.c includes it at this
  * point of the file, after everything it uses. */
 #ifndef NSO_SIDEBAR_UI_H
 #define NSO_SIDEBAR_UI_H
 
-/* ---- In-system sidebar (grid rail + B/O menu), as in the reference video:
+/* ---- In-system sidebar (grid rail + B menu), as in the reference video:
  * four line icons (Single player, Play together, Play online, Settings),
  * icon + label rows when open, and a Settings panel over the blurred grid.
  * Icons are raylib primitives (no art). The first three have no function;

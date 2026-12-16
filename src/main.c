@@ -3219,8 +3219,8 @@ static void HandleMosaicInput(const NavInput *in, bool canNavigate, bool overlay
         return;
     }
 
-    /* KEY_O only: shrink selection, then expand full menu (no Select). */
-    if (canNavigate && mosaicIdle && (IsKeyPressed(KEY_O) || padCLeft)) {
+    /* C-Left on the pad: shrink selection, then expand full menu (no Select). */
+    if (canNavigate && mosaicIdle && padCLeft) {
         RequestSidebarExpand();
         return;
     }
