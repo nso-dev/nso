@@ -1,0 +1,416 @@
+/* downloads_ui.h - the Downloads screen (the dock's cloud icon), included by main.c after
+ * portget_ui.h. Two views in the Switch eShop's style:
+ *  - the grid: large cards two per row (the system's art, its title under it), B Back / A OK;
+ *  - a system's page: its title and maker, a big picture with the selection ring and, under it, an
+ *    L / R strip of the system's art and the covers of the games it sets up; on the right one red
+ *    Download button and, while it runs, its progress.
+ * Download (Dl_Start / Downloads_Poll): the system's repository is cloned into a temp folder off the
+ * UI thread and copied into systems/<id>/ without replacing anything already there (ROMs, saves,
+ * config stay); then every game of the system is set up through the PC ports build (portget_ui.h),
+ * one after the other: installed ones are skipped, ones whose ROM is not in their roms/ folder are
+ * listed and left out, the rest are built. Each finished game and the whole download end with a
+ * floating notification (notify.h). The pure parts are downloads.h. */
+#ifndef NSO_DOWNLOADS_UI_H
+#define NSO_DOWNLOADS_UI_H
+
+typedef enum { DLJ_IDLE = 0, DLJ_SYSTEM, DLJ_GAMES, DLJ_DONE, DLJ_FAIL } DljPhase;
+typedef enum { DLG_WAIT = 0, DLG_BUILDING, DLG_READY, DLG_INSTALLED, DLG_NO_ROM, DLG_FAILED } DlgState;
+
+#define MAX_GAMES_PER_DL PG_MAX
+
+static struct {
+    bool detail;              /* the system's page is open (else the grid) */
+    int card;                 /* the chosen card: a dl_systems index */
+    int thumb;                /* the strip's chosen picture: 0 the system's art, then its games' covers */
+    ScreenAnim anim;
+    RenderTexture2D rt;
+    Texture2D covers[MAX_GAMES_PER_DL];
+    int nCovers;
+    /* the download */
+    DljPhase phase;
+    int sys;                  /* dl_systems index of the running / last download */
+    pthread_t th;
+    atomic_bool finished;
+    bool ok, empty;           /* the system step: cloned and copied; its repository had no files */
+    char url[512], dest[2112];
+    int ports[MAX_GAMES_PER_DL], nPorts, at;
+    DlgState games[MAX_GAMES_PER_DL];
+} dl;
+
+/* The systems[] entry of a downloadable system, or -1 (not compiled in). */
+static int Dl_SysIndex(int d)
+{
+    for (int s = 0; d >= 0 && d < dl_system_count && s < systemCount; s++)
+        if (systems[s].platform && !strcmp(systems[s].platform->id, dl_systems[d].id)) return s;
+    return -1;
+}
+
+/* A port's game title (the GameEntry with the port's folder), else its id. */
+static const char *Dl_GameTitle(int s, const PortAsset *a)
+{
+    for (int g = 0; s >= 0 && a && g < *systems[s].gameCount; g++)
+        if (systems[s].games[g].dir && !strcmp(systems[s].games[g].dir, a->dir)) return systems[s].games[g].title;
+    return a ? a->id : "";
+}
+
+/* The cover of a port's game (its GameEntry's boxartPath), or NULL. */
+static const char *Dl_GameCover(int s, const PortAsset *a)
+{
+    for (int g = 0; s >= 0 && a && g < *systems[s].gameCount; g++)
+        if (systems[s].games[g].dir && !strcmp(systems[s].games[g].dir, a->dir)) return systems[s].games[g].boxartPath;
+    return NULL;
+}
+
+/* A cover from disk (NULL path or a missing file: none). */
+static Texture2D Dl_LoadCover(const char *rel)
+{
+    Texture2D t = { 0 };
+    if (rel && rel[0] && FileExists(GetDataPath(rel))) t = LoadTexture(GetDataPath(rel));
+    if (t.id) SetTextureFilter(t, TEXTURE_FILTER_BILINEAR);
+    return t;
+}
+
+static void Dl_CoversUnload(void)
+{
+    for (int i = 0; i < dl.nCovers; i++)
+        if (dl.covers[i].id) UnloadTexture(dl.covers[i]);
+    dl.nCovers = 0;
+}
+
+/* The covers of the games the system sets up, for the strip. */
+static void Dl_CoversLoad(int d)
+{
+    int s = Dl_SysIndex(d), idx[MAX_GAMES_PER_DL];
+    int n = Dl_Ports(dl_systems[d].id, idx, MAX_GAMES_PER_DL);
+    Dl_CoversUnload();
+    for (int i = 0; i < n; i++) dl.covers[dl.nCovers++] = Dl_LoadCover(Dl_GameCover(s, &port_assets[idx[i]]));
+}
+
+static bool Dl_Busy(void) { return dl.phase == DLJ_SYSTEM || dl.phase == DLJ_GAMES; }
+
+static void Downloads_Open(void)
+{
+    dlOpen = true;
+    dl.anim.open = true;
+    dl.detail = false;
+    if (dl.card < 0 || dl.card >= dl_system_count) dl.card = 0;
+    SetExitKey(KEY_NULL);   /* Esc is Back here */
+}
+
+static void Downloads_Close(void)
+{
+    dlOpen = false;
+    dl.anim.open = false;   /* it slides out while the menu below already takes input */
+    dl.detail = false;
+    Dl_CoversUnload();
+    SetExitKey(KEY_ESCAPE);
+}
+
+/* ---- the download ---- */
+
+/* The system step, off the UI thread: a shallow clone into a temp folder, then its files into
+ * systems/<id>/ (nothing there replaced). A clone of an empty repository is fine: nothing to copy. */
+static void *Dl_SysWorker(void *arg)
+{
+    (void)arg;
+    char tmp[2200] = "", src[2300];
+    dl.ok = false;
+    dl.empty = false;
+    EnsureDirectoryTree("/tmp/nso");
+    if (!Pg_Mkdtemp("/tmp/nso", "system.", tmp, sizeof(tmp))) {
+        fprintf(stderr, "NSO: no temp folder for %s\n", dl.url);
+    } else if (!Pg_Have("git")) {
+        fprintf(stderr, "NSO: git is needed to download %s\n", dl.url);
+    } else {
+        snprintf(src, sizeof(src), "%s/src", tmp);
+        char *argv[] = { "git", "clone", "--quiet", "--depth", "1", dl.url, src, NULL };
+        if (Pg_Run(argv, NULL, NULL, 2) != 0) fprintf(stderr, "NSO: could not clone %s\n", dl.url);
+        else {
+            int copied = 0;
+            dl.empty = !Dl_HasFiles(src);
+            dl.ok = Dl_CopyTree(src, dl.dest, true, &copied);
+            if (!dl.ok) fprintf(stderr, "NSO: could not copy %s into %s\n", dl.url, dl.dest);
+            else fprintf(stderr, "NSO: %s: %d new file(s) in %s\n", dl.url, copied, dl.dest);
+        }
+    }
+    if (tmp[0]) UpdRmTree(tmp);
+    atomic_store(&dl.finished, true);
+    return NULL;
+}
+
+static void Dl_Start(int d)
+{
+    if (Dl_Busy() || d < 0 || d >= dl_system_count) return;
+    char rel[64];
+    snprintf(rel, sizeof(rel), "systems/%s", dl_systems[d].id);
+    snprintf(dl.url, sizeof(dl.url), "%s", dl_systems[d].url);
+    snprintf(dl.dest, sizeof(dl.dest), "%s", GetDataPath(rel));
+    dl.sys = d;
+    dl.nPorts = Dl_Ports(dl_systems[d].id, dl.ports, MAX_GAMES_PER_DL);
+    dl.at = 0;
+    for (int i = 0; i < dl.nPorts; i++) dl.games[i] = DLG_WAIT;
+    atomic_store(&dl.finished, false);
+    dl.phase = DLJ_SYSTEM;
+    if (pthread_create(&dl.th, NULL, Dl_SysWorker, NULL) != 0) {
+        fprintf(stderr, "NSO: could not start the %s download\n", dl_systems[d].id);
+        dl.phase = DLJ_FAIL;
+    }
+}
+
+/* A notification with the system's art (kept by the system: not unloaded). */
+static void Dl_NotifySystem(const char *text)
+{
+    int s = Dl_SysIndex(dl.sys);
+    Notify_Show(text, s >= 0 ? systems[s].platform->texture : (Texture2D){ 0 }, false);
+}
+
+/* The next game: skipped when installed or without its ROM, else its build starts. */
+static void Dl_GameStep(int s)
+{
+    const PortAsset *a = &port_assets[dl.ports[dl.at]];
+    DlgState *g = &dl.games[dl.at];
+    if (*g == DLG_BUILDING) {   /* PortGet_Poll ends it */
+        PgState st = PortGet_State(a);
+        if (st == PG_BUSY) return;
+        *g = st == PG_FAIL ? DLG_FAILED : DLG_READY;
+        if (*g == DLG_READY)
+            Notify_Show(TextFormat(T(S_DL_GAME_DONE), Dl_GameTitle(s, a)), Dl_LoadCover(Dl_GameCover(s, a)), true);
+        dl.at++;
+        return;
+    }
+    switch (Dl_GameState(a, GetBaseDirectory())) {
+    case DL_GAME_READY: *g = DLG_INSTALLED; dl.at++; return;
+    case DL_GAME_NO_ROM:
+        *g = DLG_NO_ROM;
+        fprintf(stderr, "NSO: %s: its ROM is not in %s, left out\n", a->id, a->romDir);
+        dl.at++;
+        return;
+    case DL_GAME_BUILD: break;
+    }
+    PortGet_Start(a);
+    if (PortGet_State(a) == PG_BUSY) *g = DLG_BUILDING;
+    else { *g = DLG_FAILED; dl.at++; }
+}
+
+/* Once a frame (main loop): moves the download on. */
+static void Downloads_Poll(void)
+{
+    if (dl.phase == DLJ_SYSTEM && atomic_load(&dl.finished)) {
+        pthread_join(dl.th, NULL);
+        if (!dl.ok) {
+            dl.phase = DLJ_FAIL;
+            Dl_NotifySystem(TextFormat(T(S_DL_FAILED), dl_systems[dl.sys].title));
+            return;
+        }
+        Home_CountSystems();   /* with its files in systems/<id>/assets/ the system is on the home row */
+        dl.phase = DLJ_GAMES;
+    }
+    if (dl.phase != DLJ_GAMES) return;
+    int s = Dl_SysIndex(dl.sys);
+    if (s >= 0 && dl.at < dl.nPorts) { Dl_GameStep(s); return; }
+    dl.phase = DLJ_DONE;
+    Dl_NotifySystem(TextFormat(T(S_DL_DONE), dl_systems[dl.sys].title));
+}
+
+/* ---- input ---- */
+
+/* L / R on any pad (the strip). */
+static int Dl_Shoulder(void)
+{
+    for (int gp = 0; gp < 4; gp++) {
+        if (!IsGamepadAvailable(gp)) continue;
+        if (IsGamepadButtonPressed(gp, GAMEPAD_BUTTON_LEFT_TRIGGER_1)) return -1;
+        if (IsGamepadButtonPressed(gp, GAMEPAD_BUTTON_RIGHT_TRIGGER_1)) return 1;
+    }
+    return 0;
+}
+
+static void Downloads_Input(bool up, bool down, bool left, bool right, bool ok, bool back)
+{
+    back = back || IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE);
+    ok = ok || IsKeyPressed(KEY_ENTER);
+    if (dl.detail) {
+        int move = (left ? -1 : right ? 1 : 0) + Dl_Shoulder();
+        int last = dl.nCovers;   /* 0 = the system's art, then one per game */
+        if (back) { dl.detail = false; Dl_CoversUnload(); Sfx_Play(SFX_CLICK); return; }
+        if (move && dl.thumb + move >= 0 && dl.thumb + move <= last) { dl.thumb += move; Sfx_Play(SFX_NAVIGATE); }
+        if (ok && !Dl_Busy()) { Sfx_Play(SFX_CLICK); Dl_Start(dl.card); }
+        return;
+    }
+    if (back) { Downloads_Close(); Sfx_Play(SFX_CLICK); return; }
+    int to = dl.card + (left ? -1 : right ? 1 : 0) + (up ? -2 : down ? 2 : 0);
+    if (to != dl.card && to >= 0 && to < dl_system_count) { dl.card = to; Sfx_Play(SFX_NAVIGATE); }
+    if (ok) {
+        Sfx_Play(SFX_CLICK);
+        dl.detail = true;
+        dl.thumb = 0;
+        Dl_CoversLoad(dl.card);
+    }
+}
+
+/* ---- drawing ---- */
+
+static const Color DL_BUTTON = { 230, 64, 64, 255 };   /* the eShop's red button */
+static const Color DL_DIM = { 150, 150, 150, 255 };
+
+/* The system's art in r: its colour, the card art in a centred square (as the home row draws it). */
+static void Dl_DrawArt(int s, Rectangle r, float round)
+{
+    const PlatformEntry *p = s >= 0 ? systems[s].platform : NULL;
+    float side = fminf(r.width, r.height);
+    DrawRectangleRounded(r, round, 12, p && p->texture.id ? p->bg : CTL_CARD);
+    DrawSystemTileBody(p, (Rectangle){ r.x + (r.width - side) * 0.5f, r.y + (r.height - side) * 0.5f, side, side }, 0.0f);
+}
+
+/* A cover fitted in r on the card colour; "?" when it has none (the grid's placeholder). */
+static void Dl_DrawCover(Font f, Texture2D t, Rectangle r, float k)
+{
+    DrawRectangleRounded(r, 0.04f, 8, CTL_CARD);
+    if (!t.id) {
+        Vector2 m = MeasureTextEx(f, "?", r.height * 0.4f, 0.0f);
+        DrawTextEx(f, "?", (Vector2){ r.x + (r.width - m.x) * 0.5f, r.y + (r.height - m.y) * 0.5f }, r.height * 0.4f, 0.0f, DL_DIM);
+        return;
+    }
+    float sc = fminf(r.width / (float)t.width, r.height / (float)t.height), w = (float)t.width * sc, h = (float)t.height * sc;
+    (void)k;
+    DrawTexturePro(t, (Rectangle){ 0, 0, (float)t.width, (float)t.height },
+                   (Rectangle){ r.x + (r.width - w) * 0.5f, r.y + (r.height - h) * 0.5f, w, h }, (Vector2){ 0 }, 0.0f, WHITE);
+}
+
+static void Dl_DrawTitle(Font f, float sw, float k, float left)
+{
+    float x = left, midY = 96.0f * k;
+    if (menuBarFontLoaded) x += StatusDrawCp(menuBarFont, MENU_BAR_CLOUD, x, midY, 72.0f * k, WHITE) + 24.0f * k;
+    StatusDrawText(f, T(S_BAR_DOWNLOADS), x, midY, 52.0f * k, WHITE);
+    DrawLineEx((Vector2){ left * 0.5f, 160.0f * k }, (Vector2){ sw - left * 0.5f, 160.0f * k }, 2.0f * k, CTL_LINE);
+}
+
+static void Dl_DrawGrid(Font f, float sw, float sh, float k)
+{
+    float left = 96.0f * k, gap = 36.0f * k, top = 200.0f * k;
+    float cw = (sw - left * 2.0f - gap) * 0.5f, ih = cw * 0.56f, th = 86.0f * k, ch = ih + th;
+    float bottom = sh - 140.0f * k;
+    int row = dl.card / 2;
+    float scroll = fmaxf(0.0f, top + (float)(row + 1) * (ch + gap) - gap - bottom);
+    for (int d = 0; d < dl_system_count; d++) {
+        Rectangle c = { left + (float)(d % 2) * (cw + gap), top + (float)(d / 2) * (ch + gap) - scroll, cw, ch };
+        DrawRectangleRounded(c, 0.04f, 12, CTL_CARD);
+        Dl_DrawArt(Dl_SysIndex(d), (Rectangle){ c.x, c.y, cw, ih }, 0.04f);
+        DrawRectangle((int)c.x, (int)(c.y + ih - 12.0f * k), (int)cw, (int)(12.0f * k), CTL_CARD);   /* square lower edge */
+        StatusDrawText(f, Ctl_Fit(f, dl_systems[d].title, 36.0f * k, cw - 48.0f * k), c.x + 24.0f * k, c.y + ih + th * 0.5f,
+                       36.0f * k, WHITE);
+        if (d == dl.card) Ctl_DrawRing(c, 16.0f * k, k, 1.0f);
+    }
+    /* the title and the bottom bar over cards scrolled under them */
+    DrawRectangle(0, 0, (int)sw, (int)(166.0f * k), MENU_BG);
+    DrawRectangle(0, (int)(sh - 124.0f * k), (int)sw, (int)(124.0f * k), MENU_BG);
+    Dl_DrawTitle(f, sw, k, left);
+    Screen_DrawBackOk(f, sw, sh, k, true);
+}
+
+/* One line of the progress list: a game and how it went. */
+static const char *Dl_GameNote(DlgState g)
+{
+    switch (g) {
+    case DLG_BUILDING: return T(S_DL_G_BUILDING);
+    case DLG_READY: return T(S_DL_G_READY);
+    case DLG_INSTALLED: return T(S_DL_G_INSTALLED);
+    case DLG_NO_ROM: return T(S_DL_G_NO_ROM);
+    case DLG_FAILED: return T(S_DL_G_FAILED);
+    default: return T(S_DL_G_WAIT);
+    }
+}
+
+static void Dl_DrawProgress(Font f, int s, float x, float y, float w, float k)
+{
+    const char *head;
+    int done = dl.phase == DLJ_SYSTEM ? 0 : 1 + dl.at, total = 1 + dl.nPorts;
+    if (dl.phase == DLJ_SYSTEM) head = T(S_DL_ST_SYSTEM);
+    else if (dl.phase == DLJ_GAMES && dl.at < dl.nPorts)
+        head = TextFormat(T(S_DL_ST_GAME), Dl_GameTitle(s, &port_assets[dl.ports[dl.at]]));
+    else if (dl.phase == DLJ_FAIL) head = TextFormat(T(S_DL_FAILED), dl_systems[dl.sys].title);
+    else head = TextFormat(T(S_DL_DONE), dl_systems[dl.sys].title);
+    StatusDrawText(f, Ctl_Fit(f, head, 34.0f * k, w), x, y, 34.0f * k, WHITE);
+    y += 44.0f * k;
+    {   /* the bar: steps done of the system + its games; a moving segment while the system clones */
+        float bar = 10.0f * k, frac = Clamp((float)done / (float)total, 0.0f, 1.0f);
+        DrawRectangleRounded((Rectangle){ x, y, w, bar }, 1.0f, 8, CTL_CARD);
+        if (dl.phase == DLJ_SYSTEM) {
+            float t = (float)fmod(GetTime() * 0.6, 1.0), seg = w * 0.25f;
+            DrawRectangleRounded((Rectangle){ x + (w - seg) * t, y, seg, bar }, 1.0f, 8, MENU_BAR_LABEL_COL);
+        } else if (frac > 0.0f) {
+            DrawRectangleRounded((Rectangle){ x, y, fmaxf(bar, w * frac), bar }, 1.0f, 8, MENU_BAR_LABEL_COL);
+        }
+        y += 52.0f * k;
+    }
+    if (dl.phase != DLJ_SYSTEM && dl.empty) {
+        StatusDrawText(f, Ctl_Fit(f, T(S_DL_EMPTY), 28.0f * k, w), x, y, 28.0f * k, DL_DIM);
+        y += 48.0f * k;
+    }
+    for (int i = 0; i < dl.nPorts && dl.phase != DLJ_SYSTEM; i++, y += 50.0f * k) {
+        const char *note = Dl_GameNote(dl.games[i]);
+        float nw = MeasureTextEx(f, note, 30.0f * k, 0.0f).x;
+        Color nc = dl.games[i] == DLG_NO_ROM || dl.games[i] == DLG_FAILED ? (Color){ 240, 120, 110, 255 }
+                 : dl.games[i] == DLG_WAIT ? DL_DIM : MENU_BAR_LABEL_COL;
+        StatusDrawText(f, Ctl_Fit(f, Dl_GameTitle(s, &port_assets[dl.ports[i]]), 30.0f * k, w - nw - 24.0f * k), x, y, 30.0f * k, STATUS_INK);
+        StatusDrawText(f, note, x + w - nw, y, 30.0f * k, nc);
+    }
+}
+
+static void Dl_DrawDetail(Font f, float sw, float sh, float k)
+{
+    int d = dl.card, s = Dl_SysIndex(d);
+    float left = 72.0f * k, heroW = 1100.0f * k, heroH = heroW * 9.0f / 16.0f, heroY = 180.0f * k;
+    float rx = left + heroW + 80.0f * k, rw = sw - rx - 72.0f * k;
+    Rectangle hero = { left, heroY, heroW, heroH };
+    StatusDrawText(f, Ctl_Fit(f, dl_systems[d].title, 52.0f * k, heroW), left, 76.0f * k, 52.0f * k, WHITE);
+    StatusDrawText(f, dl_systems[d].maker, left, 132.0f * k, 28.0f * k, DL_DIM);
+    if (dl.thumb == 0) Dl_DrawArt(s, hero, 0.03f);
+    else Dl_DrawCover(f, dl.covers[dl.thumb - 1], hero, k);
+    Ctl_DrawRing(hero, 14.0f * k, k, 1.0f);
+    {   /* the strip: every picture, the chosen one outlined; L and R either side */
+        int n = 1 + dl.nCovers;
+        float tw = 150.0f * k, thh = tw * 9.0f / 16.0f, tg = 14.0f * k, y = heroY + heroH + 34.0f * k;
+        float stripW = (float)n * tw + (float)(n - 1) * tg, x0 = left + (heroW - stripW) * 0.5f;
+        float bs = 40.0f * k, by = y + (thh - bs) * 0.5f;
+        for (int i = 0; i < n; i++) {
+            Rectangle r = { x0 + (float)i * (tw + tg), y, tw, thh };
+            if (i == 0) Dl_DrawArt(s, r, 0.06f);
+            else Dl_DrawCover(f, dl.covers[i - 1], r, k);
+            if (i == dl.thumb) DrawRectangleRoundedLinesEx(r, 0.06f, 8, 3.0f * k, WHITE);
+            else DrawRectangleRec(r, Fade(MENU_BG, 0.35f));
+        }
+        for (int side = 0; side < 2; side++) {   /* the L / R key caps */
+            const char *cap = side ? "R" : "L";
+            float bx = side ? x0 + stripW + 34.0f * k : x0 - 34.0f * k - bs;
+            Vector2 m = MeasureTextEx(f, cap, 28.0f * k, 0.0f);
+            DrawRectangleRoundedLinesEx((Rectangle){ bx, by, bs, bs }, 0.2f, 8, 2.0f * k, STATUS_INK);
+            DrawTextEx(f, cap, (Vector2){ bx + (bs - m.x) * 0.5f, by + (bs - m.y) * 0.5f }, 28.0f * k, 0.0f, STATUS_INK);
+        }
+    }
+    {   /* the Download button; dimmed while a download runs */
+        Rectangle b = { rx, heroY, rw, 104.0f * k };
+        Vector2 m = MeasureTextEx(f, T(S_DL_DOWNLOAD), 40.0f * k, 0.0f);
+        DrawRectangleRounded(b, 0.22f, 12, Dl_Busy() ? Fade(DL_BUTTON, 0.45f) : DL_BUTTON);
+        DrawTextEx(f, T(S_DL_DOWNLOAD), (Vector2){ b.x + (b.width - m.x) * 0.5f, b.y + (b.height - m.y) * 0.5f },
+                   40.0f * k, 0.0f, Dl_Busy() ? Fade(WHITE, 0.6f) : WHITE);
+    }
+    if (dl.phase != DLJ_IDLE && dl.sys == d) Dl_DrawProgress(f, s, rx, heroY + 170.0f * k, rw, k);
+    Screen_DrawBackOk(f, sw, sh, k, !Dl_Busy());
+}
+
+static void Downloads_Draw(float sw, float sh)
+{
+    const float k = StatusHudK(sw, sh);
+    Font f = slotFont.texture.id ? slotFont : GetFontDefault();
+    DrawRectangle(0, 0, (int)sw, (int)sh, MENU_BG);
+    if (dl.detail) Dl_DrawDetail(f, sw, sh, k);
+    else Dl_DrawGrid(f, sw, sh, k);
+}
+
+static void Downloads_DrawSmooth(float sw, float sh)
+{
+    Screen_DrawSmooth(&dl.anim, dlOpen, &dl.rt, Downloads_Draw, sw, sh);
+}
+
+#endif
