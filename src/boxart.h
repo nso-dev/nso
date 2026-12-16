@@ -10,8 +10,8 @@ void UnloadBoxart(int gameIdx);
 
 /* Negative cover cache: a game with no cover file used to cost a few stat()
  * calls per frame. The miss is remembered per slot (keyed like the loaded
- * slots, so a re-sort invalidates it) and only re-checked after a scrape or
- * when the covers are unloaded (system change). */
+ * slots, so a re-sort invalidates it) and only re-checked when the covers are unloaded
+ * (system change). */
 static char boxartMissKey[MAX_GAMES][COVER_KEY_MAX];
 
 static void Boxart_MissReset(void)
@@ -121,8 +121,6 @@ void UnloadAllBoxarts(void) {
         coverSlotKey[i][0] = '\0';
         boxartMetaW[i] = 0.0f;
         boxartMetaH[i] = 0.0f;
-        coverRevealFlip[i] = 0;
-        coverRevealT[i] = 0.0f;
     }
     coverSlotN = 0;
 }

@@ -119,10 +119,9 @@ static void Ctl_WordsInit(void) {
     for (int s = 0; s < systemCount; s++) {
         const PlatformEntry *p = systems[s].platform;
         int t = Ctrl_TypeParse(p->id);
-        const char *pl = Scrape_Playlist(p->id), *dash = pl ? strstr(pl, " - ") : NULL;
-        const char *w[3] = { p->id, p->name, dash ? dash + 3 : pl };
+        const char *w[2] = { p->id, p->name };
         if (t <= CTRL_TYPE_GENERIC) continue;
-        for (int i = 0; i < 3; i++) if (w[i] && w[i][0] && ctlWordsN < CTL_WORDS_MAX) ctlWords[ctlWordsN++] = (CtrlWord){ w[i], t };
+        for (int i = 0; i < 2; i++) if (w[i] && w[i][0] && ctlWordsN < CTL_WORDS_MAX) ctlWords[ctlWordsN++] = (CtrlWord){ w[i], t };
     }
 }
 

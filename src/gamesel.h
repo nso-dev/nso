@@ -1,62 +1,11 @@
-/* gamesel.h - "Select games" (system sidebar > Settings > Image scraping):
- * the user's ROMs in roms/<folder>, matched to catalog titles, one check
- * per game, and the queue that downloads the cover + date of each checked game
- * and, when the game has a pipeline below, fetches its port, builds it and
- * installs it where the launcher looks. Pure logic (no raylib), unit-tested in
- * gamesel_test.c; the UI and the processes are in gamesel_ui.h.
- * ROMs are only read: a build gets the ROM's path in $ROM and copies or links
- * what the port needs. */
+/* gamesel.h - title matching: ROM names matched to catalog titles (used by the catalog pick and
+ * the version list). Pure logic (no raylib), unit-tested in gamesel_test.c. ROMs are only read. */
 #ifndef NSO_GAMESEL_H
 #define NSO_GAMESEL_H
 
 #include <stdbool.h>
 #include <stddef.h>
 
-/* One installable game. Commands run with sh from the NSO directory. */
-typedef struct {
-    const char *system;   /* PlatformEntry id */
-    const char *title;    /* GameEntry.title it installs */
-    const char *name;     /* log name: logs/install/<name>.log */
-    const char *url;      /* port source */
-    const char *dir;      /* checkout, NSO-relative (a non-git copy is used as is) */
-    const char *pin;      /* commit our adapter was written against; NULL = upstream HEAD */
-    const char *build;    /* prepare + build; $ROM = absolute path of the user's ROM */
-    const char *binary;   /* NSO-relative file that means "installed" */
-    const char *cfgKey;   /* config/nso.cfg key the launcher reads; NULL = none */
-    const char *cfgValue; /* its value; "$ROM" = the ROM's NSO-relative path */
-    const char *needs;    /* NSO-relative files the game also needs to launch
-                             (assets, the provisioned ROM), ';'-separated; NULL = none */
-} GamePipeline;
-
-extern const GamePipeline gs_pipelines[];
-extern const int gs_pipeline_count;
-
-typedef enum {
-    GS_IDLE = 0,
-    GS_QUEUED,         /* waits for a download slot */
-    GS_DOWNLOADING,    /* port source: clone / checkout */
-    GS_WAIT_BUILD,     /* downloaded, waits for the single build slot */
-    GS_BUILDING,
-    GS_COVER,          /* no pipeline: waits for its cover + date */
-    GS_READY,          /* built and installed: playable */
-    GS_NO_INSTALLER,   /* cover + date only */
-    GS_FAILED,
-    GS_CANCELLED,
-} GsState;
-
-typedef struct {
-    int game;   /* catalog index in the system, -1 = no catalog title */
-    int pipe;   /* gs_pipelines index, -1 = none */
-    bool on;    /* checked */
-    GsState st;
-} GsRow;
-
-/* NSO-relative root of user ROM trees. */
-const char *Gs_RomRoot(void);
-/* Folder under roms/ for a system id ("NES", ...); NULL = none. */
-const char *Gs_RomFolder(const char *system);
-/* Pipeline for a catalog title of a system, -1 if none. */
-int Gs_FindPipeline(const char *system, const char *title);
 /* "Name (U) [!].nes" -> "Name (U) [!]" (extension dropped). */
 void Gs_RomBase(const char *file, char *dst, size_t n);
 /* Lowercase words: tags in () [] dropped, punctuation -> space, "_" = "'",
@@ -74,30 +23,6 @@ int Gs_MatchScoreNorm(const char *a, const char *b);
 void Gs_MatchAll(const char *const *romBases, int romCount,
                  const char *const *titles, int titleCount, int *out);
 
-/* Pipeline for a ROM matched to a catalog title, -1 if none: only when the
- * names are the same (a looser match never builds a port from that ROM). */
-int Gs_RowPipeline(const char *system, const char *romBase, const char *title);
-/* Toggle a row's check; false while a run is going on. */
-bool Gs_Toggle(GsRow *rows, int n, int r);
-int Gs_Checked(const GsRow *rows, int n);
-/* Queue every checked row; the rest go back to idle. Returns how many. */
-int Gs_Start(GsRow *rows, int n);
-/* Row whose download may start now (fewer than maxParallel downloading), -1 = none. */
-int Gs_NextFetch(const GsRow *rows, int n, int maxParallel);
-/* Row whose build may start now (builds run one at a time), -1 = none. */
-int Gs_NextBuild(const GsRow *rows, int n);
-void Gs_FetchDone(GsRow *row, bool ok);
-void Gs_BuildDone(GsRow *row, bool ok);
-/* The cover + date pass ended: rows without a pipeline are done. */
-void Gs_CoversDone(GsRow *rows, int n);
-/* Every row not finished yet becomes cancelled (the caller stops the processes). */
-void Gs_Cancel(GsRow *rows, int n);
-bool Gs_Running(const GsRow *rows, int n);
-/* Value written to cfgKey: "$ROM" -> romRel, else the literal value. */
-const char *Gs_CfgValue(const GamePipeline *p, const char *romRel);
-/* Every file in p->needs exists (exists(rel, u) on each NSO-relative path). */
-bool Gs_NeedsMet(const GamePipeline *p, bool (*exists)(const char *rel, void *u), void *u);
-
 #endif /* NSO_GAMESEL_H */
 
 #ifdef GAMESEL_IMPLEMENTATION
@@ -106,51 +31,6 @@ bool Gs_NeedsMet(const GamePipeline *p, bool (*exists)(const char *rel, void *u)
 
 #include <ctype.h>
 #include <string.h>
-
-/* One in-process module per system (the ones already in use), plus spawned ports.
- * Adapters stay in systems/<system>/<game>; the port trees are never edited. */
-const GamePipeline gs_pipelines[] = {
-    { "snes", "Super Mario World", "smw",
-      "https://github.com/snesrev/smw.git", "repos/snes/smw", NULL,
-      "{ [ -f repos/snes/smw/smw.sfc ] || cp \"$ROM\" repos/snes/smw/smw.sfc; }"
-      " && { [ -f repos/snes/smw/smw_assets.dat ] || make -C repos/snes/smw smw_assets.dat; }"
-      " && make -C systems/snes/smw",
-      "systems/snes/smw/build/libsmwmod.so", "snes.smw_dir", "repos/snes/smw", NULL },
-    { "n64", "Super Mario 64", "sm64",
-      "https://github.com/sm64pc/sm64ex.git", "repos/n64/sm64ex", "d7ca2c0",
-      "{ [ -e repos/n64/sm64ex/baserom.us.z64 ] || ln -sf \"$ROM\" repos/n64/sm64ex/baserom.us.z64; }"
-      " && make -C systems/n64/sm64 install",
-      "systems/n64/sm64/libsm64mod.so", "n64.sm64_dir", "saves/n64/sm64ex", NULL },
-};
-const int gs_pipeline_count = (int)(sizeof(gs_pipelines) / sizeof(gs_pipelines[0]));
-
-const char *Gs_RomRoot(void)
-{
-    return "roms";
-}
-
-const char *Gs_RomFolder(const char *system)
-{
-    if (!system) return NULL;
-    if (strcmp(system, "nes") == 0) return "NES";
-    if (strcmp(system, "snes") == 0) return "SNES";
-    if (strcmp(system, "n64") == 0) return "N64";
-    return NULL;
-}
-
-int Gs_FindPipeline(const char *system, const char *title)
-{
-    if (!system || !title) return -1;
-    for (int i = 0; i < gs_pipeline_count; i++)
-        if (strcmp(gs_pipelines[i].system, system) == 0 && strcmp(gs_pipelines[i].title, title) == 0) return i;
-    return -1;
-}
-
-int Gs_RowPipeline(const char *system, const char *romBase, const char *title)
-{
-    if (Gs_MatchScore(romBase, title) < 1000) return -1;
-    return Gs_FindPipeline(system, title);
-}
 
 void Gs_RomBase(const char *file, char *dst, size_t n)
 {
@@ -307,107 +187,6 @@ void Gs_MatchAll(const char *const *romBases, int romCount,
         out[r] = best;
         if (best >= 0 && best < GS_TAKEN_MAX) taken[best] = true;
     }
-}
-
-bool Gs_Running(const GsRow *rows, int n)
-{
-    for (int i = 0; i < n; i++) {
-        GsState s = rows[i].st;
-        if (s == GS_QUEUED || s == GS_DOWNLOADING || s == GS_WAIT_BUILD || s == GS_BUILDING || s == GS_COVER)
-            return true;
-    }
-    return false;
-}
-
-bool Gs_Toggle(GsRow *rows, int n, int r)
-{
-    if (r < 0 || r >= n || Gs_Running(rows, n)) return false;
-    rows[r].on = !rows[r].on;
-    return true;
-}
-
-int Gs_Checked(const GsRow *rows, int n)
-{
-    int c = 0;
-    for (int i = 0; i < n; i++) if (rows[i].on) c++;
-    return c;
-}
-
-int Gs_Start(GsRow *rows, int n)
-{
-    int c = 0;
-    if (Gs_Running(rows, n)) return 0;
-    for (int i = 0; i < n; i++) {
-        if (!rows[i].on) { rows[i].st = GS_IDLE; continue; }
-        rows[i].st = rows[i].pipe >= 0 ? GS_QUEUED : GS_COVER;
-        c++;
-    }
-    return c;
-}
-
-int Gs_NextFetch(const GsRow *rows, int n, int maxParallel)
-{
-    int busy = 0;
-    for (int i = 0; i < n; i++) if (rows[i].st == GS_DOWNLOADING) busy++;
-    if (busy >= maxParallel) return -1;
-    for (int i = 0; i < n; i++) if (rows[i].st == GS_QUEUED) return i;
-    return -1;
-}
-
-int Gs_NextBuild(const GsRow *rows, int n)
-{
-    for (int i = 0; i < n; i++) if (rows[i].st == GS_BUILDING) return -1;
-    for (int i = 0; i < n; i++) if (rows[i].st == GS_WAIT_BUILD) return i;
-    return -1;
-}
-
-void Gs_FetchDone(GsRow *row, bool ok)
-{
-    if (row && row->st == GS_DOWNLOADING) row->st = ok ? GS_WAIT_BUILD : GS_FAILED;
-}
-
-void Gs_BuildDone(GsRow *row, bool ok)
-{
-    if (row && row->st == GS_BUILDING) row->st = ok ? GS_READY : GS_FAILED;
-}
-
-void Gs_CoversDone(GsRow *rows, int n)
-{
-    for (int i = 0; i < n; i++) if (rows[i].st == GS_COVER) rows[i].st = GS_NO_INSTALLER;
-}
-
-void Gs_Cancel(GsRow *rows, int n)
-{
-    for (int i = 0; i < n; i++) {
-        GsState s = rows[i].st;
-        if (s == GS_QUEUED || s == GS_DOWNLOADING || s == GS_WAIT_BUILD || s == GS_BUILDING || s == GS_COVER)
-            rows[i].st = GS_CANCELLED;
-    }
-}
-
-const char *Gs_CfgValue(const GamePipeline *p, const char *romRel)
-{
-    if (!p || !p->cfgValue) return NULL;
-    return strcmp(p->cfgValue, "$ROM") == 0 ? romRel : p->cfgValue;
-}
-
-bool Gs_NeedsMet(const GamePipeline *p, bool (*exists)(const char *rel, void *u), void *u)
-{
-    char rel[512];
-    if (!p || !p->needs) return true;
-    if (!exists) return false;
-    for (const char *s = p->needs; *s;) {
-        const char *e = strchr(s, ';');
-        size_t len = e ? (size_t)(e - s) : strlen(s);
-        if (len > 0) {
-            if (len >= sizeof(rel)) return false;
-            memcpy(rel, s, len);
-            rel[len] = '\0';
-            if (!exists(rel, u)) return false;
-        }
-        s += len + (e ? 1 : 0);
-    }
-    return true;
 }
 
 #endif /* GAMESEL_IMPLEMENTATION_ONCE */

@@ -4,11 +4,11 @@ NSO is a Nintendo Switch Online-style launcher, written in C with Raylib.
 This release plays PC ports built on your machine from your own ROM: NES ports
 (Super Mario Bros, Contra), installed in `systems/nes/games/<id>/`.
 Put legally obtained ROMs in each system's folder under its `roms/`.
-Cover images are not shipped; scrape them from the Emulated tab of the
-status menu (S).
+Each game comes with its cover: a downloaded system ships its games, and each
+game's cover is in its own folder (`systems/<system>/games/<id>/`).
 
 This repository does not include ROMs or copyrighted art. You must supply your
-own legally obtained ROMs. Cover images are fetched or added locally; a missing
+own legally obtained ROMs. A missing
 cover is shown as a "?" placeholder.
 
 ## Install (end users)
@@ -33,8 +33,8 @@ from the current working directory (`NSO_BASE_DIR` can override that).
 
 NSO saves settings, dates and the custom order under each system's folder
 (`systems/<system>/config/`), making the folder when it first writes to it.
-Covers you scrape are saved under `assets/images/systems/<system>/`.
-You need `curl` only to scrape box art. OpenGL and X11 are required.
+Each game's cover is in its own folder, `systems/<system>/games/<id>/`.
+OpenGL and X11 are required.
 
 
 ## ROM folders and versions
@@ -79,10 +79,6 @@ filters.
 ![Sort panel](docs/screenshots/sort-panel.png)
 
 **Statistics (S):** playable share and a per-game list for the current system.
-The Emulated tab scrapes box art. The **PC Ports** tab lists the system's PC
-ports (decompilations) NSO can build, with each one's state and box art
-(up/down to browse); it is hidden on systems with none (Mega Drive). Tabs: PC
-Ports, Emulated, Statistics (Y cycles them).
 
 **Super Mario Bros (SMBR, NES):** in the PC Ports tab, A on SMBR builds the
 in-process game module on the user's machine from a verified Super Mario Bros
@@ -156,9 +152,6 @@ Save are hidden for this game.
 
 ![Port status overlay](docs/screenshots/port-status.png)
 
-**Image scraping and Hide unplayable:** per-system settings.
-
-![Image scraping and Hide unplayable](docs/screenshots/settings-scraping.png)
 
 **Rewind / forward bar (Switch Online style):** a press of ZL on the pad (Backspace on the keyboard)
 freezes the game at once and opens the rewind screen on the current frame (NOW), with only the
@@ -186,7 +179,7 @@ You need:
   static library in the default paths, or set `RAYLIB_INC` for nonstandard headers.
 - GNU Make and CMake for the game builds started from
   NSO's PC Ports interface. Release builds also use Python 3 and `tar`.
-- At run time: `curl` (cover scraping and source downloads), `git` (repository
+- At run time: `curl` (source downloads), `git` (repository
   downloads), and `sha256sum` (verify source archives for PC ports).
 
 Distro packages (compiler, make, curl, git, and what Raylib needs to build):
@@ -242,8 +235,8 @@ When the user selects a port in PC Ports, NSO clones its repository into
 and installs the module in `systems/<system>/games/<id>/`.
 NSO's fonts,
 main-menu system cards, UI art, UI sounds and CRT Effect shader are embedded
-in `nso`, and Raylib is linked statically. Scrapable game box art is not
-embedded; users scrape covers themselves. glibc, OpenGL and X11 remain dynamic. The developer build
+in `nso`, and Raylib is linked statically. Game covers are not
+embedded; they come with each game, in `systems/<system>/games/<id>/`. glibc, OpenGL and X11 remain dynamic. The developer build
 still loads UI assets from the source tree.
 `./nso` works from any directory: data paths are resolved next to the binary
 (override with `NSO_BASE_DIR=/path/to/nso`). NSO creates the folders it writes
@@ -261,8 +254,7 @@ mapping) is saved.
 | Back | B (or Backspace) | B (bottom face) |
 | Move a game (hold to sort, arrows move it) | Y (hold) | Y |
 | Game details panel | X | X |
-| Status menu (tabs, including Emulated scraping) | S | (also from the in-game Home menu) |
-| Status-menu tabs: previous / next (stops at the ends, skips hidden tabs) | Left / Right | D-pad / stick Left / Right |
+| Statistics | S | (also from the in-game Home menu) |
 | Organization sidebar | O | |
 | Sort panel | T (or hold Y) | C-Right on the N64 pad |
 
@@ -298,15 +290,9 @@ then restarts NSO. Nothing is extracted: the update is one file. With no update 
 button does nothing. Source/dev builds never self-update.
 `NSO_UPDATE_API` overrides the API URL (a `file://` JSON works) for testing.
 
-In the status menu's **Emulated** tab, **Download all box arts** scrapes a
-cover for every detected ROM, and **Select games** lets you pick a subset
-(with a preview of the focused candidate). Covers come from the per-system
-[libretro-thumbnails](https://github.com/libretro-thumbnails) repos. A ROM is
-identified by its content (CRC32 for cartridges, the disc ID for GameCube
-ISO / CISO / RVZ) against the libretro-database No-Intro / Redump list, whose
-names are the thumbnail filenames; the title is matched only for ROMs the list
-does not know. That list is downloaded once per system and kept in
-`assets/cache/romid-<system>.txt`.
+Covers: NSO does not download or scrape covers. A system download brings its
+games, and each game brings its own cover, stored in the game's folder
+(`systems/<system>/games/<id>/`).
 
 In supported ports (the patched SNES games) F5 saves a state without leaving
 and F12 (or Home) saves and returns to NSO.
@@ -344,13 +330,8 @@ below describe the source tree; the release build hides GameCube (N64 shows its 
 the Recompilation / Native source port statistics (build with
 `-DNSO_SHOW_ALL_SYSTEMS` to show them).
 
-- **Image scraping:** in the game grid press S and open the **Emulated** tab.
-  "Download all box arts" fetches missing covers; "Select games" scrapes a
-  chosen subset (with a preview). Covers come from
-  [libretro-thumbnails](https://github.com/libretro-thumbnails) (per-system
-  GitHub raw files, No-Intro names); no account or API key is needed. They are
-  saved to `assets/images/systems/<system>/`. A short message is shown when a
-  title has no matching art.
+- **Covers:** each game's cover comes with the game, in its own folder
+  (`systems/<system>/games/<id>/`).
 - **PC Ports:** pick a port to get it ready. NSO clones its repository into
   `/tmp/nso/repos/<system>/<id>`, builds the port's own `nobuild.c` there against the
   user's ROM, installs the module in `systems/<system>/games/<id>/` and removes the
@@ -424,7 +405,7 @@ the Recompilation / Native source port statistics (build with
     example `systems/nes/smbr/config/crtgeom.cfg`; `key=step`, steps 0-40, 20 = stock; an unset key
     inherits `config/crtgeom/<system>/_default.cfg`,
     a hand-edited file of the same format, then the stock value).
-- **NES / SNES / N64 controller (below the scrape/Hide rows of each):** shows the pad and
+- **NES / SNES / N64 controller (below the Hide rows of each):** shows the pad and
   lights each button you press in white. Holding A for 0.9 s starts the mapping (a ring
   fills on the hint bar's A glyph; the holds' controls light only the button they are bound to): it asks for one button at a time (Up, Down, Left,
   Right, Select, Start, B, A; the asked button blinks on the pad): press the key or pad

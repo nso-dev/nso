@@ -6,7 +6,7 @@
 #include <strings.h>
 
 #define VERSION_MAX_MEMBERS 32
-#define VERSION_PORT_LABEL "PC port"   /* config/versions-<id>.txt: the group plays its PC port */
+#define VERSION_PORT_LABEL "PC port"   /* systems/<id>/config/versions.txt: the group plays its PC port */
 
 typedef struct {
     char key[VERSION_NAME];
@@ -16,33 +16,33 @@ typedef struct {
     int sel;
 } VerGroup;
 
-static const GameEntry *verSrc[sizeof(systems) / sizeof(systems[0])];
-static const int *verSrcN[sizeof(systems) / sizeof(systems[0])];
-static GameEntry verLive[sizeof(systems) / sizeof(systems[0])][MAX_GAMES];
-static int verCount[sizeof(systems) / sizeof(systems[0])];
-static VerGroup verGrp[sizeof(systems) / sizeof(systems[0])][MAX_GAMES];
-static int verGrpN[sizeof(systems) / sizeof(systems[0])];
-static bool verReady[sizeof(systems) / sizeof(systems[0])];
-static char *verSelText[sizeof(systems) / sizeof(systems[0])];
+static const GameEntry *verSrc[MAX_SYSTEMS];
+static const int *verSrcN[MAX_SYSTEMS];
+static GameEntry verLive[MAX_SYSTEMS][MAX_GAMES];
+static int verCount[MAX_SYSTEMS];
+static VerGroup verGrp[MAX_SYSTEMS][MAX_GAMES];
+static int verGrpN[MAX_SYSTEMS];
+static bool verReady[MAX_SYSTEMS];
+static char *verSelText[MAX_SYSTEMS];
 
 /* Writable catalog snapshot + scanned folder/loose extras. */
-static GameEntry verRaw[sizeof(systems) / sizeof(systems[0])][MAX_GAMES];
-static int verRawN[sizeof(systems) / sizeof(systems[0])];
-static const GameEntry *verOrigin[sizeof(systems) / sizeof(systems[0])];
-static const int *verOriginN[sizeof(systems) / sizeof(systems[0])];
-static int verImported[sizeof(systems) / sizeof(systems[0])];
-static char verFolderKey[sizeof(systems) / sizeof(systems[0])][MAX_GAMES][VERSION_NAME];
-static char verFolderTitle[sizeof(systems) / sizeof(systems[0])][MAX_GAMES][VERSION_NAME];
+static GameEntry verRaw[MAX_SYSTEMS][MAX_GAMES];
+static int verRawN[MAX_SYSTEMS];
+static const GameEntry *verOrigin[MAX_SYSTEMS];
+static const int *verOriginN[MAX_SYSTEMS];
+static int verImported[MAX_SYSTEMS];
+static char verFolderKey[MAX_SYSTEMS][MAX_GAMES][VERSION_NAME];
+static char verFolderTitle[MAX_SYSTEMS][MAX_GAMES][VERSION_NAME];
 
 static const char *Version_SysId(int sys)
 {
-    return (sys >= 0 && sys < SYSTEM_COUNT && systems[sys].platform)
+    return (sys >= 0 && sys < systemCount && systems[sys].platform)
         ? systems[sys].platform->id : "";
 }
 
 static void Version_SelPath(int sys, char *dst, size_t n)
 {
-    snprintf(dst, n, "%s/config/versions-%s.txt", GetBaseDirectory(), Version_SysId(sys));
+    snprintf(dst, n, "%s/systems/%s/config/versions.txt", GetBaseDirectory(), Version_SysId(sys));
 }
 
 static void Version_ParseGame(int sys, const GameEntry *g, VersionInfo *v)
@@ -62,7 +62,7 @@ static void Version_NormName(const char *s, char *dst, size_t n)
  * compare one name against every row; normalizing each row again for each lookup was quadratic.
  * Whatever changes a row's rom, title or folder title calls Version_Touch. */
 typedef struct { char base[VERSION_NAME], title[VERSION_NAME], folder[VERSION_NAME]; bool ok; } VerNorm;
-static VerNorm verNorm[sizeof(systems) / sizeof(systems[0])][MAX_GAMES];
+static VerNorm verNorm[MAX_SYSTEMS][MAX_GAMES];
 
 static void Version_Touch(int sys, int i)
 {
@@ -138,7 +138,7 @@ static void Version_CatNormEnd(void)
  * wins, then curated entries (ROM / port / box art) over name-only wiki rows. */
 static const GameEntry *Version_BestCatalog(int sys, const char *name)
 {
-    if (sys < 0 || sys >= SYSTEM_COUNT || !verOrigin[sys]) return NULL;
+    if (sys < 0 || sys >= systemCount || !verOrigin[sys]) return NULL;
     return CatPick_BestNorm(verOrigin[sys], verOriginN[sys] ? *verOriginN[sys] : 0, name, verCatNorm);
 }
 
@@ -157,7 +157,7 @@ static const GameEntry *Version_CanonicalCatalog(int sys, const char *name)
 /* Catalog titles with no matching disk game (for Statistics "Not available").
  * Precompute per live game so this stays linear in the catalog size; calling
  * BestCatalog inside the catalog×live loop froze the UI for tens of seconds
- * when opening the status / scraper menu (NES wiki list × a full ROM set). */
+ * when opening the status menu (NES wiki list × a full ROM set). */
 static void Version_NormAdd(char (*have)[256], int *nHave, int cap, const char *s)
 {
     char buf[256];
@@ -175,7 +175,7 @@ static int Version_UnmatchedCatalog(int sys, const GameEntry **dst, int cap)
     int nOut = 0, nOrig, nLive, nHave = 0, haveCap;
     char (*have)[256] = NULL;
     const GameEntry **liveBest = NULL;
-    if (sys < 0 || sys >= SYSTEM_COUNT || !verOrigin[sys] || !verReady[sys])
+    if (sys < 0 || sys >= systemCount || !verOrigin[sys] || !verReady[sys])
         return 0;
     if (!dst || cap <= 0) return 0;
     nOrig = verOriginN[sys] ? *verOriginN[sys] : 0;
@@ -256,7 +256,7 @@ static void Version_ImportOrigin(int sys)
 
 static int Version_GroupByTitle(int sys, const char *title)
 {
-    if (!title || !title[0] || sys < 0 || sys >= SYSTEM_COUNT) return -1;
+    if (!title || !title[0] || sys < 0 || sys >= systemCount) return -1;
     for (int i = 0; i < verGrpN[sys]; i++) {
         if (strcmp(verGrp[sys][i].title, title) == 0) return i;
         if (strcmp(verGrp[sys][i].key, title) == 0) return i;
@@ -320,7 +320,7 @@ static void Version_RewriteOrder(int sys, const char *text, char *out, size_t n)
     size_t used = 0;
     if (!out || n == 0) return;
     out[0] = '\0';
-    if (!text || sys < 0 || sys >= SYSTEM_COUNT) return;
+    if (!text || sys < 0 || sys >= systemCount) return;
     for (p = text; p && *p; ) {
         const char *eol = strchr(p, '\n');
         size_t len = eol ? (size_t)(eol - p) : strlen(p);
@@ -452,7 +452,7 @@ static void Version_SetSelText(int sys, const char *text)
 
 static void Version_SaveGroup(int sys, const VerGroup *g)
 {
-    char path[2112], dir[2048];
+    char path[2112];
     static char buf[MAX_GAMES * 200];
     VersionInfo v;
     const char *label;
@@ -464,9 +464,8 @@ static void Version_SaveGroup(int sys, const VerGroup *g)
         fprintf(stderr, "NSO: versions list too long, not saved\n");
         return;
     }
-    snprintf(dir, sizeof(dir), "%s/config", GetBaseDirectory());
-    MakeDirectory(dir);
     Version_SelPath(sys, path, sizeof(path));
+    EnsureParentDirectory(path);
     if (!SaveFileText(path, buf)) fprintf(stderr, "NSO: cannot save %s\n", path);
     Version_SetSelText(sys, buf);
 }
@@ -665,7 +664,7 @@ static void Version_PlaceRow(int sys, int i, int *nBuilt, VerGroup *built)
     const char *nk = "";
     int gi = -1;
     if (verFolderKey[sys][i][0]) {
-        snprintf(key, sizeof(key), "%s", verFolderKey[sys][i]);
+        memcpy(key, verFolderKey[sys][i], sizeof(key));
         gi = Version_FolderMergeInto(sys, i, *nBuilt, built);
         if (gi >= 0) { Version_AddMember(&built[gi], i); return; }
     } else {
@@ -700,11 +699,11 @@ static void Version_Rebuild(int sys)
     static char liveOrder[MAX_GAMES][VERSION_NAME];
     int liveN = verCount[sys];
 
-    if (sys < 0 || sys >= SYSTEM_COUNT) return;
+    if (sys < 0 || sys >= systemCount) return;
     if (srcN > MAX_GAMES) srcN = MAX_GAMES;
     for (int i = 0; i < oldN && i < MAX_GAMES; i++) {
         oldSel[i] = verGrp[sys][i].sel;
-        snprintf(oldKey[i], sizeof(oldKey[i]), "%s", verGrp[sys][i].key);
+        memcpy(oldKey[i], verGrp[sys][i].key, sizeof(oldKey[i]));
     }
     for (int i = 0; i < liveN && i < MAX_GAMES; i++) {
         const char *t = verLive[sys][i].title;
@@ -769,7 +768,7 @@ static void Version_Rebuild(int sys)
 
 static void Version_Install(int sys)
 {
-    if (sys < 0 || sys >= SYSTEM_COUNT) return;
+    if (sys < 0 || sys >= systemCount) return;
     if (!verReady[sys]) {
         verOrigin[sys] = systems[sys].games;
         verOriginN[sys] = systems[sys].gameCount;
@@ -784,13 +783,6 @@ static void Version_Install(int sys)
     systems[sys].games = verLive[sys];
     systems[sys].gameCount = &verCount[sys];
     verReady[sys] = true;
-}
-
-static void Version_Refresh(int sys)
-{
-    if (sys < 0 || sys >= SYSTEM_COUNT || !verReady[sys]) return;
-    Version_ImportOrigin(sys);
-    Version_Rebuild(sys);
 }
 
 static int Version_CountAt(int sys, const char *title)

@@ -17,7 +17,7 @@ typedef enum {
     S_RAW = 0,                 /* NsoMsg only: show arg verbatim */
     S_MOSAIC_INFO, S_SIDEBAR_INFO, S_MANAGE_INFO, S_MOVE_INFO,
     /* gear screen */
-    S_MANAGE_COVERS, S_MANAGE_MISSING, S_MANAGE_REPLACE, S_MANAGE_REPOS, S_MANAGE_NO_REPOS,
+S_MANAGE_REPOS, S_MANAGE_NO_REPOS,
     S_MANAGE_ALL_SYSTEM, S_MANAGE_ALL, S_MANAGE_QUEUED_N, S_MANAGE_SETTINGS, S_MANAGE_LANGUAGE,
     S_LANG_NAME,
     /* repositories */
@@ -215,9 +215,6 @@ const char *const nso_strings[LANG_COUNT][S_COUNT] = {
         [S_SIDEBAR_INFO] = "    🅑 Back      🅐 OK   ",
         [S_MANAGE_INFO] = "    🅑 Back      🅐 Select   ",
         [S_MOVE_INFO] = "    🅑 Cancel Move      🅐 Confirm   ",
-        [S_MANAGE_COVERS] = "Image scraping",
-        [S_MANAGE_MISSING] = "Missing box art",
-        [S_MANAGE_REPLACE] = "Replace box art",
         [S_MANAGE_REPOS] = "Repository download",
         [S_MANAGE_NO_REPOS] = "No repositories for this system yet",
         [S_MANAGE_ALL_SYSTEM] = "Download all from %s",
@@ -604,9 +601,6 @@ const char *const nso_strings[LANG_COUNT][S_COUNT] = {
         [S_SIDEBAR_INFO] = "    🅑 Voltar      🅐 OK   ",
         [S_MANAGE_INFO] = "    🅑 Voltar      🅐 Selecionar   ",
         [S_MOVE_INFO] = "    🅑 Cancelar movimento      🅐 Confirmar   ",
-        [S_MANAGE_COVERS] = "Capas dos jogos",
-        [S_MANAGE_MISSING] = "Baixar capas que faltam",
-        [S_MANAGE_REPLACE] = "Substituir todas as capas",
         [S_MANAGE_REPOS] = "Repositórios",
         [S_MANAGE_NO_REPOS] = "Nenhum repositório para este sistema ainda",
         [S_MANAGE_ALL_SYSTEM] = "Baixar todos do %s",

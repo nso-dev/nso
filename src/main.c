@@ -1,12 +1,12 @@
 /* main.c - NSO's frontend: one translation unit. The libraries (raylib, the *_IMPLEMENTATION headers) are
  * included first; then come the global state, the forward declarations and the module headers, each
  * included where its code sits in the file, after everything it uses (they are not standalone headers):
- *   boxart.h, wikilive.h        covers of the active system, wiki-only catalog rows
+ *   boxart.h                    covers of the active system
  *   instance.h                  one NSO at a time (with the signal handlers)
  *   menuring.h, selfupdate.h,   systems menu: cursors, self-update job, the menu itself,
  *   sysmenu_ui.h, hint_ui.h,    pad watch and hint glyphs, shadows / info bars / blur
  *   fx_ui.h
- *   scrape_ui.h, repo_ui.h      box-art scraper, repository downloads
+ *   repo_ui.h                   repository downloads
  *   sidebar_ui.h, then syslist.h (implementation), padui.h, ctl_ui.h
  *   portget_ui.h, catpick.h, version_ui.h, sortpanel.h, details_ui.h, statuspanel.h
  *   gamelaunch.h, transitions.h, home_ui.h, fonts.h
@@ -39,13 +39,9 @@
 #include "assetpack.h"
 #endif
 
-#define SCRAPE_IMPLEMENTATION
-#include "scrape.h"
 #define GAMESEL_IMPLEMENTATION
 #include "gamesel.h"
 #include "syslist.h"
-#define ROMID_IMPLEMENTATION
-#include "romid.h"
 
 #define SAVESTATE_IMPLEMENTATION
 #include "savestate.h"
@@ -94,8 +90,6 @@ static bool Ctl_GuidePressed(bool raylibPressed);   /* ctl_ui.h: Home / guide fr
 
 #define ORDER_IMPLEMENTATION
 #include "order.h"
-#define COVERREVEAL_IMPLEMENTATION
-#include "coverreveal.h"
 #include "gridlayout.h"
 #define SORT_IMPLEMENTATION
 #include "sort.h"
@@ -150,7 +144,6 @@ static bool coverLoaderHasWork(void);
 static void CoverReload_Stamp(const char *ev);
 static void MosaicBlur_HoldBegin(void);
 static void Version_Install(int sys);
-static void Version_Refresh(int sys);
 static int Pad_N64Index(void);
 static NsoPadLink Pad_LinkNow(void);
 static void DrawSystemTileBody(const PlatformEntry *p, Rectangle dst, float r);
@@ -184,14 +177,8 @@ static bool favOn[MAX_SYSTEMS];
 static char *favText[MAX_SYSTEMS];
 static bool showHidden[MAX_SYSTEMS];
 static char *hiddenText[MAX_SYSTEMS];
-static char *coverRevealText[MAX_SYSTEMS];
 
 static Texture2D gameBoxarts[MAX_GAMES];
-/* Scraped cover not yet shown: the tile stays the red NEW placeholder
- * until A plays the hide-game flip. Unrevealed keys live in
- * coverRevealText (saved per system); these arrays are the in-flight flip. */
-static unsigned char coverRevealFlip[MAX_GAMES];
-static float coverRevealT[MAX_GAMES];
 /* Cached even after the GPU texture is unloaded, so the mosaic does not jump. */
 static float boxartMetaW[MAX_GAMES];
 static float boxartMetaH[MAX_GAMES];
@@ -986,7 +973,6 @@ static Color GameTint(int gameIdx) {
 
 #include "boxart.h"
 
-#include "wikilive.h"
 
 /* The system-card art: each PNG decodes on its own thread (CPU only), the textures upload here (GL). */
 typedef struct { char path[2112]; Image img; } CardArt;
@@ -1926,7 +1912,6 @@ static bool SidebarMenuSettled(void)
     return sidebar.open && !sidebar.closing && sbWidthPhase == SB_WIDTH_IDLE;
 }
 
-#include "scrape_ui.h"
 
 #include "repo_ui.h"
 
@@ -2201,23 +2186,19 @@ static void DrawSlotImages_Others(const GridLayout *layout, Texture2D *images, i
 
         float tile_scale = animScales[i] * othersScale;
         float ox, oy, draw_w, draw_h;
-        int showNew = CoverReveal_ShowNew(i);
-        Texture2D lay = showNew ? (Texture2D){ 0 } : images[i];
+        Texture2D lay = images[i];
         CoverDestInSlot((Rectangle){ x, y, item.width, item.height },
                         lay, tile_scale, v_offset,
                         &ox, &oy, &draw_w, &draw_h);
-        CoverReveal_ApplyScale(i, &ox, &draw_w);
 
         if (slot.y + slot.height - v_offset > 0.0f
             && slot.y - v_offset < (float)screen_h) {
-            if (!showNew) {
-                DrawTexturePro(images[i],
-                               (Rectangle){0, 0, (float)images[i].width, (float)images[i].height},
-                               (Rectangle){ox, oy, draw_w, draw_h},
-                               (Vector2){0, 0},
-                               0.0f,
-                               ColorTint(GameTint(i), othersTint));
-            }
+            DrawTexturePro(images[i],
+                           (Rectangle){0, 0, (float)images[i].width, (float)images[i].height},
+                           (Rectangle){ox, oy, draw_w, draw_h},
+                           (Vector2){0, 0},
+                           0.0f,
+                           ColorTint(GameTint(i), othersTint));
             DrawMissingCover(lay, (Rectangle){ox, oy, draw_w, draw_h}, ColorTint(GameTint(i), othersTint),
                              (i < ActiveGameCount()) ? &ActiveGames()[i] : NULL);
         }
@@ -2259,8 +2240,7 @@ static void DrawSlotImages_Selected(const GridLayout *layout, Texture2D *images,
     float draw_x, draw_y_scaled, scaled_w, scaled_h;
     bool hideFlip = hideFlipPhase == HIDEFLIP_FLIP && GameIdx == hideFlipIdx;
     bool hideFlipGone = hideFlip && !HideAnim_CoverVisible(hideFlipT);
-    int showNew = !hideFlip && CoverReveal_ShowNew(GameIdx);
-    Texture2D lay = showNew ? (Texture2D){ 0 } : images[GameIdx];
+    Texture2D lay = images[GameIdx];
     CoverDestInSlot((Rectangle){ x, y, item.width, item.height },
                     lay, scale, v_offset,
                     &draw_x, &draw_y_scaled, &scaled_w, &scaled_h);
@@ -2271,8 +2251,6 @@ static void DrawSlotImages_Selected(const GridLayout *layout, Texture2D *images,
         float cx = draw_x + scaled_w * 0.5f;
         scaled_w *= sx;
         draw_x = cx - scaled_w * 0.5f;
-    } else if (!hideFlip) {
-        CoverReveal_ApplyScale(GameIdx, &draw_x, &scaled_w);
     }
     if (hideFlipGone) return;
 
@@ -2295,15 +2273,13 @@ static void DrawSlotImages_Selected(const GridLayout *layout, Texture2D *images,
         }
     }
 
-    if (!showNew) {
-        DrawTexturePro(images[GameIdx],
-                       (Rectangle){0, 0, (float)images[GameIdx].width,
-                                   (float)images[GameIdx].height},
-                       (Rectangle){draw_x, draw_y_scaled, scaled_w, scaled_h},
-                       (Vector2){0, 0},
-                       0.0f,
-                       GameTint(GameIdx));
-    }
+    DrawTexturePro(images[GameIdx],
+                   (Rectangle){0, 0, (float)images[GameIdx].width,
+                               (float)images[GameIdx].height},
+                   (Rectangle){draw_x, draw_y_scaled, scaled_w, scaled_h},
+                   (Vector2){0, 0},
+                   0.0f,
+                   GameTint(GameIdx));
     DrawMissingCover(lay, (Rectangle){draw_x, draw_y_scaled, scaled_w, scaled_h},
                      GameTint(GameIdx),
                      (GameIdx < ActiveGameCount()) ? &ActiveGames()[GameIdx] : NULL);
@@ -2315,7 +2291,7 @@ static void DrawSlotImages_Selected(const GridLayout *layout, Texture2D *images,
     unsigned char a = (unsigned char)(255 * (1.0f - pulse * 0.95f));
     Color line_color = {r, g, b, a};
 
-    if (!hideFlip && !coverRevealFlip[GameIdx]) {
+    if (!hideFlip) {
         if (gridLifted) {
             /* Video: thin light edge on the lifted cover, no cursor pulse. */
             DrawRectangleLinesEx(
@@ -2557,8 +2533,6 @@ static void Covers_SyncToGames(const GameEntry *games, int count, int shown)
     static float scale[MAX_GAMES], metaW[MAX_GAMES], metaH[MAX_GAMES];
     static char keys[MAX_GAMES][COVER_KEY_MAX];
     static unsigned char used[MAX_GAMES];
-    static unsigned char flip[MAX_GAMES];
-    static float revT[MAX_GAMES];
     int oldN = coverSlotN, i;
     if (count < 0) count = 0;
     if (count > MAX_GAMES) count = MAX_GAMES;
@@ -2580,8 +2554,6 @@ static void Covers_SyncToGames(const GameEntry *games, int count, int shown)
             metaW[i] = boxartMetaW[s];
             metaH[i] = boxartMetaH[s];
             memcpy(keys[i], coverSlotKey[s], sizeof keys[i]);
-            flip[i] = coverRevealFlip[s];
-            revT[i] = coverRevealT[s];
             used[s] = 1;
         } else {
             art[i] = (Texture2D){ 0 };
@@ -2589,8 +2561,6 @@ static void Covers_SyncToGames(const GameEntry *games, int count, int shown)
             metaW[i] = 0.0f;
             metaH[i] = 0.0f;
             memcpy(keys[i], newK[i], sizeof keys[i]);
-            flip[i] = 0;
-            revT[i] = 0.0f;
         }
     }
     for (i = 0; i < oldN; i++) {
@@ -2602,8 +2572,6 @@ static void Covers_SyncToGames(const GameEntry *games, int count, int shown)
         boxartMetaW[i] = metaW[i];
         boxartMetaH[i] = metaH[i];
         memcpy(coverSlotKey[i], keys[i], sizeof coverSlotKey[i]);
-        coverRevealFlip[i] = flip[i];
-        coverRevealT[i] = revT[i];
     }
     for (i = shown; i < count; i++) {   /* hidden covers are not kept on the GPU */
         if (gameBoxarts[i].id != 0) UnloadTexture(gameBoxarts[i]);
@@ -2614,8 +2582,6 @@ static void Covers_SyncToGames(const GameEntry *games, int count, int shown)
         coverSlotKey[i][0] = '\0';
         boxartMetaW[i] = 0.0f;
         boxartMetaH[i] = 0.0f;
-        coverRevealFlip[i] = 0;
-        coverRevealT[i] = 0.0f;
     }
     coverSlotN = count;
 }
@@ -3299,11 +3265,7 @@ static void HandleMosaicInput(const NavInput *in, bool canNavigate, bool overlay
 
     if (!overlayConsumedConfirm && liveConfirm == 0
         && (IsKeyPressed(KEY_A) || gpConfirm)) {
-        if (gameCount > 0 && GameIdx < gameCount
-            && CoverReveal_OnConfirm(GameIdx)) {
-            /* First A on a scraped-but-unrevealed NEW tile
-             * only plays the flip; the next A opens the game. */
-        } else if (gameCount > 0 && GameIdx < gameCount) {
+        if (gameCount > 0 && GameIdx < gameCount) {
             if (GameIsLaunchable(&ActiveGames()[GameIdx])) {
                 if (live.parked && !Live_IsSame(currentSystem, GameIdx)) {
                     Sfx_Play(SFX_CLICK);
@@ -3595,7 +3557,6 @@ int main(int argc, char **argv) {
     }
     SysSettings_LoadAll();
     Pad_LoadMaps();
-    CoverReveal_LoadAll();
     SortPanel_LoadAll();
     Update_Start();
 
@@ -3813,7 +3774,6 @@ int main(int argc, char **argv) {
         SystemRow_Update(dt);
         HomeAnim_Update(dt);
         HideFlip_Update(dt);
-        CoverReveal_Update(dt);
         gameCount = ActiveGameCount();
         if (HideFlip_Active()) canNavigate = false;
         Pad_Update(dt);

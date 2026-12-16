@@ -227,7 +227,6 @@ static void System_Prepare(int s)
 {
     if (s < 0 || s >= systemCount || sysPrepared[s]) return;
     sysPrepared[s] = true;
-    WikiLive_LoadScrapedCovers(WikiLive_ById(systems[s].platform->id));
     Version_Install(s);
     Order_Load(s);
     CoverSize_Probe(s);

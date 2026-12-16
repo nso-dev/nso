@@ -1,11 +1,10 @@
-/* portget.h - PC ports NSO gets ready from the Scraper's PC Ports tab.
+/* portget.h - PC ports NSO gets ready.
  *
- * A port listed here is played inside NSO's window (embed.h). Binary ports download their checked
- * game release and NSO adapter. Build ports download a checked, source-only archive, then compile
- * locally against the user's verified ROM using an embedded recipe. The temporary source and build
- * are deleted after the outputs are installed under dir. The ROM is never copied into the NSO release.
- * The SMBR module embeds the user's ROM, so it no longer needs the original ROM path after building.
- * Pure C (file reads only); unit-tested in portget_test.c. */
+ * A port listed here is played inside NSO's window (embed.h). Nothing is downloaded and nothing is
+ * compressed: a build port's source is its checkout in systems/<system>/repos/<id> (uncompacted,
+ * dev and release alike), compiled locally against the user's verified ROM with the port's own
+ * nobuild.c; the temporary build tree is deleted once the module is installed under dir. The ROM
+ * is never copied into the NSO release. Pure C (file reads only); unit-tested in portget_test.c. */
 #ifndef NSO_PORTGET_H
 #define NSO_PORTGET_H
 
@@ -17,16 +16,13 @@ typedef struct {
     const char *repoDir;   /* nso_repos[].dir of the port (the Ports tab row) */
     const char *id;        /* asset name part */
     const char *dir;       /* NSO-relative install dir: systems/<system>/<id> */
-    const char *file;      /* NSO's compatibility module in dir (= GameEntry dir/binary) */
-    const char *gameUrl;   /* checked game release or pinned source archive URL */
-    const char *gameSha256;/* lowercase hex of that tarball */
-    const char *gameBin;   /* its program, relative to dir once unpacked */
+    const char *file;      /* NSO's compatibility module in dir (= GameEntry dir/binary), the build output */
     const char *romDir;    /* NSO-relative folder searched for the ROM */
     long romSize;          /* bytes */
     const char *romSha1;   /* lowercase hex of the whole file; several dumps: comma-separated */
-    int build;             /* 1: built here from the checked source archive; gameBin is an output */
-    const char *dataDir;   /* build ports: the game's own save folder (NSO-relative), the module's data */
-    const char *sourceDir; /* optional local source checkout used before downloading the release source */
+    int build;             /* 1: built here from the port's checkout */
+    const char *dataDir;   /* the game's own save folder (NSO-relative), the module's data */
+    const char *sourceDir; /* the port's source checkout (required for a build port) */
 } PortAsset;
 
 extern const PortAsset port_assets[];
@@ -36,14 +32,16 @@ extern const int port_asset_count;
 const PortAsset *PortGet_ForRepoDir(const char *repoDir);
 /* The asset whose module is dir/file (a GameEntry), or NULL. */
 const PortAsset *PortGet_ForModule(const char *dir, const char *file);
-/* "<prefix>v<version>/nso-compat-<id>-linux-x86_64.tar.gz"; false if it does not fit. */
-bool PortGet_Url(const char *prefix, const char *version, const PortAsset *a, char *dst, size_t n);
 void PortGet_Sha1(const void *data, size_t len, uint8_t out[20]);
 void PortGet_Hex(const uint8_t sha[20], char hex[41]);
 /* The file at path is the ROM the port wants (size, then SHA-1). */
 bool PortGet_RomOk(const PortAsset *a, const char *path);
 /* First matching ROM under root (3 folder levels, sorted names); false if none. */
 bool PortGet_FindRom(const PortAsset *a, const char *root, char *dst, size_t n);
+/* Where a build port's source is cloned for the build: PORTGET_TMP_REPOS/<system>/<id>.
+ * Disposable: removed again once the module is installed. */
+#define PORTGET_TMP_REPOS "/tmp/nso/repos"
+bool PortGet_SourcePath(const PortAsset *a, char *dst, size_t n);
 
 #endif /* NSO_PORTGET_H */
 
@@ -58,15 +56,26 @@ bool PortGet_FindRom(const PortAsset *a, const char *root, char *dst, size_t n);
 #include <sys/stat.h>
 
 const PortAsset port_assets[] = {
-    /* SMBR source is downloaded from its pinned repository commit only when requested in PC Ports.
-     * Its module is built locally from the user's verified ROM and contains that ROM. */
-    { "systems/nes/smbr", "smbr", "systems/nes/smbr", "libsmbrmod.so",
-      "https://github.com/nso-dev/smbr/archive/43e94e855a909dc0445b5442d049b5da1f6f5d67.tar.gz",
-      "cbde9826f3eb9a59fc59f5e2c8beb8b1d649cf15d6000a8aed67aaa4bc26f8b0",
-      "libsmbrmod.so", "roms/NES", 40976, "ea343f4e445a9050d4b4fbac2c77d0693b1d0922",
-      1, "saves/nes/smbr", "repos/nes/smbr" },
+    /* SMBR builds from its checkout in systems/nes/repos/smbr: its module is compiled locally from
+     * the user's verified ROM and contains that ROM. */
+    { "systems/nes/games/smbr", "smbr", "systems/nes/games/smbr", "libsmbrmod.so",
+      "systems/nes/roms", 40976, "ea343f4e445a9050d4b4fbac2c77d0693b1d0922",
+      1, "systems/nes/games/smbr/saves", "systems/nes/repos/smbr" },
+    /* Contra builds from its checkout with only selected ROM assets embedded. */
+    { "systems/nes/games/contra", "contra", "systems/nes/games/contra", "libcontramod.so",
+      "systems/nes/roms", 131088,
+      "c9ea66bb7cb30ad5343f1721b1d4d3219859319b", 1, "systems/nes/games/contra/saves", "systems/nes/repos/contra" },
 };
 const int port_asset_count = (int)(sizeof(port_assets) / sizeof(port_assets[0]));
+
+bool PortGet_SourcePath(const PortAsset *a, char *dst, size_t n)
+{
+    /* the system is the second part of the install dir: systems/<system>/games/<id> */
+    const char *sys = a && a->dir && !strncmp(a->dir, "systems/", 8) ? a->dir + 8 : NULL;
+    size_t len = sys ? strcspn(sys, "/") : 0;
+    if (!sys || !len || !sys[len] || !a->id || !a->id[0] || !dst || n == 0) return false;
+    return snprintf(dst, n, "%s/%.*s/%s", PORTGET_TMP_REPOS, (int)len, sys, a->id) < (int)n;
+}
 
 const PortAsset *PortGet_ForRepoDir(const char *repoDir)
 {
@@ -85,13 +94,6 @@ const PortAsset *PortGet_ForModule(const char *dir, const char *file)
         if (strcmp(want, have) == 0) return &port_assets[i];
     }
     return NULL;
-}
-
-bool PortGet_Url(const char *prefix, const char *version, const PortAsset *a, char *dst, size_t n)
-{
-    if (!prefix || !version || !a || !dst || n == 0) return false;
-    int w = snprintf(dst, n, "%sv%s/nso-compat-%s-linux-x86_64.tar.gz", prefix, version, a->id);
-    return w > 0 && (size_t)w < n;
 }
 
 static uint32_t PortGet_Rol(uint32_t x, int k) { return (x << k) | (x >> (32 - k)); }

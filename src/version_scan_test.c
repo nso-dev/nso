@@ -1,4 +1,4 @@
-/* version_scan_test.c - ROM file helpers and the read-only folder scan the cover scraper uses. */
+/* version_scan_test.c - ROM file helpers and the read-only folder scan of ROM versions. */
 #ifndef _POSIX_C_SOURCE
 #define _POSIX_C_SOURCE 200809L
 #endif
@@ -36,7 +36,6 @@ int main(void)
         CHECK(strcmp(d, "final fight 3") == 0);
         Version_FileStem("roms/SNES/Foo (USA).sfc", d, sizeof(d));
         CHECK(strcmp(d, "Foo (USA)") == 0);
-        CHECK(strcmp(VERSION_ROM_ROOT, "roms") == 0);
     }
 
     {   /* folder layout fixture, never the user's ROM tree */
@@ -57,14 +56,14 @@ int main(void)
             CHECK(write_bytes(b, "rom-b", 5) == 0);
             CHECK(write_bytes(pth, "PATCH", 5) == 0);
             CHECK(write_bytes(loose, "rom-a", 5) == 0);
-            n = Version_ScanDir(dir, "SNES", items, 16);
+            n = Version_ScanDir(dir, "systems/snes/roms", items, 16);
             CHECK(n == 4);
             for (int i = 0; i < n; i++) {
                 if (items[i].folder[0]) folders++;
                 else looseN++;
                 if (items[i].isPatch) patches++;
                 else roms++;
-                CHECK(strncmp(items[i].rel, "roms/SNES/", 10) == 0);
+                CHECK(strncmp(items[i].rel, "systems/snes/roms/", 18) == 0);
             }
             CHECK(folders == 3 && looseN == 1 && patches == 1 && roms == 3);
             {   /* labels come from filename tags */

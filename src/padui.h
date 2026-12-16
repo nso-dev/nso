@@ -1,8 +1,7 @@
 /* padui.h - Settings > Controller (NES, SNES, Mega Drive, N64 and GameCube): NES, SNES, Mega Drive and N64 are
  * drawn in white line art (raylib primitives); GameCube and Mega Drive use a reference line-art image with a lit white
  * button for every pressed control, and Mednafen-style sequential mapping. Included by main.c after the
- * scrape page; uses its statics. The screen is a third page below Image scraping:
- * the Settings page scrolls down to it like it does to the scrape rows.
+ * settings page; uses its statics.
  *
  * The same screen serves both systems (the PadSys of padmap.h picks the buttons, the drawing, the
  * config keys): SNES adds Y, X, L, R and the Switch Online pad's ZL / ZR (drawn smaller beside L / R
@@ -17,7 +16,7 @@
  * Start, B, A) while that button blinks on the drawn controller. A key sets the button's key,
  * a pad button its pad control; a short press assigns on release and advances, holding it 0.9
  * seconds skips the prompt and keeps that button's current mapping. Esc (or ten seconds without
- * input) cancels and keeps the old map. After the last button the map is saved (config/nso.cfg,
+ * input) cancels and keeps the old map. After the last button the map is saved (systems/<id>/config/nso.cfg,
  * nes.map.*). Leaving the screen takes holding B for 0.9 seconds (a ring fills on its B glyph):
  * short B, Left, Esc and the menu keys do not leave, and Esc does not close NSO while the
  * screen is open. A or B held on entering, or when a mapping ends, count after release.
@@ -1182,7 +1181,7 @@ static void DrawGamecubeController(float x, float y, float w, const bool lit[PAD
     float thM = th * 0.8f, thL = fmaxf(1.0f, th * 0.55f);
     Vector2 buf[256];
 
-    PadUi_LoadLines(&gcLinesTex, &gcLinesTried, "assets/images/ui/gamecube-lines.png");
+    PadUi_LoadLines(&gcLinesTex, &gcLinesTried, "assets/ui/gamecube-lines.png");
     if (gcLinesTex.id) {
         DrawTexturePro(gcLinesTex,
                        (Rectangle){ 0, 0, (float)gcLinesTex.width, (float)gcLinesTex.height },
