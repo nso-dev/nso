@@ -32,6 +32,7 @@ typedef struct {
     pthread_t th;
     atomic_bool finished, cancel;
     int index, result;
+    bool rebuild;     /* an update of an installed port: not a new install */
     char rom[2048];   /* the verified ROM of the port, found at start */
 } PgJob;
 static PgJob pgJob[PG_MAX];
@@ -278,6 +279,7 @@ static void PortGet_StartEx(const PortAsset *a, bool rebuild)
     int i = PortGet_Index(a);
     if (i < 0 || i >= PG_MAX || pgState[i] == PG_BUSY || (!rebuild && PortGet_Ready(a))) return;
     pgJob[i].index = i;
+    pgJob[i].rebuild = rebuild;
     pgJob[i].result = PG_FAIL;
     atomic_store(&pgJob[i].finished, false);
     atomic_store(&pgJob[i].cancel, false);
@@ -299,7 +301,10 @@ static void PortGet_Poll(void)
         if (pgState[i] != PG_BUSY || !atomic_load(&pgJob[i].finished)) continue;
         pgState[i] = (PgState)pgJob[i].result;
         if (pgState[i] == PG_FAIL) fprintf(stderr, "NSO: could not get %s ready\n", port_assets[i].id);
-        else PortGet_Relist(&port_assets[i]);
+        else {
+            PortGet_Relist(&port_assets[i]);
+            if (!pgJob[i].rebuild) CoverReveal_ArmInstalled(&port_assets[i]);
+        }
     }
 #endif
 }

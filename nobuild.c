@@ -550,7 +550,7 @@ static const struct Test test_list[] = {
     {"src/gridlayout_test.c", "tests/gridlayout_test", "-lm"}, {"src/sort_test.c", "tests/sort_test", NULL},
     {"src/catalog_test.c", "tests/catalog_test", NULL}, {"src/gamesel_test.c", "tests/gamesel_test", NULL},
     {"src/syslist_test.c", "tests/syslist_test", NULL}, {"src/hide_test.c", "tests/hide_test", NULL},
-    {"src/fav_test.c", "tests/fav_test", NULL}, {"src/covers_test.c", "tests/covers_test", NULL},
+    {"src/fav_test.c", "tests/fav_test", NULL}, {"src/covers_test.c", "tests/covers_test", NULL}, {"src/coverreveal_test.c", "tests/coverreveal_test", NULL},
     {"src/status_test.c", "tests/status_test", NULL},
     {"src/sysstatus_test.c", "tests/sysstatus_test", NULL}, {"src/enteranim_test.c", "tests/enteranim_test", "-lm"},
     {"src/rewindanim_test.c", "tests/rewindanim_test", "-lm"}, {"src/hideanim_test.c", "tests/hideanim_test", "-lm"},
@@ -683,7 +683,7 @@ static void clean(void)
         "tests/input_test", "tests/order_test", "tests/gridlayout_test", "tests/embed_test",
         "tests/sfx_test", "tests/sort_test", "tests/catalog_test",
         "tests/gamesel_test", "tests/syslist_test", "tests/hide_test", "tests/fav_test",
-        "tests/covers_test", "tests/status_test", "tests/enteranim_test",
+        "tests/covers_test", "tests/coverreveal_test", "tests/status_test", "tests/enteranim_test",
         "tests/rewindanim_test", "tests/hideanim_test", "tests/padmap_test", "tests/ctrl_test", "tests/dbus_test", "tests/bluez_test", "tests/jspad_test", "tests/crtparams_test",
         "tests/portset_test", "tests/version_test", "tests/version_scan_test", "tests/sysstatus_test",
         "tests/sharedrl_test", "tests/sharedrl_testmod.so", NULL

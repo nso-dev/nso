@@ -121,6 +121,8 @@ void UnloadAllBoxarts(void) {
         coverSlotKey[i][0] = '\0';
         boxartMetaW[i] = 0.0f;
         boxartMetaH[i] = 0.0f;
+        coverRevealFlip[i] = 0;
+        coverRevealT[i] = 0.0f;
     }
     coverSlotN = 0;
 }
