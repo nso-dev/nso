@@ -5,6 +5,17 @@
 #define NSO_SYSMENU_UI_H
 
 static int menuBarFocus = -1;     /* -1 = system cards, else MENU_BAR_DL / _CTL / _PWR */
+
+/* The Updates icon is only in the dock while an update waits (or runs); the others always. */
+static bool MenuBar_Shown(int i) { return i != MENU_BAR_DL || Update_Glow() || uaAll; }
+static int MenuBar_First(void) { return MenuBar_Shown(MENU_BAR_DL) ? MENU_BAR_DL : MENU_BAR_GET; }
+/* The icon's place in the dock, counting only the icons shown. */
+static int MenuBar_Slot(int i) { int n = 0; for (int k = 0; k < i; k++) if (MenuBar_Shown(k)) n++; return n; }
+static int MenuBar_Count(void) { return MenuBar_Slot(MENU_BAR_ICON_COUNT); }
+static int MenuBar_Step(int i, int dir) {
+    for (int k = i + dir; k >= 0 && k < MENU_BAR_ICON_COUNT; k += dir) if (MenuBar_Shown(k)) return k;
+    return i;
+}
 static bool powerDialogOpen = false;
 static int powerDialogRow = 2;    /* Cancel is the default */
 
@@ -270,13 +281,13 @@ static void HomeAnim_Update(float dt)
     HomeApproach(&barFocusA, row ? 0.0f : 1.0f, HOME_FOCUS_SWAP_SEC, dt);
     if (!row) {
         if (barPrevFocus < 0) {   /* coming down from the row: the cursor appears on the icon, no glide */
-            barCurI = barCurFrom = barCurTo = (float)menuBarFocus;
+            barCurI = barCurFrom = barCurTo = (float)MenuBar_Slot(menuBarFocus);
             barCurT = 1.0f;
             barLabelT = 0.0f;
         } else if (barPrevFocus != menuBarFocus) {
             barLabelT = 0.0f;
         }
-        HomeGlide(&barCurI, &barCurFrom, &barCurTo, &barCurT, (float)menuBarFocus, SYS_RING_GLIDE_SEC, dt);
+        HomeGlide(&barCurI, &barCurFrom, &barCurTo, &barCurT, (float)MenuBar_Slot(menuBarFocus), SYS_RING_GLIDE_SEC, dt);
     }
     if (barLabelT < 1.0f) { barLabelT += dt / HOME_TITLE_SEC; if (barLabelT > 1.0f) barLabelT = 1.0f; }
     barPrevFocus = menuBarFocus;
@@ -308,7 +319,7 @@ static void DrawSystemMenuBar(float offsetX, float sw, float sh, SystemRowLayout
      * circle size are unchanged. */
     float span = diam + gap;
     float pad = endPad + diam * 0.5f;
-    float bw = diam + 2.0f * endPad + (float)(MENU_BAR_ICON_COUNT - 1) * span;
+    float bw = diam + 2.0f * endPad + (float)(MenuBar_Count() - 1) * span;
     Font textFont = (slotFont.texture.id != 0) ? slotFont : GetFontDefault();
     float fs = 44.0f * kHud, midBot = sh - 61.0f * kHud, plusH, textH, legendTop, cardsBot;
     float bx, by, midY, icon, firstCx;
@@ -332,7 +343,8 @@ static void DrawSystemMenuBar(float offsetX, float sw, float sh, SystemRowLayout
         float ringW = diam * MENU_BAR_CURSOR_RING + MENU_BAR_CURSOR_RING_ADD * kHud;
         float fa = HomeEaseOut(barFocusA);
         for (int i = 0; i < MENU_BAR_ICON_COUNT; i++) {   /* the halo of a waiting update, under everything */
-            float cx = firstCx + (float)i * span;
+            float cx = firstCx + (float)MenuBar_Slot(i) * span;
+            if (!MenuBar_Shown(i)) continue;
             if (i == MENU_BAR_DL && Update_Glow()) {   /* a soft, slowly breathing halo behind the download icon */
                 float pulse = 0.5f + 0.5f * sinf((float)GetTime() * 2.2f);
                 for (int g = 6; g >= 1; g--)
@@ -343,8 +355,9 @@ static void DrawSystemMenuBar(float offsetX, float sw, float sh, SystemRowLayout
         if (fa > 0.001f)   /* the cursor glides between icons and scales in when focus comes down */
             DrawMenuBarCursor((Vector2){ firstCx + barCurI * span, midY }, diam, ringW, 0.86f + 0.14f * fa, fa);
         for (int i = 0; i < MENU_BAR_ICON_COUNT; i++) {
-            float cx = firstCx + (float)i * span;
+            float cx = firstCx + (float)MenuBar_Slot(i) * span;
             bool sel = (menuBarFocus == i);
+            if (!MenuBar_Shown(i)) continue;
             bool glow = (i == MENU_BAR_DL && Update_Glow());
             float f = HomeEaseOut(barIconF[i]);
             float isz = icon * (1.0f + 0.06f * f);
@@ -359,8 +372,8 @@ static void DrawSystemMenuBar(float offsetX, float sw, float sh, SystemRowLayout
                 float nfs = 32.0f * kHud;
                 Vector2 nm;
                 if (GetTime() < updFailUntil) snprintf(note, sizeof(note), "%s", T(S_UPD_FAILED));
-                else if (updState == UPD_INSTALLING || updState == UPD_RESTARTING)
-                    snprintf(note, sizeof(note), T(S_UPD_INSTALLING), updTag);
+                else if (uaAll || updState == UPD_INSTALLING || updState == UPD_RESTARTING)
+                    snprintf(note, sizeof(note), "%s", uaAll && updState != UPD_INSTALLING && updState != UPD_RESTARTING ? T(S_UPD_INSTALLING_ALL) : TextFormat(T(S_UPD_INSTALLING), updTag));
                 else snprintf(note, sizeof(note), "%s", T(S_UPD_BADGE));
                 nm = MeasureTextEx(textFont, note, nfs, 0.0f);
                 {
@@ -489,7 +502,6 @@ static void DrawSystemMenu(float offsetX) {
     DrawSystemMenuHud(offsetX, sw, sh);
     if (powerDialogOpen || powerDlgA > 0.001f) DrawPowerDialog(sw, sh);
     Ctl_DrawSmooth(sw, sh);   /* draws while open and while its close animation runs */
-    Upd_DrawSmooth(sw, sh);
     Downloads_DrawSmooth(sw, sh);
 }
 

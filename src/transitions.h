@@ -280,7 +280,6 @@ static void StartEnterMosaic(void) {
     menuBarFocus = -1;
     powerDialogOpen = false;
     if (ctlOpen) Ctl_Close();
-    if (updOpen) Upd_Close();
     if (dlOpen) Downloads_Close();
     /* Splash first: the enter transition over the menu, then the system's own art. */
     EnterFonts_Load();
@@ -825,7 +824,6 @@ static void SlideEffect(Color mosaicBg, Font font)
                     menuBarFocus = -1;
                     powerDialogOpen = false;
                     if (ctlOpen) Ctl_Close();
-                    if (updOpen) Upd_Close();
                     if (dlOpen) Downloads_Close();
                     sidebar.expandPending = false;
                     sidebar.open = false;

@@ -413,4 +413,130 @@ static void Downloads_DrawSmooth(float sw, float sh)
     Screen_DrawSmooth(&dl.anim, dlOpen, &dl.rt, Downloads_Draw, sw, sh);
 }
 
+
+
+/* ---- Update all (the dock's Updates icon): every installed system gets its repository's current
+ * files (systems/<id>/, the user's roms/, config/ and saves/ left alone), then every installed game
+ * of those systems is built again from its repository's current source. The system step runs off the
+ * UI thread; the game builds are the portget_ui.h jobs, one after the other. NSO's own update
+ * (selfupdate.h) follows once these are done. ---- */
+typedef enum { UA_IDLE = 0, UA_SYSTEMS, UA_GAMES, UA_DONE } UaPhase;
+static struct {
+    UaPhase phase;
+    pthread_t th;
+    atomic_bool finished;
+    bool ok;
+    int ports[PG_MAX], nPorts, at;
+    bool started;             /* the build of ports[at] was started */
+    bool failed;
+} ua;
+
+static bool UpdateAll_Busy(void) { return ua.phase == UA_SYSTEMS || ua.phase == UA_GAMES; }
+
+static bool Dl_SysInstalled(int d)
+{
+    char rel[64];
+    snprintf(rel, sizeof(rel), "systems/%s/assets", dl_systems[d].id);
+    return DirectoryExists(GetDataPath(rel));
+}
+static void *Ua_SysWorker(void *arg)
+{
+    (void)arg;
+    ua.ok = true;
+    for (int d = 0; d < dl_system_count; d++) {
+        char tmp[2200] = "", src[2300], dest[2112], rel[64];
+        if (!Dl_SysInstalled(d)) continue;
+        snprintf(rel, sizeof(rel), "systems/%s", dl_systems[d].id);
+        snprintf(dest, sizeof(dest), "%s", GetDataPath(rel));
+        EnsureDirectoryTree("/tmp/nso");
+        if (!Pg_Mkdtemp("/tmp/nso", "update.", tmp, sizeof(tmp))) { ua.ok = false; continue; }
+        snprintf(src, sizeof(src), "%s/src", tmp);
+        char *argv[] = { "git", "clone", "--quiet", "--depth", "1", (char *)dl_systems[d].url, src, NULL };
+        if (!Pg_Have("git") || Pg_Run(argv, NULL, NULL, 2) != 0) {
+            fprintf(stderr, "NSO: could not download the %s update from %s\n", dl_systems[d].id, dl_systems[d].url);
+            ua.ok = false;
+        } else if (Dl_HasFiles(src) && !Dl_CopyUpdate(src, dest)) {
+            fprintf(stderr, "NSO: could not update %s\n", dest);
+            ua.ok = false;
+        }
+        UpdRmTree(tmp);
+    }
+    atomic_store(&ua.finished, true);
+    return NULL;
+}
+
+static void UpdateAll_Start(void)
+{
+    if (UpdateAll_Busy() || Dl_Busy()) return;
+    ua.nPorts = 0;
+    ua.at = 0;
+    ua.started = false;
+    ua.failed = false;
+    for (int d = 0; d < dl_system_count; d++) {
+        int idx[PG_MAX], n;
+        if (!Dl_SysInstalled(d)) continue;
+        n = Dl_Ports(dl_systems[d].id, idx, PG_MAX);
+        for (int i = 0; i < n && ua.nPorts < PG_MAX; i++)
+            if (Dl_GameState(&port_assets[idx[i]], GetBaseDirectory()) == DL_GAME_READY) ua.ports[ua.nPorts++] = idx[i];
+    }
+    atomic_store(&ua.finished, false);
+    ua.phase = UA_SYSTEMS;
+    if (pthread_create(&ua.th, NULL, Ua_SysWorker, NULL) != 0) {
+        fprintf(stderr, "NSO: could not start the update\n");
+        ua.phase = UA_DONE;
+        ua.failed = true;
+    }
+}
+
+/* Once a frame (main loop), after PortGet_Poll. */
+static void UpdateAll_Poll(void)
+{
+    if (ua.phase == UA_SYSTEMS && atomic_load(&ua.finished)) {
+        pthread_join(ua.th, NULL);
+        if (!ua.ok) ua.failed = true;
+        ua.phase = UA_GAMES;
+    }
+    if (ua.phase != UA_GAMES) return;
+    if (ua.at < ua.nPorts) {
+        const PortAsset *a = &port_assets[ua.ports[ua.at]];
+        if (!ua.started) {
+            PortGet_StartEx(a, true);
+            if (PortGet_State(a) == PG_BUSY) { ua.started = true; return; }
+            ua.failed = true;   /* could not start (no ROM, no thread) */
+        } else {
+            PgState st = PortGet_State(a);
+            if (st == PG_BUSY) return;
+            if (st == PG_FAIL) ua.failed = true;
+        }
+        ua.at++;
+        ua.started = false;
+        return;
+    }
+    ua.phase = UA_DONE;
+}
+
+/* The Updates icon was pressed: the installed systems and games first, then NSO itself when its
+ * update can be installed here (a release build). */
+
+static void UpdateAll_Begin(void)
+{
+    if (uaAll || UpdateAll_Busy()) return;
+    uaAll = true;
+    UpdateAll_Start();
+    if (!UpdateAll_Busy()) ua.failed = true;
+}
+
+static void UpdateAll_Finish(void)
+{
+    if (!uaAll || UpdateAll_Busy()) return;
+    uaAll = false;
+    ua.phase = UA_IDLE;
+    if (updState == UPD_AVAILABLE && Update_Install()) return;   /* NSO restarts into the new version */
+    if (ua.failed || (updState == UPD_AVAILABLE && Update_CanInstall())) {
+        updFailUntil = GetTime() + 5.0;
+        Notify_Show(T(S_UPD_FAILED_ALL), (Texture2D){ 0 }, false);
+    } else {
+        Notify_Show(T(S_UPD_ALL_DONE), (Texture2D){ 0 }, false);
+    }
+}
 #endif

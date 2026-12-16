@@ -7,7 +7,7 @@
  *   sysmenu_ui.h, hint_ui.h,    pad watch and hint glyphs, shadows / info bars / blur
  *   fx_ui.h
  *   scrape_ui.h, repo_ui.h      box-art scraper, repository downloads
- *   sidebar_ui.h, then syslist.h (implementation), padui.h, ctl_ui.h, upd_ui.h
+ *   sidebar_ui.h, then syslist.h (implementation), padui.h, ctl_ui.h
  *   portget_ui.h, catpick.h, version_ui.h, sortpanel.h, details_ui.h, statuspanel.h
  *   gamelaunch.h, transitions.h, home_ui.h, fonts.h
  * then main(). */
@@ -131,10 +131,6 @@ static bool PadUi_SwallowBack(void);
 static const char *Status_LegendText(void);
 static float StatusHudK(float sw, float sh);
 static float SystemTileScale(int i);
-static void Upd_Open(void);
-static void Upd_Close(void);
-static void Upd_Input(bool up, bool down, bool ok, bool back);
-static void Upd_DrawSmooth(float sw, float sh);
 static void Downloads_DrawSmooth(float sw, float sh);
 static int HomeCount(void);
 static void Ctl_Draw(float sw, float sh);
@@ -1891,7 +1887,6 @@ static Rectangle SystemTileRect(int i, float *radius) {
 #define MENU_BAR_ICON_COUNT   4
 enum { MENU_BAR_DL = 0, MENU_BAR_GET = 1, MENU_BAR_CTL = 2, MENU_BAR_PWR = 3 };   /* menuBarFocus */
 static bool ctlOpen;   /* the Controllers screen (ctl_ui.h) */
-static bool updOpen;   /* the Updates screen (upd_ui.h) */
 static bool dlOpen;    /* the Downloads screen (downloads_ui.h) */
 static bool uiInRt;   /* drawing into an offscreen target already (the home cross-fade) */
 struct CtlTip { char name[128]; int player, type; bool gone; };   /* gone: a disconnect tip */
@@ -1944,8 +1939,8 @@ static void Lang_ConfigPath(char *dst, size_t n) {
 #include "syslist.h"
 #include "padui.h"
 #include "ctl_ui.h"
-#include "padgame_ui.h"
 #include "upd_ui.h"
+#include "padgame_ui.h"
 #include "notify.h"
 
 /* The map of a system (padmap.h) is the games' buttons; NSO's own menus do not read it (one input on
@@ -2536,7 +2531,7 @@ static bool OverlayActive(void) {
         || sbWidthPhase != SB_WIDTH_IDLE
         || mosaicExitPhase != MOSAIC_EXIT_NONE
         || liveConfirm != 0
-        || powerDialogOpen || ctlOpen || updOpen || dlOpen;
+        || powerDialogOpen || ctlOpen || dlOpen;
 }
 
 /* A game is launchable once its configured binary exists. */
@@ -3039,19 +3034,17 @@ static void Debug_EnvHooks(void)
         }
     }
 
-    {   /* Debug: NSO_OPEN_UPDATES=bar focuses the dock's download icon after the intro; 1 opens the Updates screen */
-        static bool updAuto = false;
+    {   /* Debug: NSO_OPEN_UPDATES=bar focuses the dock's Updates icon after the intro (when it shows);
+         * install presses it as soon as an update is found (the install test) */
+        static bool updAuto = false, updAutoInstall = false;
         const char *ou = getenv("NSO_OPEN_UPDATES");
-        if (ou && ou[0] && !updAuto && currentState == SYSTEMS && introFrames >= INTRO_FRAMES) {
+        if (ou && ou[0] && !updAuto && currentState == SYSTEMS && introFrames >= INTRO_FRAMES && MenuBar_Shown(MENU_BAR_DL)) {
             updAuto = true;
             menuBarFocus = MENU_BAR_DL;
-            if (strcmp(ou, "bar") != 0) Upd_Open();
         }
-        /* NSO_OPEN_UPDATES=install: Update and Restart as soon as the update is found (the install test) */
-        static bool updAutoInstall = false;
-        if (ou && !strcmp(ou, "install") && updOpen && !updAutoInstall && updState == UPD_AVAILABLE) {
+        if (ou && !strcmp(ou, "install") && !updAutoInstall && updState == UPD_AVAILABLE) {
             updAutoInstall = true;
-            Update_Install();
+            UpdateAll_Begin();
         }
     }
 
@@ -3103,18 +3096,13 @@ static void HandleSystemsInput(const NavInput *in, bool canNavigate, bool overla
         nsoQuit = true;
         return;
     }
-    if (updOpen) {
-        Upd_Input(IsKeyPressed(KEY_UP) || gpUp, IsKeyPressed(KEY_DOWN) || gpDown,
-                  IsKeyPressed(KEY_A) || gpConfirm, IsKeyPressed(KEY_B) || gpBack);
-        return;
-    }
     if (dlOpen) {
         Downloads_Input(IsKeyPressed(KEY_UP) || gpUp, IsKeyPressed(KEY_DOWN) || gpDown,
                         IsKeyPressed(KEY_LEFT) || gpLeft, IsKeyPressed(KEY_RIGHT) || gpRight,
                         IsKeyPressed(KEY_A) || gpConfirm, IsKeyPressed(KEY_B) || gpBack);
         return;
     }
-    if (HomeCount() == 0 && menuBarFocus < 0) menuBarFocus = 0;   /* nothing installed: the dock has focus */
+    if (HomeCount() == 0 && menuBarFocus < 0) menuBarFocus = MenuBar_First();   /* nothing installed: the dock has focus */
     if (ctlOpen) {
         Ctl_Input(IsKeyPressed(KEY_UP) || gpUp, IsKeyPressed(KEY_DOWN) || gpDown,
                   IsKeyPressed(KEY_LEFT) || gpLeft, IsKeyPressed(KEY_RIGHT) || gpRight,
@@ -3147,16 +3135,16 @@ static void HandleSystemsInput(const NavInput *in, bool canNavigate, bool overla
     }
     if (canNavigate && menuBarFocus >= 0) {
         if ((IsKeyPressed(KEY_LEFT) || gpLeft) && menuBarFocus > 0) {
-            menuBarFocus--;
+            menuBarFocus = MenuBar_Step(menuBarFocus, -1);
             Sfx_Play(SFX_NAVIGATE);
         }
         if ((IsKeyPressed(KEY_RIGHT) || gpRight) && menuBarFocus < MENU_BAR_ICON_COUNT - 1) {
-            menuBarFocus++;
+            menuBarFocus = MenuBar_Step(menuBarFocus, 1);
             Sfx_Play(SFX_NAVIGATE);
         }
     }
     if (canNavigate && (IsKeyPressed(KEY_DOWN) || gpDown) && menuBarFocus < 0) {
-        menuBarFocus = 0;
+        menuBarFocus = MenuBar_First();
         Sfx_Play(SFX_NAVIGATE);
     }
     if (canNavigate && (IsKeyPressed(KEY_UP) || gpUp) && menuBarFocus >= 0 && HomeCount() > 0) {
@@ -3168,7 +3156,7 @@ static void HandleSystemsInput(const NavInput *in, bool canNavigate, bool overla
         bool ok = IsKeyPressed(KEY_A) || gpConfirm;
         bool okBar = ok;
         if (menuBarFocus == MENU_BAR_DL && okBar) {
-            Upd_Open();   /* the Updates screen (upd_ui.h) */
+            UpdateAll_Begin();   /* updates everything installed (downloads_ui.h) */
             Sfx_Play(SFX_CLICK);
         } else if (menuBarFocus == MENU_BAR_GET && okBar) {
             Downloads_Open();   /* the Downloads screen (downloads_ui.h) */
@@ -4027,6 +4015,9 @@ int main(int argc, char **argv) {
         }
 
         Update_Poll();
+        UpdateAll_Poll();
+        UpdateAll_Finish();
+        if (menuBarFocus == MENU_BAR_DL && !MenuBar_Shown(MENU_BAR_DL)) menuBarFocus = MenuBar_First();
         Details_Update(dt);
         Status_Update(dt);
         {   /* move-mode look: linear, picom default rates (see Details) */

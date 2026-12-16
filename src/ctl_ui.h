@@ -116,7 +116,7 @@ static void Ctl_WordsInit(void) {
     static bool done;
     if (done) return;
     done = true;
-    for (int s = 0; s < SYSTEM_COUNT; s++) {
+    for (int s = 0; s < systemCount; s++) {
         const PlatformEntry *p = systems[s].platform;
         int t = Ctrl_TypeParse(p->id);
         const char *pl = Scrape_Playlist(p->id), *dash = pl ? strstr(pl, " - ") : NULL;
@@ -1069,13 +1069,13 @@ static void Ctl_DrawGeneric(Rectangle a, Color c, Color bg) {
     StatusDrawCp(menuBarFont, MENU_BAR_CONTROLLERS, a.x + (a.width - m.x) * 0.5f, a.y + a.height * 0.5f, size, c);
 }
 
-/* The drawing of a pad's type: assets/images/ui/pad-<type>.png (the dock's art), else the generic glyph. */
+/* The drawing of a pad's type: assets/ui/pad-<type>.png (the dock's art), else the generic glyph. */
 static Texture2D ctlTypeTex[CTRL_TYPE_COUNT];
 static bool ctlTypeTried[CTRL_TYPE_COUNT];
 
 static void Ctl_TypeTexLoad(int type) {
     if (type <= CTRL_TYPE_GENERIC || type >= CTRL_TYPE_COUNT || ctlTypeTried[type]) return;
-    const char *path = GetDataPath(TextFormat("assets/images/ui/pad-%s.png", ctrlTypeKey[type]));
+    const char *path = GetDataPath(TextFormat("assets/ui/pad-%s.png", ctrlTypeKey[type]));
     ctlTypeTried[type] = true;
     if (FileExists(path)) {
         ctlTypeTex[type] = LoadTexture(path);
@@ -1181,12 +1181,6 @@ static void Ctl_DrawRowText(Font f, Rectangle r, const char *s, const char *righ
         DrawTextEx(f, right, (Vector2){ r.x + r.width - 36.0f * k - rm.x, r.y + (r.height - rm.y) * 0.5f },
                    fs * 0.85f, 0.0f, sel ? MENU_BAR_LABEL_COL : MENU_BAR_ICON_COL);
     }
-}
-
-/* A row with its selection under it, in place (the Updates screen). */
-static void Ctl_DrawRow(Font f, Rectangle r, const char *s, const char *right, bool sel, float k) {
-    if (sel) Ctl_DrawSelect(r, k);
-    Ctl_DrawRowText(f, r, s, right, sel, k);
 }
 
 /* Small arrows when rows are hidden above / below the list. */

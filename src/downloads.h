@@ -31,6 +31,10 @@ DlGameState Dl_GameState(const PortAsset *a, const char *root);
 bool Dl_CopyTree(const char *src, const char *dst, bool keep, int *copied);
 /* The folder holds something besides .git (a clone of an empty repository holds only .git). */
 bool Dl_HasFiles(const char *dir);
+/* An update of an installed system: copies src into dst like Dl_CopyTree (keep false, files
+ * replaced), but leaves the user's own folders alone: roms/, config/ and saves/ at any depth
+ * (ROMs, settings, suspend points). */
+bool Dl_CopyUpdate(const char *src, const char *dst);
 
 #endif /* NSO_DOWNLOADS_H */
 
@@ -87,7 +91,7 @@ static bool Dl_CopyFile(const char *s, const char *t, mode_t mode)
     return ok;
 }
 
-bool Dl_CopyTree(const char *src, const char *dst, bool keep, int *copied)
+static bool Dl_CopyTreeMode(const char *src, const char *dst, bool keep, int *copied, bool update)
 {
     DIR *d;
     struct dirent *de;
@@ -100,10 +104,12 @@ bool Dl_CopyTree(const char *src, const char *dst, bool keep, int *copied)
         struct stat st, ts;
         if (!strcmp(de->d_name, ".") || !strcmp(de->d_name, "..")) continue;
         if (!strcmp(de->d_name, ".git") || !strcmp(de->d_name, "build")) continue;
+        if (update && (!strcmp(de->d_name, "roms") || !strcmp(de->d_name, "config")
+                       || !strcmp(de->d_name, "saves"))) continue;   /* the user's own files */
         if (snprintf(s, sizeof(s), "%s/%s", src, de->d_name) >= (int)sizeof(s)
             || snprintf(t, sizeof(t), "%s/%s", dst, de->d_name) >= (int)sizeof(t)) { ok = false; break; }
         if (stat(s, &st) != 0) { ok = false; break; }
-        if (S_ISDIR(st.st_mode)) ok = Dl_CopyTree(s, t, keep, copied);
+        if (S_ISDIR(st.st_mode)) ok = Dl_CopyTreeMode(s, t, keep, copied, update);
         else if (S_ISREG(st.st_mode)) {
             if (keep && lstat(t, &ts) == 0) continue;   /* already there: left alone */
             ok = Dl_CopyFile(s, t, st.st_mode);
@@ -112,6 +118,16 @@ bool Dl_CopyTree(const char *src, const char *dst, bool keep, int *copied)
     }
     closedir(d);
     return ok;
+}
+
+bool Dl_CopyTree(const char *src, const char *dst, bool keep, int *copied)
+{
+    return Dl_CopyTreeMode(src, dst, keep, copied, false);
+}
+
+bool Dl_CopyUpdate(const char *src, const char *dst)
+{
+    return Dl_CopyTreeMode(src, dst, false, NULL, true);
 }
 
 bool Dl_HasFiles(const char *dir)

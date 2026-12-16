@@ -271,11 +271,12 @@ static void *Pg_Worker(void *arg)
     return NULL;
 }
 
-static void PortGet_Start(const PortAsset *a)
+/* rebuild: an update, which builds an installed port again from its repository's current source. */
+static void PortGet_StartEx(const PortAsset *a, bool rebuild)
 {
 #ifndef _WIN32
     int i = PortGet_Index(a);
-    if (i < 0 || i >= PG_MAX || pgState[i] == PG_BUSY || PortGet_Ready(a)) return;
+    if (i < 0 || i >= PG_MAX || pgState[i] == PG_BUSY || (!rebuild && PortGet_Ready(a))) return;
     pgJob[i].index = i;
     pgJob[i].result = PG_FAIL;
     atomic_store(&pgJob[i].finished, false);
@@ -285,9 +286,11 @@ static void PortGet_Start(const PortAsset *a)
     pgState[i] = PG_BUSY;
     if (pthread_create(&pgJob[i].th, NULL, Pg_Worker, &pgJob[i]) != 0) pgState[i] = PG_FAIL;
 #else
-    (void)a;
+    (void)a; (void)rebuild;
 #endif
 }
+
+static void PortGet_Start(const PortAsset *a) { PortGet_StartEx(a, false); }
 
 static void PortGet_Poll(void)
 {

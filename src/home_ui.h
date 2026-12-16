@@ -71,7 +71,6 @@ static void Home_DismissOverlays(void)
     mosaicExitPhase = MOSAIC_EXIT_NONE;
     powerDialogOpen = false;
     if (ctlOpen) Ctl_Close();
-    if (updOpen) Upd_Close();
     if (dlOpen) Downloads_Close();
     if (currentState == MOSAIC) InfoBar_Request(INFO_BAR_MOSAIC);
 }
@@ -289,7 +288,6 @@ static void Home_GoToMainMenu(void)
     menuBarFocus = -1;
     powerDialogOpen = false;
     if (ctlOpen) Ctl_Close();
-    if (updOpen) Upd_Close();
     if (dlOpen) Downloads_Close();
     introOpacity = 0.0f;
     introFrames = INTRO_FRAMES;
