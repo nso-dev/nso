@@ -138,6 +138,12 @@ static void GameEnter_StartGame(void)
     if (live.parked) Live_CloseHidden();
     if (launched->embeddedModule) {
         if (StartEmbeddedGame(launched)) {
+            if (GameIsNesModule(launched)) {   /* its own No Hardware Limits over the system's (sidebar_ui.h) */
+                char slug[128], cfg[2112];
+                Lang_ConfigPath(cfg, sizeof(cfg));
+                Embed_SetNoLimits(cfg, TextFormat("nes.game.%s.nolimits", GameSlug(launched, slug, sizeof(slug))),
+                                  sysSettings[currentSystem].noLimits);
+            }
             currentState = EMBED;
             FrontendArts_Unload(launchingGameIdx);
         } else {

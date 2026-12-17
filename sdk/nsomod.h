@@ -196,6 +196,12 @@ typedef void (*nsomod_input_pads_fn)(const NsomodInput *pads, int count);
 #define NSOMOD_FRAME_DT_ENTRY "nsomod_frame_dt"
 typedef void (*nsomod_frame_dt_fn)(double seconds);
 
+/* Optional (NES ports): NSO's "No Hardware Limits" option (systems/nes/runtime/nes_limits.h). on: every sprite of a
+ * line drawn, no lag frames, no DMC pops; off, also when never called: the console exactly. NSO calls it after
+ * init() and whenever the player changes the option; it holds across shutdown() and init(). */
+#define NSOMOD_NO_LIMITS_ENTRY "nsomod_no_limits"
+typedef void (*nsomod_no_limits_fn)(bool on);
+
 /* Optional, test only (tools/oracle.c; NSO never calls it): the console state after the last frame(),
  * so the port can be compared with a reference emulator frame by frame. A field is 0/NULL when the
  * port has no such state. */

@@ -33,6 +33,7 @@ typedef struct {
     bool scanlines;   /* NES/SNES: scanlines at 90% opacity */
     bool crtgeom;     /* "CRT Effect" (shaders/crtgeom.glsl), off by default */
     int scale;        /* NES: Integer Scaling ("nes.scale": 0 off, 1 Original, 2 2x, 4 4x; NsoScaleParse) */
+    bool noLimits;    /* NES: "No Hardware Limits" ("nes.nolimits"), off by default; a game's own switch wins */
 } SysSettings;
 static const char *const SCREEN_MODE_KEYS[3] = { "4:3", "pixel", "crt" };
 static SysSettings sysSettings[MAX_SYSTEMS];
@@ -48,7 +49,7 @@ static void SysSettings_LoadAll(void) {
         const char *id = systems[i].platform->id;
         char key[64];
         /* defaults: NA, rumble on, controls shown, Pixel Perfect + Scanlines on */
-        SysSettings s = { 0, true, true, 1, true, true, false, 0 };
+        SysSettings s = { 0, true, true, 1, true, true, false, 0, false };
         snprintf(key, sizeof(key), "%s.versions", id);
         if (Cfg_Get(text, key, v, sizeof(v))) s.versions = strcmp(v, "na_eu") == 0 ? 1 : 0;
         snprintf(key, sizeof(key), "%s.rumble", id);
@@ -66,6 +67,7 @@ static void SysSettings_LoadAll(void) {
         snprintf(key, sizeof(key), "%s.crtgeom", id);
         if (Cfg_Get(text, key, v, sizeof(v))) s.crtgeom = strcmp(v, "1") == 0;
         if (strcmp(id, "nes") == 0 && Cfg_Get(text, "nes.scale", v, sizeof(v))) s.scale = NsoScaleParse(v);
+        if (strcmp(id, "nes") == 0 && Cfg_Get(text, "nes.nolimits", v, sizeof(v))) s.noLimits = Cfg_FlagParse(v);
         sysSettings[i] = s;
     }
     if (retroReset) {
@@ -101,6 +103,7 @@ static void SysSettings_Save(int sys) {
     snprintf(key, sizeof(key), "%s.crtgeom", id);
     ok &= Cfg_SaveKey(cfg, key, s->crtgeom ? "1" : "0");
     if (strcmp(id, "nes") == 0) ok &= Cfg_SaveKey(cfg, "nes.scale", TextFormat("%d", s->scale));
+    if (strcmp(id, "nes") == 0) ok &= Cfg_SaveKey(cfg, "nes.nolimits", s->noLimits ? "1" : "0");
     if (!ok) fprintf(stderr, "NSO: cannot save %s\n", cfg);
 }
 
@@ -363,7 +366,8 @@ static void DrawFitText(Font font, const char *text, Vector2 at, float size, flo
 /* ---- NES / SNES Settings panel: "Game Screen" with two independent toggles
  * (Pixel Perfect and Scanlines), a preview of the current combination, then
  * "Control Display". N64 keeps SidebarPanel_Draw as is. ---- */
-enum { SB_RETRO_PIXEL = 0, SB_RETRO_SCANLINES = 1, SB_RETRO_CRTGEOM = 2, SB_RETRO_SCALE = SB_SET_COUNT };
+enum { SB_RETRO_PIXEL = 0, SB_RETRO_SCANLINES = 1, SB_RETRO_CRTGEOM = 2, SB_RETRO_SCALE = SB_SET_COUNT,
+       SB_RETRO_LIMITS };
 static bool SysIsRetro(int sys) {
     return SysIdIsRetro(systems[sys].platform->id);
 }
@@ -378,6 +382,7 @@ static int SetRows(int out[8]) {
         out[n++] = SB_RETRO_SCANLINES;
         if (SysIsNes(currentSystem)) out[n++] = SB_RETRO_SCALE;
         out[n++] = SB_RETRO_CRTGEOM;
+        if (SysIsNes(currentSystem)) out[n++] = SB_RETRO_LIMITS;
         out[n++] = SB_SET_CONTROLS;
     } else {
         for (int r = SB_SET_VER_NA; r <= SB_SET_CRTGEOM; r++) out[n++] = r;
@@ -541,9 +546,9 @@ static void SidebarPanelRetro_Draw(Font font, Color red) {
     float hx = sw * 0.446f, bx = sw * 0.481f;
     float th = fmaxf(2.0f, sh * 0.0028f);
     float hsize = (float)font.baseSize * 0.85f;
-    /* NES (6 rows) is the tallest: tighter gaps. SNES / Mega Drive spread the same rhythm a little. */
-    const float secGap = nes ? 0.056f : 0.076f;    /* previous row bottom -> next heading centre */
-    const float headGap = nes ? 0.044f : 0.062f;   /* heading centre -> next row top */
+    /* NES (7 rows) is the tallest: tighter gaps. SNES / Mega Drive spread the same rhythm a little. */
+    const float secGap = nes ? 0.042f : 0.076f;    /* previous row bottom -> next heading centre */
+    const float headGap = nes ? 0.034f : 0.062f;   /* heading centre -> next row top */
 
     DrawFitText(font, T(S_SET_SCREEN), (Vector2){ hx, sh * 0.084f }, hsize, sw - hx, WHITE);
 
@@ -556,11 +561,14 @@ static void SidebarPanelRetro_Draw(Font font, Color red) {
     Rectangle thumb = { frame.x + th, frame.y + th, fw - 2.0f * th, ch - 2.0f * th };
     DrawRetroThumb(thumb, snes, st->scanlines, SysIsNes(currentSystem) || snes);
 
-    /* Game Screen rows: NES adds Integer Scaling under Scanlines, a value instead of a checkbox */
-    const int nRows = nes ? 4 : 3;
-    const int ids[4] = { SB_RETRO_PIXEL, SB_RETRO_SCANLINES, nes ? SB_RETRO_SCALE : SB_RETRO_CRTGEOM, SB_RETRO_CRTGEOM };
-    const StrId labels[4] = { S_SET_PIXEL, S_SET_SCANLINES, nes ? S_SET_SCALE : S_SET_CRTGEOM, S_SET_CRTGEOM };
-    const bool on[4] = { st->pixel, st->scanlines, nes ? false : st->crtgeom, st->crtgeom };
+    /* Game Screen rows: NES adds Integer Scaling under Scanlines (a value instead of a checkbox) and No Hardware
+     * Limits last */
+    const int nRows = nes ? 5 : 3;
+    const int ids[5] = { SB_RETRO_PIXEL, SB_RETRO_SCANLINES, nes ? SB_RETRO_SCALE : SB_RETRO_CRTGEOM, SB_RETRO_CRTGEOM,
+                         SB_RETRO_LIMITS };
+    const StrId labels[5] = { S_SET_PIXEL, S_SET_SCANLINES, nes ? S_SET_SCALE : S_SET_CRTGEOM, S_SET_CRTGEOM,
+                              S_SET_NOLIMITS };
+    const bool on[5] = { st->pixel, st->scanlines, nes ? false : st->crtgeom, st->crtgeom, st->noLimits };
     float top = 0.265f;   /* top of the first row */
     for (int k = 0; k < nRows; k++, top += SB_ROW_STEP)
         SidebarRetroRow_Draw(font, red, sh * (top + SB_ROW_H * 0.5f), ids[k], labels[k], on[k]);

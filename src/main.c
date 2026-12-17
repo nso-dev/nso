@@ -2494,6 +2494,7 @@ static void Sidebar_HandleInput(bool gpUp, bool gpDown, bool gpLeft, bool gpRigh
                 return;
             }
             if (sidebar.setRow == SB_RETRO_SCALE) st->scale = NsoScaleNext(st->scale);
+            else if (sidebar.setRow == SB_RETRO_LIMITS) st->noLimits = !st->noLimits;
             else if (SysIsRetro(currentSystem) && sidebar.setRow == SB_RETRO_PIXEL) st->pixel = !st->pixel;
             else if (SysIsRetro(currentSystem) && sidebar.setRow == SB_RETRO_SCANLINES) st->scanlines = !st->scanlines;
             else if (SysIsRetro(currentSystem) && sidebar.setRow == SB_RETRO_CRTGEOM) {
@@ -3370,7 +3371,7 @@ static void DrawScreen(Font font, Color Mosaicbg, bool gridHold, bool gameOwnsSc
         DrawEnterTransition();
     } else if (currentState == EMBED) {
         const char *const text[EMBED_TXT_COUNT] = { T(S_EMB_CONTINUE), T(S_EMB_LOAD), T(S_EMB_SAVE),
-            T(S_EMB_RESTART), T(S_EMB_CRT), T(Embed_PortsetTitle()), T(S_PC_ENTRY), T(S_EMB_QUIT), T(S_EMB_CLOSE), T(S_EMB_SLOT), T(S_EMB_NODATA), T(S_EMB_DATE),
+            T(S_EMB_RESTART), T(S_EMB_CRT), T(Embed_PortsetTitle()), T(S_PC_ENTRY), T(S_SET_NOLIMITS), T(S_EMB_QUIT), T(S_EMB_CLOSE), T(S_EMB_SLOT), T(S_EMB_NODATA), T(S_EMB_DATE),
             T(S_EMB_LOADING),
             T(S_CRT_GAMMA), T(S_CRT_MGAMMA), T(S_CRT_OVERSCAN), T(S_CRT_SAT), T(S_CRT_CURV), T(S_CRT_DIST),
             T(S_CRT_ANGLE), T(S_CRT_ASPECT), T(S_CRT_CORNER), T(S_CRT_CSMOOTH), T(S_CRT_HALATION),

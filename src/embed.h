@@ -33,7 +33,7 @@ enum { EMBED_SCREEN_43 = 0, EMBED_SCREEN_PIXEL = 1, EMBED_SCREEN_CRT = 2 };
 /* crtgeom: shaders/crtgeom.glsl; scale: NES Integer Scaling, 0 = off (pixel decides), 1 = Original, 2 = 2x, 4 = 4x */
 typedef struct { bool pixel; bool scanlines; bool fill43; bool crtgeom; int scale; } EmbedScreen;
 enum { EMBED_MENU_CONTINUE = 0, EMBED_MENU_LOAD, EMBED_MENU_SAVE, EMBED_MENU_RESTART, EMBED_MENU_CRT,
-       EMBED_MENU_PORTSET, EMBED_MENU_PAD, EMBED_MENU_QUIT, EMBED_MENU_CLOSE, EMBED_MENU_COUNT };
+       EMBED_MENU_PORTSET, EMBED_MENU_PAD, EMBED_MENU_LIMITS, EMBED_MENU_QUIT, EMBED_MENU_CLOSE, EMBED_MENU_COUNT };
 /* Embed_Draw texts: the items, then the slot label ("%d"), empty slot, date (strftime), loading, and the
  * CRT Effect sub-screen's twelve slider labels (crtparams.h order), its reset row, and the switch's On / Off
  * values and "next launch" note. */
@@ -375,6 +375,10 @@ bool Embed_PadOpen(void);
 void Embed_PadDone(void);
 /* The port-settings menu row's StrId ("Starship settings", "SpaghettiKart settings"). */
 int Embed_PortsetTitle(void);
+/* NES "No Hardware Limits" (sdk/nsomod.h nsomod_no_limits), after Embed_Start: the game's own on / off at key in
+ * the config file cfgPath (unset: sysOn, the system's toggle) goes to the module, and the Suspend Menu gets its
+ * switch. A module without the export: nothing. */
+void Embed_SetNoLimits(const char *cfgPath, const char *key, bool sysOn);
 void Embed_Stop(void);
 /* Full teardown: Embed_Stop plus discarding a keep_loaded module (switch game / quit NSO). */
 void Embed_Unload(void);
@@ -520,6 +524,7 @@ void Embed_SetPadItem(bool on) { (void)on; }
 bool Embed_PadOpen(void) { return false; }
 void Embed_PadDone(void) {}
 int Embed_PortsetTitle(void) { return S_EMB_PORTSET; }
+void Embed_SetNoLimits(const char *cfgPath, const char *key, bool sysOn) { (void)cfgPath; (void)key; (void)sysOn; }
 void Embed_Stop(void) {}
 void Embed_Unload(void) {}
 bool Embed_IsActive(void) { return false; }
@@ -592,6 +597,10 @@ static struct {
     bool moduleInitialized;
     const NsomodApi *api;
     nsomod_rumble_fn rumble;               /* optional (nsomod.h) */
+    nsomod_no_limits_fn noLimitsFn;        /* optional: the NES ports' "No Hardware Limits" */
+    signed char noLimitsGame;              /* the game's own switch: -1 unset (the system's), 0 off, 1 on */
+    bool noLimitsSys;
+    char noLimitsCfg[2112], noLimitsKey[160];
     const NsomodSnapshot *snap;            /* optional: the rewind history below (rewind.h local mode) */
     uint8_t *ring;                         /* EMBED_RW_FRAMES snapshots, by frame number */
     uint32_t rwFrame;                      /* the frame on display, as rewind.h counts it */
@@ -870,6 +879,7 @@ static void Embed_BindPort(void)
     embed.frameDt = embed.so ? (nsomod_frame_dt_fn)dlsym(embed.so, NSOMOD_FRAME_DT_ENTRY) : NULL;
     embed.raylibVersion = embed.so ? (nsomod_raylib_version_fn)dlsym(embed.so, NSOMOD_RAYLIB_VERSION_ENTRY) : NULL;
     embed.gameFps = embed.so ? (nsomod_game_fps_fn)dlsym(embed.so, NSOMOD_GAME_FPS_ENTRY) : NULL;
+    embed.noLimitsFn = embed.so ? (nsomod_no_limits_fn)dlsym(embed.so, NSOMOD_NO_LIMITS_ENTRY) : NULL;
     Portset_SetGameFps(embed.gameFps != NULL);   /* the HUD toggle is only offered when this exists */
     /* a GPU-drawn port is placed by the window rules too (docs/PORT_CONTRACT.md 3) */
     embed.fillWindow = (embed.hostSize != NULL || embed.frameTexture != NULL);
@@ -1389,6 +1399,21 @@ static void Embed_PumpAudio(void)
 
 /* Reset Game: a fresh copy of the module, so no static of the port survives
  * (smw cannot reset itself without a ROM). */
+static bool Embed_NoLimitsOn(void) { return CrtEffect_Resolve(embed.noLimitsGame, embed.noLimitsSys); }
+static void Embed_SendNoLimits(void)
+{
+    if (embed.noLimitsFn && embed.noLimitsKey[0]) embed.noLimitsFn(Embed_NoLimitsOn());
+}
+
+void Embed_SetNoLimits(const char *cfgPath, const char *key, bool sysOn)
+{
+    snprintf(embed.noLimitsCfg, sizeof(embed.noLimitsCfg), "%s", cfgPath ? cfgPath : "");
+    snprintf(embed.noLimitsKey, sizeof(embed.noLimitsKey), "%s", key ? key : "");
+    embed.noLimitsSys = sysOn;
+    embed.noLimitsGame = (signed char)CrtEffect_Load(embed.noLimitsCfg, embed.noLimitsKey);
+    Embed_SendNoLimits();
+}
+
 static bool Embed_Reload(void)
 {
     if (!embed.so || !embed.api || !embed.moduleInitialized) return false;
@@ -1400,6 +1425,7 @@ static bool Embed_Reload(void)
         if (!embed.api->init(&embed.cfg)) return false;
         embed.moduleInitialized = true;
         Embed_PortsetSyncWideNow();   /* the port's widescreen switch follows its aspect setting */
+        Embed_SendNoLimits();
         embed.pendN = 0;
         embed.last = NULL;
         Embed_RewindClear();
@@ -1438,6 +1464,7 @@ static bool Embed_Reload(void)
     if (!api->init(&embed.cfg)) return false;
     embed.moduleInitialized = true;
     Embed_PortsetSyncWideNow();   /* the port's widescreen switch follows its aspect setting */
+    Embed_SendNoLimits();
     embed.pendN = 0;
     embed.last = NULL;   /* the old copy's buffer */
     Embed_RewindClear();
@@ -2098,6 +2125,7 @@ static bool Embed_MenuItemAvailable(int item)
     if (item == EMBED_MENU_CRT) return crtSession.active;   /* the game can run CRT Effect (on or off: the switch is inside) */
     if (item == EMBED_MENU_PORTSET) return embed.cvar && Portset_TableForPath(embed.data);
     if (item == EMBED_MENU_PAD) return embed.padItem;
+    if (item == EMBED_MENU_LIMITS) return embed.noLimitsFn && embed.noLimitsKey[0];
     if (item != EMBED_MENU_LOAD && item != EMBED_MENU_SAVE) return true;
     if (!embed.external) return embed.stateDir[0] != 0;   /* no suspend points (no state_save): no Load / Save */
     return embed.externalSlots;
@@ -2662,6 +2690,12 @@ static bool Embed_MenuInput(float dt, bool gp, bool toggle)
     } else if (embed.menuSel == EMBED_MENU_PAD && (ok || right)) {
         embed.padOpen = true;
         Sfx_Play(SFX_MENU_ENTER);
+    } else if (embed.menuSel == EMBED_MENU_LIMITS && ok) {   /* the game's own switch, saved and live at once */
+        embed.noLimitsGame = Embed_NoLimitsOn() ? 0 : 1;
+        if (!CrtEffect_Save(embed.noLimitsCfg, embed.noLimitsKey, embed.noLimitsGame))
+            fprintf(stderr, "NSO: cannot save %s\n", embed.noLimitsKey);
+        Embed_SendNoLimits();
+        Sfx_Play(SFX_CLICK);
     } else if (slots && Embed_MenuItemAvailable(embed.menuSel) && (ok || right)) {
         if (embed.stateDir[0]) { embed.slotsFocus = true; embed.slotSel = 0; Sfx_Play(SFX_MENU_ENTER); }
     } else if (ok) {
@@ -3129,8 +3163,10 @@ void Embed_Draw(Font font, EmbedScreen screen, const char *const text[EMBED_TXT_
             DrawRectangleRec((Rectangle){ bx, cy - roundf(36.0f * k), divX - bx, roundf(72.0f * k) },
                              Fade(dimSel ? (Color){ 192, 191, 200, 255 } : panel, aMain));
         }
-        Vector2 m = MeasureTextEx(font, text[i], fs, 0.0f);
-        DrawTextEx(font, text[i], (Vector2){ roundf(889.0f * k) + ox - m.x, roundf(cy - m.y * 0.5f) },
+        const char *label = i != EMBED_MENU_LIMITS ? text[i]   /* the switch shows its state */
+            : TextFormat("%s: %s", text[i], text[Embed_NoLimitsOn() ? EMBED_TXT_CRT_ON : EMBED_TXT_CRT_OFF]);
+        Vector2 m = MeasureTextEx(font, label, fs, 0.0f);
+        DrawTextEx(font, label, (Vector2){ roundf(889.0f * k) + ox - m.x, roundf(cy - m.y * 0.5f) },
                    fs, 0.0f, Fade(!sel ? WHITE : dimSel ? BLACK : selInk, aMain));
     }
     if (embed.stateDir[0] && (!embed.external || embed.externalSlots) && aMain > 0.0f
