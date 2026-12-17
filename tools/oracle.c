@@ -614,12 +614,115 @@ static int run(int argc, char **argv)
     return pass ? 0 : 1;
 }
 
+/* ---- audio continuity (port only, no Mesen) ---- */
+/* each frame's samples (after the first, which sets the start latency) against the rate: 48000 Hz over a frame
+   of 89341.5/3 (rendering on) to 89342/3 (rendering off) CPU cycles of 1789772.7 Hz; the step
+   across each frame boundary against the largest step inside the two frames around it, and clipped samples */
+static int audio_check(int argc, char **argv)
+{
+    const char *module = argv[0], *input = argv[1], *work = "/tmp/nso/oracle/work";
+    int frames = 0;
+    bool no_limits = false;
+    for (int i = 2; i < argc; i++) {
+        if (!strcmp(argv[i], "--no-limits")) { no_limits = true; continue; }
+        const char *v = i + 1 < argc ? argv[i + 1] : NULL;
+        if (!v) die("missing value for %s", argv[i]);
+        if (!strcmp(argv[i], "--work")) work = v;
+        else if (!strcmp(argv[i], "--frames")) frames = atoi(v);
+        else die("unknown option %s", argv[i]);
+        i++;
+    }
+    Input in;
+    if (!load_input(input, &in)) die("no input frames in %s", input);
+    if (frames <= 0 || frames > in.n) frames = in.n;
+    if (mkdir(work, 0755) != 0 && errno != EEXIST) die("cannot create %s", work);
+    Port port = { 0 };
+    port_open(&port, module, work);
+    if (!port.api->audio_pull) die("%s: no audio_pull", module);
+    nsomod_no_limits_fn set_limits = (nsomod_no_limits_fn)dlsym(port.so, NSOMOD_NO_LIMITS_ENTRY);
+    if (no_limits && !set_limits) die("%s: no nsomod_no_limits export", module);
+    OraApuRegs regs = { 0 };
+    port_start(&port, &regs);
+    if (set_limits) set_limits(no_limits);
+    /* NES ports resample 1789772.7 Hz to 48000 Hz with a polyphase FIR whose input/output ratio is the first
+       fraction within 0.004% of the exact one (as in Mednafen), so the expected count follows that ratio */
+    const double exact_ratio = 1789772.72727272 / 48000.0;
+    double findo = 0.0;
+    unsigned phases = 0u;
+    double ratio;
+    do
+    {
+        ++phases;
+        findo += exact_ratio;
+        ratio = (double)(long)(0.5 + findo) / phases;
+    } while (phases < 64u && (ratio > exact_ratio ? ratio / exact_ratio - 1.0 : 1.0 - ratio / exact_ratio) > 0.00004);
+    const double per_frame = (89341.5 / 3.0) / ratio;
+    const double per_frame_max = (89342.0 / 3.0) / ratio;
+    static int16_t buf[2][16384];
+    size_t prev_n = 0;
+    int max_inside = 0, rate_frames = 0, jumps = 0, clipped = 0;
+    int *bound = calloc((size_t)frames, sizeof(*bound));
+    if (!bound) die("out of memory%s", "");
+    long total = 0, worst_drift = 0, start = 0;
+    printf("%s audio, %d frames of %s, no_limits %s\n", module, frames, input, no_limits ? "on" : "off");
+    for (int f = 0; f < frames; f++) {
+        int16_t *cur = buf[f & 1], *last = buf[(f + 1) & 1];
+        NsomodInput pads[2] = { pad_input(in.p1[f]), pad_input(in.p2[f]) };
+        if (port.pads) port.pads(pads, 2);
+        (void)port.api->frame(&pads[0]);
+        size_t n = 0, got;
+        while (n < 16384 && (got = port.api->audio_pull(cur + n, 16384 - n)) > 0) n += got;
+        int step = 0;
+        for (size_t i = 0; i < n; i++) {
+            if (cur[i] == INT16_MAX || cur[i] == INT16_MIN) clipped++;
+            if (i > 0 && abs(cur[i] - cur[i - 1]) > step) step = abs(cur[i] - cur[i - 1]);
+        }
+        total += (long)n;
+        /* the first frame sets the resampler's start latency; after it the count keeps to the rate */
+        long drift = total - (long)((f + 1) * per_frame + 0.5);
+        if (f == 0) start = drift;
+        drift -= start;
+        /* inside the band between the two frame lengths there is no drift */
+        const long band = (long)(f * (per_frame_max - per_frame) + 0.5);
+        if (drift > 0) drift = drift > band ? drift - band : 0;
+        if (labs(drift) > labs(worst_drift)) worst_drift = drift;
+        bool rate_bad =
+            f > 0 && ((double)n < per_frame - 1.0 || (double)n > per_frame_max + 1.0 || labs(drift) > 2);
+        if (rate_bad) {
+            if (rate_frames < 10) printf("  frame %d: %zu samples (drift %ld)\n", f, n, drift);
+            rate_frames++;
+        }
+        if (step > max_inside) max_inside = step;
+        if (f > 0 && n > 0 && prev_n > 0) bound[f] = abs(cur[0] - last[prev_n - 1]);
+        prev_n = n;
+    }
+    /* the APU keeps running across frames, so a boundary step is a pop only when it is steeper than any step the
+       band-limited stream makes inside a frame (note-ons at NMI time make large but ordinary steps) */
+    for (int f = 1; f < frames; f++) {
+        if (bound[f] <= max_inside) continue;
+        if (jumps < 10) printf("  frame %d: boundary step %d\n", f, bound[f]);
+        jumps++;
+    }
+    free(bound);
+    port.api->shutdown();
+    printf("summary: %ld samples (expected %.0f), start latency %ld, worst drift after it %ld\n", total,
+           frames * per_frame, -start, worst_drift);
+    printf("  rate: %d frame(s) off the rate (dropped or duplicated samples)\n", rate_frames);
+    printf("  boundary discontinuities: %d (steeper than the largest step inside a frame, %d), clipped samples: %d\n",
+           jumps, max_inside, clipped);
+    bool pass = !rate_frames && !jumps && !clipped;
+    printf("%s\n", pass ? "PASS: continuous audio" : "FAIL");
+    return pass ? 0 : 1;
+}
+
 int main(int argc, char **argv)
 {
     if (argc == 4 && !strcmp(argv[1], "fm2")) return fm2_convert(argv[2], argv[3]);
     if (argc >= 5 && !strcmp(argv[1], "run")) return run(argc - 2, argv + 2);
+    if (argc >= 4 && !strcmp(argv[1], "audio")) return audio_check(argc - 2, argv + 2);
     fprintf(stderr, "usage: %s fm2 IN.fm2 OUT.inp\n"
                     "       %s run MODULE.so ROM.nes INPUT.inp [--mesen PATH] [--work DIR] [--frames N]\n"
-                    "                  [--offset auto|N] [--ignore-ram A-B[,A-B...]] [--detail FRAME]\n", argv[0], argv[0]);
+                    "                  [--offset auto|N] [--ignore-ram A-B[,A-B...]] [--detail FRAME]\n"
+                    "       %s audio MODULE.so INPUT.inp [--work DIR] [--frames N] [--no-limits]\n", argv[0], argv[0], argv[0]);
     return 2;
 }
