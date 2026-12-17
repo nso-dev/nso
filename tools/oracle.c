@@ -308,7 +308,7 @@ static void run_mesen(const char *mesen, const char *rom, const char *work, cons
         setenv("HOME", home, 1);
         unsetenv("DISPLAY");      /* --testrunner is headless; never reach a real display */
         unsetenv("WAYLAND_DISPLAY");
-        execl(mesen, mesen, "--testrunner", rom, script, (char *)NULL);
+        execl(mesen, mesen, "--testrunner", "--timeout=86400", rom, script, (char *)NULL);   /* default 100 s */
         _exit(127);
     }
     int status = 0;
