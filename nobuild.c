@@ -559,7 +559,8 @@ static const struct Test test_list[] = {
     {"src/ctrl_test.c", "tests/ctrl_test", NULL}, {"src/dbus_test.c", "tests/dbus_test", "-pthread"},
     {"src/bluez_test.c", "tests/bluez_test", "-pthread"}, {"src/jspad_test.c", "tests/jspad_test", NULL},
     {"src/portset_test.c", "tests/portset_test", NULL}, {"src/version_test.c", "tests/version_test", NULL},
-    {"src/version_scan_test.c", "tests/version_scan_test", NULL}, {NULL, NULL, NULL}
+    {"src/version_scan_test.c", "tests/version_scan_test", NULL}, {"src/oracle_test.c", "tests/oracle_test", "-lm"},
+    {NULL, NULL, NULL}
 };
 
 /* Builds one test program incrementally, like the NSO objects: rebuild only when the output, its depfile
@@ -671,6 +672,16 @@ static void test_target(void)
     CMD("sh", "-c", "DISPLAY=:1 setsid nohup ./nso >/dev/null 2>&1 </dev/null &");
 }
 
+/* tools/oracle: the test-only Mesen2 comparison tool (tools/oracle.c); never part of nso or a release. */
+static void build_oracle(void)
+{
+    Cstr_Array args = cstr_array_make(cc(), "-std=c23", "-Wall", "-Wextra", "-Werror", "-O2", "-rdynamic",
+                                      "-o", "tools/oracle", "tools/oracle.c", "-ldl", NULL);
+    Cstr_Array inputs = cstr_array_make("tools/oracle.c", "tools/oracle.h", "sdk/nsomod.h", NULL);
+    MKDIRS("objs");
+    run_if_inputs_changed("tools/oracle", "objs/oracle.flags", args, inputs);
+}
+
 static void clean(void)
 {
     RM("objs");
@@ -686,14 +697,14 @@ static void clean(void)
         "tests/covers_test", "tests/coverreveal_test", "tests/status_test", "tests/enteranim_test",
         "tests/rewindanim_test", "tests/hideanim_test", "tests/padmap_test", "tests/ctrl_test", "tests/dbus_test", "tests/bluez_test", "tests/jspad_test", "tests/crtparams_test",
         "tests/portset_test", "tests/version_test", "tests/version_scan_test", "tests/sysstatus_test",
-        "tests/sharedrl_test", "tests/sharedrl_testmod.so", NULL
+        "tests/sharedrl_test", "tests/sharedrl_testmod.so", "tests/oracle_test", "tools/oracle", NULL
     };
     for (size_t i = 0; outputs[i]; ++i) RM(outputs[i]);
 }
 
 static void usage(Cstr program)
 {
-    fprintf(stderr, "Usage: %s [build|release [VERSION]|check|test|clean]\n", program);
+    fprintf(stderr, "Usage: %s [build|release [VERSION]|check|test|oracle|clean]\n", program);
 }
 
 int main(int argc, char **argv)
@@ -713,6 +724,8 @@ int main(int argc, char **argv)
         check();
     } else if (!strcmp(target, "test")) {
         test_target();
+    } else if (!strcmp(target, "oracle")) {
+        build_oracle();
     } else if (!strcmp(target, "clean")) {
         clean();
     } else {

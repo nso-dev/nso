@@ -28,6 +28,7 @@ systems/*/*/imgui.ini
 saves/
 logs/
 config/
+/nso.cfg
 assets/cache/
 
 # User-supplied UI sounds (origin unknown; never commit Nintendo audio)
@@ -88,5 +89,5 @@ systems/*/*/build-rlgl/
 
 # Release artifacts
 /dist/
-/build/
-build-release/
+/objs/
+/tools/oracle

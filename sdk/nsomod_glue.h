@@ -22,6 +22,12 @@
  *   static void glue_shutdown(void);  release game state
  *   static bool glue_snap_save(void *buf);
  *   static bool glue_snap_load(const void *buf);
+ *
+ * Optional, for tools/oracle.c only (the nsomod_probe export, see sdk/nsomod.h):
+ *   GLUE_PROBE                defined: export nsomod_probe
+ *   GLUE_APU_HOOK(fn)         install fn(uint16_t addr, uint8_t value) as the core's sound
+ *                             register write observer
+ *   static void glue_probe(NsomodProbe *out);  fill ram, palette and channel (writes are the glue's)
  */
 #ifndef NSOMOD_GLUE_H
 #define NSOMOD_GLUE_H
@@ -33,6 +39,17 @@
 static Texture2D glue_tex;
 static NsomodInput glue_pads[2];
 
+#ifdef GLUE_PROBE
+static NsomodApuWrite glue_writes[256];
+static size_t glue_write_count;
+
+static void glue_log_apu(uint16_t addr, uint8_t value)
+{
+    if (glue_write_count < sizeof glue_writes / sizeof glue_writes[0])
+        glue_writes[glue_write_count++] = (NsomodApuWrite){NSOMOD_CYCLE_UNKNOWN, addr, value};
+}
+#endif
+
 static void glue_upload(void)
 {
     if (glue_tex.id)
@@ -43,6 +60,9 @@ static bool glue_mod_init(const NsomodConfig *cfg)
 {
     Image img;
 
+#ifdef GLUE_PROBE
+    GLUE_APU_HOOK(glue_log_apu);   /* before glue_init: its writes are the first frame's */
+#endif
     if (!glue_init(cfg))
         return false;
     if (glue_tex.id)
@@ -63,6 +83,9 @@ static bool glue_mod_init(const NsomodConfig *cfg)
 
 static NsomodFrame glue_mod_frame(const NsomodInput *p1)
 {
+#ifdef GLUE_PROBE
+    glue_write_count = 0;
+#endif
     glue_step(p1 ? p1 : &glue_pads[0], &glue_pads[1]);
     glue_upload();
     return (NsomodFrame){glue_rgb, GLUE_W, GLUE_H, 4, 3};
@@ -128,5 +151,18 @@ GLUE_EXPORT const NsomodSnapshot *nsomod_snapshot(void)
     };
     return &snap;
 }
+
+#ifdef GLUE_PROBE
+GLUE_EXPORT bool nsomod_probe(NsomodProbe *out)
+{
+    if (!out)
+        return false;
+    *out = (NsomodProbe){0};
+    glue_probe(out);
+    out->writes = glue_writes;
+    out->write_count = glue_write_count;
+    return true;
+}
+#endif
 
 #endif /* NSOMOD_GLUE_H */

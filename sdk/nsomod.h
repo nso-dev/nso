@@ -1,8 +1,8 @@
 /* nsomod.h - the one API every in-process game module exports to NSO
  * (src/embed.h dlopen()s systems/<system>/<game>/build/lib<game>mod.so and calls
  * nsomod_get_api()). Each module wraps one native port, untouched:
- * systems/nes/smbr (SMBR, NES), systems/nes/mm3 (Megaman3NESRecomp, NES), systems/snes/smw
- * (snesrev smw, SNES), systems/n64/starfox (StarFoxSNESRecomp, SNES), systems/n64/sm64
+ * systems/nes/smbr (SMBR, NES), systems/nes/mm3 (Megaman3NESRecomp, NES)
+ * (rev smw, SNES)
  * (sm64ex, N64).
  *  - no user-facing window or menu; NSO owns the controller overlay and pause UI;
  *  - the host calls frame() at fps and audio_pull() on its audio path;
@@ -79,7 +79,7 @@ const NsomodApi *nsomod_get_api(void);
 
 /* Optional export (looked up with dlsym, so the API above is unchanged): the
  * Rumble Pak motor after the last frame(), 0 = off .. 1 = full. NSO plays it on
- * the pad (src/n64pad.h) when the system's Rumble setting is on. */
+ * the pad (src/pad.h) when the system's Rumble setting is on. */
 #define NSOMOD_RUMBLE_ENTRY "nsomod_rumble"
 typedef float (*nsomod_rumble_fn)(void);
 /* ABI 3 optional export: the same for each of 4 pads (0 = player 1), for local multiplayer. */
@@ -195,6 +195,33 @@ typedef void (*nsomod_input_pads_fn)(const NsomodInput *pads, int count);
  * it had; the frame shown after a suspend point load gets 1 / NsomodApi.fps. */
 #define NSOMOD_FRAME_DT_ENTRY "nsomod_frame_dt"
 typedef void (*nsomod_frame_dt_fn)(double seconds);
+
+/* Optional, test only (tools/oracle.c; NSO never calls it): the console state after the last frame(),
+ * so the port can be compared with a reference emulator frame by frame. A field is 0/NULL when the
+ * port has no such state. */
+typedef struct NsomodApuWrite {
+    uint32_t cycle;                 /* CPU cycles after the frame's NMI; NSOMOD_CYCLE_UNKNOWN = not counted */
+    uint16_t addr;                  /* NES: $4000-$4017 */
+    uint8_t value;
+} NsomodApuWrite;
+#define NSOMOD_CYCLE_UNKNOWN UINT32_MAX
+/* One sound channel's live counters (NES: pulse 1, pulse 2, triangle, noise, DMC). */
+typedef struct NsomodApuChannel {
+    int32_t length;                 /* length counter (DMC: bytes remaining) */
+    int32_t volume;                 /* envelope output 0-15 (DMC: output level 0-127; triangle: 0) */
+    int32_t linear;                 /* triangle linear counter, else 0 */
+} NsomodApuChannel;
+typedef struct NsomodProbe {
+    const uint8_t *ram;             /* CPU RAM (NES: 2 KB, $0000-$07FF) */
+    size_t ram_size;
+    const uint32_t *palette;        /* 64 x 0xRRGGBB: the colours frame()'s rgb24 uses for NES colours $00-$3F */
+    const NsomodApuWrite *writes;   /* this frame's sound register writes, in order */
+    size_t write_count;
+    NsomodApuChannel channel[5];
+    bool has_channels;
+} NsomodProbe;
+#define NSOMOD_PROBE_ENTRY "nsomod_probe"
+typedef bool (*nsomod_probe_fn)(NsomodProbe *out);
 
 
 #ifdef __cplusplus
