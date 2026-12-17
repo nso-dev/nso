@@ -45,20 +45,11 @@ repo's `nobuild.c`: NSO spawns it directly from C (section 10); there is no sepa
 
 ## 3. The porting method
 
-The port is **not** an NES emulator: it runs no 6502 code and generates no C from the ROM.
+The port is **not** an NES emulator and not a cycle-stepped CPU:
 
 - **Logic**: the game's 6502 code as C23 — a translated decompilation (instruction by instruction, same flag effects)
   or a native C implementation of the game. Two entry modes: reset, then one NMI frame per call. Memory goes through
   read/write helpers (RAM mirror, PPU registers, OAM DMA, pads, APU registers, PRG bank).
-- **Shared hardware**: the console's hardware is `systems/nes/runtime/nes.h` (`nes.c`), shared by every NES port
-  and never copied into one: the cycle-exact CPU bus clock with OAM/DMC DMA, the PPU, the APU, the pads and UxROM
-  bank switching. It holds no game code and no ROM; the DMC sample bytes it fetches come from the port's own asset
-  pack through the cartridge read given to `nes_attach`. Game logic, data tables and cycle counts stay in the
-  port's repository.
-- **Cycle counting**: each routine spends the cycles the original game's routine takes on the path it took:
-  `nes_cycles` for internal, RAM and ROM cycles, `nes_read` / `nes_write` for each hardware register access on its
-  own cycle, `nes_interrupt` when `nes_irq_pending` says the NMI is due. NMI and vblank timing, idle-loop counters
-  (random numbers), sound writes and DMA stalls then match the console. The game's disassembly is the reference.
 - **Data**: the engine never reads the user's ROM image. Everything it needs from the dump — tilesets, sprite
   graphics, music sequences, level tables — is listed as byte spans in `tools/assets.manifest` and packed at build
   time by `tools/assetsgen.c` into `build/assets.c` (ignored), in the port's own layout; the engine loads that pack
