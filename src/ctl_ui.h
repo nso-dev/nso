@@ -106,28 +106,18 @@ static const char *Ctl_TaughtOf(int d) {
     return done[d];
 }
 
-/* The words a pad's name is matched with, from NSO's system list: for each system whose id is a pad
- * type (nes, snes, n64, gamecube) its id, its name and its playlist name without the maker prefix. */
-#define CTL_WORDS_MAX 24
-static CtrlWord ctlWords[CTL_WORDS_MAX];
-static int ctlWordsN;
-
-static void Ctl_WordsInit(void) {
-    static bool done;
-    if (done) return;
-    done = true;
-    for (int s = 0; s < systemCount; s++) {
-        const PlatformEntry *p = systems[s].platform;
-        int t = Ctrl_TypeParse(p->id);
-        const char *w[2] = { p->id, p->name };
-        if (t <= CTRL_TYPE_GENERIC) continue;
-        for (int i = 0; i < 2; i++) if (w[i] && w[i][0] && ctlWordsN < CTL_WORDS_MAX) ctlWords[ctlWordsN++] = (CtrlWord){ w[i], t };
-    }
-}
+/* The words a pad's name is matched with: for each pad type its id, its short name and its long name
+ * (not taken from the installed systems: a pad keeps its picture when its system is not installed). */
+static const CtrlWord ctlWords[] = {
+    { "nes", CTRL_TYPE_NES }, { "NES", CTRL_TYPE_NES }, { "Nintendo Entertainment System", CTRL_TYPE_NES },
+    { "snes", CTRL_TYPE_SNES }, { "SNES", CTRL_TYPE_SNES }, { "Super Nintendo Entertainment System", CTRL_TYPE_SNES },
+    { "n64", CTRL_TYPE_N64 }, { "N64", CTRL_TYPE_N64 }, { "Nintendo 64", CTRL_TYPE_N64 },
+    { "gamecube", CTRL_TYPE_GC }, { "GameCube", CTRL_TYPE_GC },
+};
+enum { CTL_WORDS_N = sizeof ctlWords / sizeof ctlWords[0] };
 
 static int Ctl_TypeOfDev(int d) {
-    Ctl_WordsInit();
-    return d >= 0 && d < ctlDevN ? Ctrl_TypeOfName(ctlDev[d].name, ctlWords, ctlWordsN) : CTRL_TYPE_GENERIC;
+    return d >= 0 && d < ctlDevN ? Ctrl_TypeOfName(ctlDev[d].name, ctlWords, CTL_WORDS_N) : CTRL_TYPE_GENERIC;
 }
 
 /* Every connected pad's mapping (its capabilities + what was taught) to raylib, when it changed.
@@ -623,8 +613,7 @@ static int ctlTipSeenPlayer[CTL_PADS], ctlTipSeenType[CTL_PADS];
 static int Ctl_TipType(int gp, const char *name) {
     int type = Ctl_TypeOfPad(gp);
     if (type == CTRL_TYPE_GENERIC) {   /* its js device is not matched: the type from the pad's name */
-        Ctl_WordsInit();
-        type = Ctrl_TypeOfName(name, ctlWords, ctlWordsN);
+        type = Ctrl_TypeOfName(name, ctlWords, CTL_WORDS_N);
     }
     return type;
 }
