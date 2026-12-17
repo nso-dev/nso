@@ -1214,10 +1214,10 @@ static uint8_t bus_read(Nes *n, uint16_t addr)
         return apu_status(n);          /* the external bus keeps its value */
     } else if (addr == 0x4016 || addr == 0x4017) {
         v = pad_read(n, addr & 1);
-    } else if (addr < 0x8000) {
+    } else if (addr < 0x8000 || !n->cart_read) {
         v = n->s.open_bus;
     } else {
-        v = nes_prg(n, addr);
+        v = n->cart_read(n->cart_ctx, addr);
     }
     n->s.open_bus = v;
     return v;
@@ -1247,7 +1247,6 @@ static void bus_write(Nes *n, uint16_t addr, uint8_t value)
         }
     } else if (addr >= 0x8000) {
         n->s.prg_bank = value;
-        n->s.bank_switched = true;
     }
     n->s.open_bus = value;
 }
@@ -1389,12 +1388,13 @@ uint8_t nes_read(Nes *n, uint16_t addr)
     return v;
 }
 
-void nes_fetch(Nes *n, uint16_t addr, uint8_t value)
+void nes_cycles(Nes *n, uint32_t count)
 {
-    if (n->s.cpu.need_halt) dma_run(n, addr);
-    start_cycle(n, true);
-    n->s.open_bus = value;
-    end_cycle(n, true);
+    while (count--) {
+        if (n->s.cpu.need_halt) dma_run(n, 0);
+        start_cycle(n, true);
+        end_cycle(n, true);
+    }
 }
 
 void nes_write(Nes *n, uint16_t addr, uint8_t value)
@@ -1404,23 +1404,26 @@ void nes_write(Nes *n, uint16_t addr, uint8_t value)
     end_cycle(n, false);
 }
 
-void nes_interrupt(Nes *n)
+static void push(Nes *n, uint8_t value)
+{
+    nes_write(n, (uint16_t)(0x100 | n->s.cpu.sp--), value);
+}
+
+bool nes_interrupt(Nes *n, uint16_t pc)
 {
     NesCpu *c = &n->s.cpu;
-    nes_read(n, c->pc);
-    nes_read(n, c->pc);
-    nes_write(n, (uint16_t)(0x100 | c->sp--), (uint8_t)(c->pc >> 8));
-    nes_write(n, (uint16_t)(0x100 | c->sp--), (uint8_t)c->pc);
-    uint16_t vector = 0xFFFE;
-    if (c->need_nmi) {
+    nes_cycles(n, 2);
+    push(n, (uint8_t)(pc >> 8));
+    push(n, (uint8_t)pc);
+    bool nmi = c->need_nmi;
+    if (nmi) {
         c->need_nmi = false;
-        vector = 0xFFFA;
         n->nmi_cycle = c->cycles;
     }
-    nes_write(n, (uint16_t)(0x100 | c->sp--), (uint8_t)(c->p | NES_U));
+    push(n, (uint8_t)(c->p | NES_U));
     c->p |= NES_I;
-    uint8_t lo = nes_read(n, vector);
-    c->pc = (uint16_t)(lo | (nes_read(n, (uint16_t)(vector + 1)) << 8));
+    nes_cycles(n, 2);
+    return nmi;
 }
 
 /* the end-of-frame point: what tools/oracle records (Mesen's endFrame) and what frame() returns */
@@ -1450,17 +1453,17 @@ static void frame_end(Nes *n)
     n->s.frame_done = true;
 }
 
-void nes_attach(Nes *n, const uint8_t *prg, uint32_t prg_banks, uint32_t sample_rate)
+void nes_attach(Nes *n, uint32_t sample_rate, NesCartRead cart_read, void *cart_ctx)
 {
-    n->prg = prg;
-    n->prg_banks = prg_banks;
+    n->cart_read = cart_read;
+    n->cart_ctx = cart_ctx;
     n->audio_step = NES_CPU_HZ / (sample_rate ? sample_rate : 48000);
 }
 
-void nes_power(Nes *n, const uint8_t *prg, uint32_t prg_banks, bool vertical_mirroring, uint32_t sample_rate)
+void nes_power(Nes *n, bool vertical_mirroring, uint32_t sample_rate)
 {
     memset(n, 0, sizeof *n);
-    nes_attach(n, prg, prg_banks, sample_rate);
+    nes_attach(n, sample_rate, NULL, NULL);
     n->s.vertical_mirroring = vertical_mirroring;
     ppu_power(&n->s.ppu);
     apu_power(&n->s.apu);
@@ -1468,7 +1471,6 @@ void nes_power(Nes *n, const uint8_t *prg, uint32_t prg_banks, bool vertical_mir
     c->sp = 0xFD;
     c->p = NES_I;
     c->cycles = UINT64_MAX;
-    c->pc = (uint16_t)(nes_prg(n, 0xFFFC) | (nes_prg(n, 0xFFFD) << 8));
     c->master = 12;
     for (int i = 0; i < 8; i++) {
         start_cycle(n, true);

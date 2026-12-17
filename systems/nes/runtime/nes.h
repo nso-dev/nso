@@ -1,7 +1,8 @@
-/* nes.h - the shared NES runtime: a cycle-exact console (2A03 CPU bus, 2C02 PPU, APU, pads, OAM/DMC DMA,
- * UxROM) for NSO's NES ports. A port runs the game's 6502 code instruction by instruction (translated at build
- * time by tools/nesrecomp, or by the reference interpreter in nes_interp.h) on top of the bus cycles below, so
- * every read, write, DMA stall, NMI and sound register write lands on the same CPU cycle as on the console.
+/* nes.h - the shared NES hardware for NSO's NES ports: the 2A03 bus clock with OAM/DMC DMA, the 2C02 PPU, the
+ * APU, the pads and UxROM bank switching, all cycle-exact. It runs no 6502 code and holds no ROM: a port's
+ * hand-written C does the game's work and spends the original routine's CPU cycles here (nes_cycles for
+ * internal and RAM cycles, nes_read / nes_write for each hardware register access, nes_interrupt when the NMI
+ * is due), so every register write, DMA stall, NMI and sound write lands on the same cycle as on the console.
  *
  * Timing model: NTSC master clock, 12 per CPU cycle and 4 per PPU dot (PPU one master clock behind), a read
  * cycle is split 5/7 around its bus access and a write cycle 7/5, the PPU and the APU are stepped inside each
@@ -9,7 +10,7 @@
  * behaviour, the same model as Mesen2, the reference emulator tools/oracle compares against).
  *
  * Everything that defines the console lives in NesState (pointer-free: the rewind snapshot and suspend payload);
- * the ROM bytes, the picture and the audio queue live in Nes beside it. */
+ * the picture and the audio queue live in Nes beside it. */
 #ifndef NES_RUNTIME_H
 #define NES_RUNTIME_H
 
@@ -125,8 +126,7 @@ typedef struct NesApu {
 } NesApu;
 
 typedef struct NesCpu {
-    uint16_t pc;
-    uint8_t a, x, y, sp, p;
+    uint8_t sp, p;                /* stack pointer and status as the port's code has them (pushes, the I flag) */
     uint64_t cycles;              /* CPU cycles since power on (first cycle = 0) */
     uint64_t master;
     bool nmi_line, prev_nmi_line, need_nmi, prev_need_nmi, run_irq, prev_run_irq;
@@ -148,7 +148,6 @@ typedef struct NesState {
     uint8_t pad_write_pending, pad_write_value;
     uint8_t pending_pad[2];       /* the pads frame() was given, latched at the input scanline */
     bool frame_done;              /* the PPU passed the end-of-frame point (scanline 240) */
-    bool bank_switched;           /* a $8000-$FFFF write: code in $8000-$BFFF may have changed */
 } NesState;
 
 typedef struct NesWrite {
@@ -160,10 +159,13 @@ typedef struct NesWrite {
 #define NES_AUDIO_BLOCK 10000     /* APU cycles per audio block */
 #define NES_MAX_WRITES 512
 
+/* The cartridge's PRG as the port has it: what the DMC unit (and a DMA's halted read) fetches from $8000+. */
+typedef uint8_t (*NesCartRead)(void *ctx, uint16_t addr);
+
 typedef struct Nes {
     NesState s;
-    const uint8_t *prg;           /* PRG as the module has it (16 KB banks); never the ROM file */
-    uint32_t prg_banks;
+    NesCartRead cart_read;        /* NULL: $8000+ reads return open bus */
+    void *cart_ctx;
     uint8_t fb[NES_W * NES_H];    /* NES colours being drawn */
     uint8_t picture[NES_W * NES_H];   /* the finished frame, taken at scanline 240 */
     uint8_t ram_end[NES_RAM];     /* CPU RAM at that moment */
@@ -180,36 +182,24 @@ typedef struct Nes {
     double audio_phase, audio_step, audio_acc;
     uint32_t audio_n;
     int32_t hp_prev_in, hp_prev_out;
-    bool fault;                   /* translated code reached a PC it has no translation for */
 } Nes;
 
-/* Power on: prg holds prg_banks 16 KB banks, the last one fixed at $C000. Runs the CPU's reset cycles. */
-void nes_power(Nes *n, const uint8_t *prg, uint32_t prg_banks, bool vertical_mirroring, uint32_t sample_rate);
-/* After a snapshot load: re-attach the outside parts (prg) without touching the state. */
-void nes_attach(Nes *n, const uint8_t *prg, uint32_t prg_banks, uint32_t sample_rate);
+/* Power on and run the CPU's reset cycles; the port's reset routine follows. */
+void nes_power(Nes *n, bool vertical_mirroring, uint32_t sample_rate);
+/* After nes_power or a snapshot load: set the outside parts (audio rate, cartridge reads) without touching the state. */
+void nes_attach(Nes *n, uint32_t sample_rate, NesCartRead cart_read, void *cart_ctx);
 
-/* The bus cycles the CPU code is made of. */
+/* The CPU cycles a routine is made of. */
 uint8_t nes_read(Nes *n, uint16_t addr);               /* a read cycle: DMA first, then the access */
-void nes_write(Nes *n, uint16_t addr, uint8_t value);  /* a write cycle */
-void nes_fetch(Nes *n, uint16_t addr, uint8_t value);  /* a read cycle of a known code byte (translated code) */
-void nes_interrupt(Nes *n);                            /* the NMI/IRQ sequence (7 cycles) */
+void nes_write(Nes *n, uint16_t addr, uint8_t value);  /* a write cycle ($8000+: UxROM bank select) */
+void nes_cycles(Nes *n, uint32_t count);               /* internal, RAM and ROM read cycles: time and DMA only */
+/* The interrupt sequence (7 cycles) after the instruction ending at pc: pushes pc and p, sets I. True for NMI. */
+bool nes_interrupt(Nes *n, uint16_t pc);
 
+/* An NMI (or an unmasked IRQ) is due at the end of the current instruction. */
 static inline bool nes_irq_pending(const Nes *n)
 {
     return n->s.cpu.prev_run_irq || n->s.cpu.prev_need_nmi;
-}
-
-/* Stop the translated code at the next instruction boundary: an interrupt, the frame end or a bank switch. */
-static inline bool nes_must_exit(const Nes *n)
-{
-    return n->s.cpu.prev_run_irq || n->s.cpu.prev_need_nmi || n->s.frame_done || n->s.bank_switched;
-}
-
-/* PRG byte at a CPU address (no cycle), as the mapper maps it now. */
-static inline uint8_t nes_prg(const Nes *n, uint16_t addr)
-{
-    uint32_t bank = addr >= 0xC000 ? n->prg_banks - 1u : n->s.prg_bank % n->prg_banks;
-    return n->prg[bank * 0x4000u + (addr & 0x3FFFu)];
 }
 
 /* Pads for the next frame ("RLDUTSBA" bits), latched at the input scanline like the console's polling. */
