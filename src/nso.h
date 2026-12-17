@@ -25,6 +25,7 @@ typedef struct {
     Texture2D texture;
     Color bg;               /* card fill, sampled from the art's edge */
     SlotOrientation orient; /* system-wide default for this platform */
+    const char *openSoundPath;  /* system-open sound effect path (optional) */
 } PlatformEntry;
 
 typedef struct {
@@ -56,22 +57,17 @@ typedef struct {
     bool embeddedModule;  /* true when dir/binary is an NSO in-process module */
 } GameEntry;
 
-/* The per-game CRT Effect switch in the Suspend Menu: of the PC ports only SMBR (systems/nes/smbr). Other PC ports
- * keep CRT Effect as the system toggle alone. */
-static inline bool GameIsSmbr(const GameEntry *game)
-{
-    return game && game->embeddedModule && game->dir && strcmp(game->dir, "systems/nes/smbr") == 0;
-}
-static inline bool GameHasCrtSwitch(const GameEntry *game)
-{
-    return GameIsSmbr(game);
-}
 /* The Suspend Menu's Controller (a per-game NES map over the system's, with Turbo): the NES modules. */
 static inline bool GameIsNesModule(const GameEntry *game)
 {
     return game && game->embeddedModule && game->dir && strncmp(game->dir, "systems/nes/", 12) == 0;
 }
 static inline bool GameHasPadOverride(const GameEntry *game)
+{
+    return GameIsNesModule(game);
+}
+/* The per-game CRT Effect switch in the Suspend Menu: every NES module game. */
+static inline bool GameHasCrtSwitch(const GameEntry *game)
 {
     return GameIsNesModule(game);
 }
@@ -187,7 +183,7 @@ typedef enum {
     NSO_PAD_PROFILE_N64,
 } NsoPadProfile;
 
-/* NSO_PAD_STYLE=n64 or =default overrides auto-detection (tests). */
+/* NSO_PAD_STYLE=default overrides auto-detection (tests). */
 static inline bool Nso_PadStyleEnvOverride(NsoPadProfile *out)
 {
     const char *f = getenv("NSO_PAD_STYLE");
@@ -485,6 +481,37 @@ void Nso_PlatformUnload(PlatformEntry *p)
         UnloadTexture(p->texture);
     }
     p->texture = (Texture2D){0};
+}
+
+/* Make a directory tree (every missing level). */
+static void EnsureDirectoryTree(const char *path)
+{
+    char current[1200];
+    size_t len = strlen(path);
+    if (!len || len >= sizeof(current)) return;
+    memcpy(current, path, len + 1);
+    for (char *p = current + 1; *p; ++p) {
+        if (*p == '/') {
+            *p = '\0';
+            if (!DirectoryExists(current)) MakeDirectory(current);
+            *p = '/';
+        }
+    }
+    if (!DirectoryExists(current)) MakeDirectory(current);
+}
+
+/* EnsureDirectoryTree of the directory holding path. */
+static void EnsureParentDirectory(const char *path)
+{
+    char dir[1200];
+    char *slash;
+    size_t len = strlen(path);
+    if (!len || len >= sizeof dir) return;
+    memcpy(dir, path, len + 1);
+    slash = strrchr(dir, '/');
+    if (!slash || slash == dir) return;
+    *slash = '\0';
+    EnsureDirectoryTree(dir);
 }
 
 #endif /* NSO_IMPLEMENTATION_ONCE */
