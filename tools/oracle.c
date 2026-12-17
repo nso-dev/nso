@@ -426,8 +426,13 @@ static void compare_frame(int f, const Rec *m, const Rec *p, const uint32_t *pal
         for (int c = 0; c < ORA_CHANNELS && live < 0; c++)
             for (int k = 0; k < 3; k++)
                 if (m->live[c][k] != p->live[c][k]) { live = c; lf = k; break; }
-    fprintf(log, "%d ram=%d px=%d writes=%s params=%s live=%s%s\n", f, rd, pd, we ? "eq" : "DIFF",
+    fprintf(log, "%d ram=%d px=%d writes=%s params=%s live=%s%s", f, rd, pd, we ? "eq" : "DIFF",
             pname ? "DIFF" : "eq", live < 0 ? "eq" : "DIFF", m->mid ? " mid-nmi" : "");
+    if (we && m->nw && p->w[0].cycle != NSOMOD_CYCLE_UNKNOWN) {   /* timing: Mesen's write cycle minus the port's */
+        fprintf(log, " cyc=");
+        for (int i = 0; i < m->nw; i++) fprintf(log, "%s%d", i ? "," : "", (int)m->w[i].cycle - (int)p->w[i].cycle);
+    }
+    fputc('\n', log);
     if (f == detail_frame) {
         printf("  frame %d in full: %d RAM byte(s) differ:", f, rd);
         for (int i = 0; i < RAM; i++)

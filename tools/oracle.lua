@@ -9,6 +9,9 @@
 --   A <15 ints>      length, volume, linear for pulse 1, pulse 2, triangle, noise, DMC
 --   N                the NMI handler had not returned yet (its RTI pulls the PC from the stack slot 3 above
 --                    where the NMI pushed): the record caught the game's frame code half done (a lag frame)
+--   H <nmi> <end>    timing (tools/oracle.c ignores it): the NMI's CPU cycle since power on and the cycle after it
+--                    at which its handler returned (RTI pulled the PC)
+--   C <cycle>        timing: the CPU cycle since power on at this end of frame
 --   E
 local B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 local enc = {}
@@ -44,7 +47,10 @@ emu.addEventCallback(function()
 end, emu.eventType.nmi)
 
 emu.addMemoryCallback(function(addr)
-  if in_nmi and addr == 0x100 + ((nmi_sp + 3) & 0xFF) then in_nmi = false end
+  if in_nmi and addr == 0x100 + ((nmi_sp + 3) & 0xFF) then
+    in_nmi = false
+    writes[#writes + 1] = "H " .. nmi_cycle .. " " .. (cycles() - nmi_cycle)
+  end
 end, emu.callbackType.read, 0x100, 0x1FF)
 
 emu.addEventCallback(function()
@@ -80,6 +86,7 @@ emu.addEventCallback(function()
     q1[1], q1[2], q1[3], q2[1], q2[2], q2[3],
     s["apu.triangle.lengthCounter.counter"], 0, s["apu.triangle.linearCounter"],
     nz[1], nz[2], nz[3], s["apu.dmc.bytesRemaining"], s["apu.dmc.outputLevel"], 0))
+  print("C " .. s["cpu.cycleCount"])
   if in_nmi then print("N") end
   print("E")
   record = record + 1
