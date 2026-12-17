@@ -69,6 +69,7 @@ typedef struct {
     int nw;
     int live[ORA_CHANNELS][3];     /* length, volume, linear */
     bool has_live;
+    bool mid;                      /* Mesen: the NMI handler was still running (a lag frame) */
 } Rec;
 
 typedef struct { uint8_t *p1, *p2; int n; } Input;
@@ -328,9 +329,11 @@ static bool trace_next(Trace *t, Rec *r)
     ssize_t n;
     r->nw = 0;
     r->has_live = false;
+    r->mid = false;
     while ((n = getline(&t->line, &t->cap, t->f)) > 0) {
         char *s = t->line;
         if (s[n - 1] == '\n') s[--n] = 0;
+        if (in && n == 1 && s[0] == 'N') { r->mid = true; continue; }
         if (n < 1 || s[1] != ' ' ) { if (in && s[0] == 'E' && n == 1) return true; continue; }
         if (s[0] == 'F') in = true;
         else if (!in) continue;
@@ -398,6 +401,7 @@ typedef struct {
     int first_ram, first_px, first_wr, first_par, first_live;
     long ram_bytes, px_total;
     long region[4];              /* RAM diff bytes: zero page, stack, $0200-$02FF, $0300-$07FF */
+    int mid_frames, mid_ram, mid_px; /* Mesen records taken mid-NMI, and how many of them differ */
 } Stats;
 
 static void compare_frame(int f, const Rec *m, const Rec *p, const uint32_t *pal, OraApuRegs *mr, OraApuRegs *pr,
@@ -422,13 +426,19 @@ static void compare_frame(int f, const Rec *m, const Rec *p, const uint32_t *pal
         for (int c = 0; c < ORA_CHANNELS && live < 0; c++)
             for (int k = 0; k < 3; k++)
                 if (m->live[c][k] != p->live[c][k]) { live = c; lf = k; break; }
-    fprintf(log, "%d ram=%d px=%d writes=%s params=%s live=%s\n", f, rd, pd, we ? "eq" : "DIFF",
-            pname ? "DIFF" : "eq", live < 0 ? "eq" : "DIFF");
+    fprintf(log, "%d ram=%d px=%d writes=%s params=%s live=%s%s\n", f, rd, pd, we ? "eq" : "DIFF",
+            pname ? "DIFF" : "eq", live < 0 ? "eq" : "DIFF", m->mid ? " mid-nmi" : "");
     if (f == detail_frame) {
         printf("  frame %d in full: %d RAM byte(s) differ:", f, rd);
         for (int i = 0; i < RAM; i++)
             if (!ignore_ram[i] && m->ram[i] != p->ram[i]) printf(" $%04X %02X/%02X", i, m->ram[i], p->ram[i]);
         printf(" (mesen/port)\n  pixels differing: %d\n", pd);
+        for (int i = 0, k = 0; i < W * H && k < 12; i++) {
+            uint16_t c = m->px[i];
+            uint32_t want = c < 64 ? pal[c] : 0xFFFFFFFFu;
+            uint32_t got = (uint32_t)p->rgb[i * 3] << 16 | (uint32_t)p->rgb[i * 3 + 1] << 8 | p->rgb[i * 3 + 2];
+            if (want != got) { printf("    x=%d y=%d mesen $%02X%s port #%06X\n", i % W, i / W, c & 63, c >= 64 ? "+emph" : "", got); k++; }
+        }
         print_writes("mesen", m);
         print_writes("port", p);
         for (int c = 0; c < ORA_CHANNELS; c++)
@@ -440,6 +450,12 @@ static void compare_frame(int f, const Rec *m, const Rec *p, const uint32_t *pal
                    p->live[c][2]);
     }
     st->frames++;
+    if (m->mid) {   /* a half-done frame on Mesen's side: counted apart, never as a match */
+        st->mid_frames++;
+        st->mid_ram += rd > 0;
+        st->mid_px += pd > 0;
+        rd = pd = 0;
+    }
     if (rd) {
         st->ram_frames++;
         st->ram_bytes += rd;
@@ -586,6 +602,8 @@ static int run(int argc, char **argv)
     printf("  picture:  %d frame(s) differ, %ld pixel-frames\n", st.px_frames, st.px_total);
     printf("  sound:    register writes differ in %d frame(s), channel parameters in %d, APU counters in %d\n",
            st.wr_frames, st.par_frames, st.live_frames);
+    printf("  mid-NMI:  %d Mesen record(s) caught the NMI handler still running (lag frames); RAM differs in %d,\n"
+           "            picture in %d of them (not counted above)\n", st.mid_frames, st.mid_ram, st.mid_px);
     bool pass = !st.ram_frames && !st.px_frames && !st.wr_frames && !st.par_frames && !st.live_frames;
     printf("%s\n", pass ? "PASS: identical to Mesen2" : "FAIL");
     return pass ? 0 : 1;

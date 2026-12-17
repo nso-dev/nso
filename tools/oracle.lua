@@ -7,6 +7,8 @@
 --                    (tools/oracle.c sets Mesen's palette so colour n is the RGB value n)
 --   W <cycle> <addr> <value>  each sound register write since the previous record; cycle = CPU cycles after the NMI
 --   A <15 ints>      length, volume, linear for pulse 1, pulse 2, triangle, noise, DMC
+--   N                the NMI handler had not returned yet (its RTI pulls the PC from the stack slot 3 above
+--                    where the NMI pushed): the record caught the game's frame code half done (a lag frame)
 --   E
 local B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 local enc = {}
@@ -33,7 +35,17 @@ local function envelope(e)
   return e["counter"]
 end
 
-emu.addEventCallback(function() nmi_cycle = cycles() end, emu.eventType.nmi)
+local nmi_sp, in_nmi = 0, false
+
+emu.addEventCallback(function()
+  nmi_cycle = cycles()
+  nmi_sp = emu.getState()["cpu.sp"]
+  in_nmi = true
+end, emu.eventType.nmi)
+
+emu.addMemoryCallback(function(addr)
+  if in_nmi and addr == 0x100 + ((nmi_sp + 3) & 0xFF) then in_nmi = false end
+end, emu.callbackType.read, 0x100, 0x1FF)
 
 emu.addEventCallback(function()
   local i = record * 4
@@ -68,6 +80,7 @@ emu.addEventCallback(function()
     q1[1], q1[2], q1[3], q2[1], q2[2], q2[3],
     s["apu.triangle.lengthCounter.counter"], 0, s["apu.triangle.linearCounter"],
     nz[1], nz[2], nz[3], s["apu.dmc.bytesRemaining"], s["apu.dmc.outputLevel"], 0))
+  if in_nmi then print("N") end
   print("E")
   record = record + 1
   if record >= FRAMES then emu.stop(0) end
