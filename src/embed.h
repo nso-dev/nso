@@ -20,6 +20,7 @@
 #include <math.h>
 #include <stdbool.h>
 #include "raylib.h"
+#include "rlgl.h"
 #define RAYMATH_STATIC_INLINE   /* header-only: no libraylib symbol needed */
 #include "raymath.h"
 #include "../sdk/nsomod.h"
@@ -90,6 +91,36 @@ static inline Rectangle Embed_DestRectScale(int scale, float sw, float sh, int f
     if (s < 1) s = 1;
     float w = (float)(fw * s), h = (float)(fh * s);
     return (Rectangle){ floorf((sw - w) * 0.5f), floorf((sh - h) * 0.5f), w, h };
+}
+
+/* Mednafen's scanlines (src/drivers/opengl.cpp, OpenGL_Blitter): a texture of alternating rows, the odd
+ * ones at alpha 255 - 255 * strength / 100, stretched over the picture (srcH rows -> 2 * srcH texture rows,
+ * nearest) and multiplied in. Dest row y (0 = the picture's top row) is dark when the texture row its
+ * centre samples is odd; no lines unless the picture is taller than its source. Strength: the
+ * -<system>.scanlines NSO ran Mednafen with. */
+#define EMBED_SCANLINES 90
+static inline bool Embed_ScanlineDark(int y, int srcH, int destH)
+{
+    if (srcH <= 0 || destH <= srcH || y < 0) return false;
+    return ((long long)(2 * y + 1) * srcH / destH) & 1;
+}
+
+/* The black overlay alpha that multiplies a dark row by Mednafen's 255 - 255 * strength / 100 (of 255). */
+static inline unsigned char Embed_ScanlineAlpha(void) { return (unsigned char)(0xFF * EMBED_SCANLINES / 100); }
+
+/* The scanlines over a picture at dst (whole pixels) with srcH source rows: each run of dark rows is one
+ * black rectangle; fade 1 = full strength. */
+static inline void Embed_DrawScanlines(Rectangle dst, int srcH, float fade)
+{
+    int x = (int)dst.x, y0 = (int)dst.y, w = (int)dst.width, h = (int)dst.height;
+    Color c = { 0, 0, 0, (unsigned char)((float)Embed_ScanlineAlpha() * fade + 0.5f) };
+    for (int y = 0; y < h; y++) {
+        if (!Embed_ScanlineDark(y, srcH, h)) continue;
+        int run = 1;
+        while (y + run < h && Embed_ScanlineDark(y + run, srcH, h)) run++;
+        DrawRectangle(x, y0 + y, w, run, c);
+        y += run - 1;
+    }
 }
 
 static inline Rectangle Embed_DestForScreen(EmbedScreen sc, float sw, float sh, int fw, int fh)
@@ -922,10 +953,20 @@ static void Embed_AdoptFrameSize(int w, int h, int aspX, int aspY)
     embed.blurReady = false;
 }
 
+static bool Embed_UseCrt(EmbedScreen sc);
+
+/* A picture at the module's native size (NES ports: 256x240): pixel art, drawn with no filtering. */
+static bool Embed_NativePicture(int w, int h)
+{
+    return embed.nativeW > 0 && w == embed.nativeW && h == embed.nativeH;
+}
+
 Rectangle Embed_Dest(EmbedScreen screen, float sw, float sh, int fw, int fh)
 {
     if (screen.scale > 0 && embed.nativeW > 0 && embed.nativeH > 0)   /* SMBR: whole multiples of its native frame */
         return Embed_DestRectScale(screen.scale, sw, sh, embed.nativeW, embed.nativeH);
+    if (embed.fillWindow && Embed_NativePicture(fw, fh) && !Embed_UseCrt(screen) && sw >= fw && sh >= fh)
+        return Embed_DestRectFit(true, sw, sh, fw, fh);   /* Mednafen's integer scale: square pixels, centred */
     if (embed.fillWindow)
         return Embed_DestRectWindow(sw, sh, fw, fh, embed.nativeW, embed.nativeH, embed.aspX, embed.aspY);
     return Embed_DestForScreen(screen, sw, sh, fw, fh);
@@ -2753,6 +2794,12 @@ static void Embed_BlurPass(RenderTexture2D dst, RenderTexture2D src, Shader sh, 
     EndTextureMode();
 }
 
+/* embed.tex's filter between draws. Zero-copy picture: a detail texture is scaled down. */
+static int Embed_RestFilter(void)
+{
+    return embed.gpu || (embed.external && crtSession.rawFrames) ? TEXTURE_FILTER_BILINEAR : TEXTURE_FILTER_POINT;
+}
+
 /* Gaussian-ish, sigma ~ 3.7 half-res texels (~30 px at 1080p): 3 H/V pairs, wider each time. */
 static void Embed_BuildBlur(Shader sh, int loc)
 {
@@ -2772,7 +2819,7 @@ static void Embed_BuildBlur(Shader sh, int loc)
     DrawTexturePro(embed.tex, Embed_TexSrc(),
                    (Rectangle){ EMBED_BLUR_PAD, EMBED_BLUR_PAD, EMBED_BLUR_W, EMBED_BLUR_H }, (Vector2){ 0 }, 0.0f, WHITE);
     EndTextureMode();
-    SetTextureFilter(embed.tex, embed.gpu || (embed.external && crtSession.rawFrames) ? TEXTURE_FILTER_BILINEAR : TEXTURE_FILTER_POINT);   /* Zero-copy picture: a detail texture is scaled down */
+    SetTextureFilter(embed.tex, Embed_RestFilter());
     if (sh.id > 0 && loc >= 0)
         for (int k = 1; k <= 3; k++) {
             Embed_BlurPass(embed.blurB, embed.blurA, sh, loc, (float)k, 0.0f);
@@ -2835,7 +2882,12 @@ static void DrawTexturePro_OrCrt(bool crt, EmbedScreen sc, Rectangle dst)
 {
     Rectangle src = Embed_TexSrc();
     if (crt) CrtGeom_Draw(embed.tex, src, dst, Embed_CrtScan(sc), WHITE);
-    else DrawTexturePro(embed.tex, src, dst, (Vector2){ 0 }, 0.0f, WHITE);
+    else if (Embed_NativePicture(embed.tex.width, embed.tex.height)) {   /* no filtering (Mednafen videoip 0) */
+        SetTextureFilter(embed.tex, TEXTURE_FILTER_POINT);
+        DrawTexturePro(embed.tex, src, dst, (Vector2){ 0 }, 0.0f, WHITE);
+        rlDrawRenderBatchActive();   /* drawn now, while the filter is still point */
+        SetTextureFilter(embed.tex, Embed_RestFilter());
+    } else DrawTexturePro(embed.tex, src, dst, (Vector2){ 0 }, 0.0f, WHITE);
 }
 
 /* The CRT Effect sub-screen at 1080p, scaled by height: the switch and sliders on the left (the menu's white bar and
@@ -3020,12 +3072,7 @@ void Embed_Draw(Font font, EmbedScreen screen, const char *const text[EMBED_TXT_
     Rectangle dst = Embed_Dest(screen, sw, sh, embed.fbw, embed.fbh);
     bool crt = Embed_UseCrt(screen);
     DrawTexturePro_OrCrt(crt, screen, dst);
-    if (screen.scanlines && !crt) {   /* a dark band under every NES line */
-        float lh = dst.height / embed.fbh;
-        for (int y = 0; y < embed.fbh; y++)
-            DrawRectangleRec((Rectangle){ dst.x, dst.y + y * lh + lh * 0.6f, dst.width, fmaxf(1.0f, lh * 0.4f) },
-                             Fade(BLACK, 0.35f * (1.0f - a)));
-    }
+    if (screen.scanlines && !crt) Embed_DrawScanlines(dst, embed.fbh, 1.0f - a);   /* Mednafen's */
     if (!embed.loadThreadStarted) Embed_DrawGameFps(font, dst);   /* on top of the picture, under the menu */
     if (embed.blackT > 0.0f) DrawRectangle(0, 0, (int)sw, (int)sh, Fade(BLACK, Embed_LoadBlack(embed.blackT)));
     if (embed.loadThreadStarted) {

@@ -231,6 +231,20 @@ int main(void)
         CHECK(!Embed_RewindHandoffOk(true, false, false, false, true, false));     /* a slot was chosen */
         CHECK(!Embed_RewindHandoffOk(true, false, false, false, false, true));     /* loading */
     }
+    {   /* Mednafen's scanlines (90%): at 4x the lower two of every four rows; none at 1x */
+        CHECK(Embed_ScanlineAlpha() == 229);   /* a dark row keeps 255 - 229 = 26 of 255 */
+        CHECK(!Embed_ScanlineDark(0, 240, 960) && !Embed_ScanlineDark(1, 240, 960));
+        CHECK(Embed_ScanlineDark(2, 240, 960) && Embed_ScanlineDark(3, 240, 960));
+        CHECK(!Embed_ScanlineDark(956, 240, 960) && Embed_ScanlineDark(959, 240, 960));
+        CHECK(!Embed_ScanlineDark(1, 240, 720) && Embed_ScanlineDark(2, 240, 720));   /* 3x: rows 0, 1 | 2 */
+        int dark = 0, wrong = 0;
+        for (int y = 0; y < 960; y++) {
+            dark += Embed_ScanlineDark(y, 240, 960);
+            wrong += Embed_ScanlineDark(y, 240, 960) != (y % 4 >= 2);
+        }
+        CHECK(dark == 480 && wrong == 0);
+        for (int y = 0; y < 240; y++) CHECK(!Embed_ScanlineDark(y, 240, 240));
+    }
     puts("embed_test: ok");
     return 0;
 }
