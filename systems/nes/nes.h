@@ -98,6 +98,15 @@ GameEntry nes_games[] = {
         .stateDir = "systems/nes/games/megaman6/saves",
         .embeddedModule = true,
     },
+    {
+        .title = "Ninja Gaiden",
+        .boxartPath = "systems/nes/games/ninjagaiden/ng.png",
+        .dir = "systems/nes/games/ninjagaiden",
+        .binary = "libninjagaidenmod.so",
+        .orient = SLOT_ORIENT_INHERIT,
+        .stateDir = "systems/nes/games/ninjagaiden/saves",
+        .embeddedModule = true,
+    },
 };
 
 const int nes_game_count = (int)(sizeof(nes_games) / sizeof(nes_games[0]));

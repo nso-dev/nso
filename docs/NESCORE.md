@@ -195,8 +195,9 @@ and `nescore_nb_raylib_include` resolve the NSO tree and compiler;
 | Mega Man 5, 6 | ppu, video, apu, mmc3, pad, audio, pixels, ctx, runner, snap, nobuild | removed; same one-line `core/...` shims as Mega Man 3 and 4. Both run synchronously on the runner with raw relocatable snapshots and cross-session save states; links only `-lm` |
 | smbr | pixels, snap (state files, CRC32, path check), nobuild | pad stays `smb_set_button`; audio lives in the game core |
 | contra | pad (`nescore_pad_bits_rev`), snap (state files, CRC32, path check), nobuild | own atomic audio ring and packed framebuffer kept |
+| Ninja Gaiden | pad (`nescore_pad_bits_rev`), audio (ring push/pull), pixels, snap (state files, CRC32, path check), nobuild | none of nescore's own: the game is NESRecomp's cycle-accurate recompilation (`systems/nes/repos/victims/NinjaGaiden1Recomp`), whose generated code runs on NESRecomp's cycle machine (CPU, MMC1, PPU, APU) copied into `systems/nes/repos/ninjagaiden/core/nesrecomp`, so nescore's PPU/APU/MMC3 do not apply (MMC1). The generated C (`core/generated`) is vendored, so the build needs no Python. `cyc_run_frame()` steps one whole frame, so no runner or context switch is needed. Snapshots are the machine's raw, uncompressed state from `cyc_state_save` (about 517 KB) in a fixed 512 KiB buffer, with no pointers, so save states load across sessions. No Hardware Limitations uses the game's own no-sprite-flicker redraw. SDL, the launcher, netplay, replay and diagnostics are removed; links only `-lm` |
 
-All eight ports use `nescore_nobuild.h`.
+All nine ports use `nescore_nobuild.h`.
 
 ## 5. Planned
 

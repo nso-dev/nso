@@ -85,6 +85,10 @@ const PortAsset port_assets[] = {
     { "systems/nes/games/megaman6", "megaman6", "systems/nes/games/megaman6", "libmegaman6mod.so",
       "systems/nes/roms", 524304,
       "32774f6a0982534272679ac424c4191f1be5f689", 1, "systems/nes/games/megaman6/saves", "systems/nes/repos/megaman6" },
+    /* Ninja Gaiden builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/ninjagaiden", "ninjagaiden", "systems/nes/games/ninjagaiden", "libninjagaidenmod.so",
+      "systems/nes/roms", 262160,
+      "ca513f841d75efeb33bb8099fb02beeb39f6bb9c", 1, "systems/nes/games/ninjagaiden/saves", "systems/nes/repos/ninjagaiden" },
 };
 const int port_asset_count = (int)(sizeof(port_assets) / sizeof(port_assets[0]));
 
