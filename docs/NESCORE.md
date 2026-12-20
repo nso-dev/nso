@@ -122,21 +122,70 @@ Header-only. Per-frame APU rendering into a ring. Include after `nescore_apu.h`.
 Header-only. `nescore_rgba_to_rgb24(rgb, rgba, pixels)`: the renderers' RGBA8888
 picture to the RGB24 `NsomodFrame`.
 
-## 4. Who uses what (Phase 1)
+### `systems/nes/runtime/nescore_ctx.c/.h`
+Raw x86-64 context save/restore for ports whose lifted game is a blocking C
+call stack, lifted from Mega Man 1 (`core/mm1l_context.c`). Plain register
+records instead of glibc's `jmp_buf`, which is pointer-mangled per process and
+so cannot be snapshotted.
+- `NescoreContext`: rsp, rbp, rbx, r12-r15, rip (64 bytes, part of snapshots).
+- `nescore_setjmp`, `nescore_longjmp`: snapshot-safe replacements for the
+  game's own setjmp/longjmp (Mega Man 1's flow jumps).
+- `nescore_ctx_switch(from, to, ret)`: saves the current continuation in
+  `from`, resumes `to`, which returns `ret`.
+- The asm ends with `.section .note.GNU-stack,"",@progbits`, so modules keep a
+  non-executable stack. The assembler prints a harmless "ignoring incorrect
+  section type" warning for it; the compiler does not fail.
+
+### `systems/nes/runtime/nescore_runner.h`
+Header-only synchronous dedicated-stack frame runner, lifted from
+`systems/nes/repos/megaman/module/nsomod.c`. The port sets `stack`,
+`stack_size` and `entry` of a `NescoreRunner`.
+- `nescore_runner_start(r)`: fresh game context, run to the first yield.
+- `nescore_runner_resume(r)`: resume a yielded game until its next yield.
+- `nescore_runner_yield(r)`: called by the game's frame hook at a completed
+  frame boundary; returns when the host resumes it.
+- `nescore_runner_park(r, code)`: switch back to the host with `code` != 1
+  forever (host stop, or the game returned).
+- `nescore_runner_stop(r)`, `nescore_runner_prepare(r)`.
+- `NescoreRunner` holds `host_ctx`, `game_ctx`, `running`, `started`, `yielded`.
+
+No worker thread touches the game between host calls, so rewind and suspend
+snapshots always see an idle, complete frame boundary.
+
+### `systems/nes/runtime/nescore_snap.c/.h`
+Relocatable snapshots for rewind, reset and cross-session save states of ports
+that run on `nescore_runner`, lifted from
+`systems/nes/repos/megaman/module/nsomod.c`. A snapshot records the module
+range it was taken in; on load every pointer or return address inside that
+range is moved to the module's current load address.
+- `nescore_module_range(anchor, &base, &end)`: load range of the module that
+  contains `anchor` (`dl_iterate_phdr`).
+- `nescore_reloc_u64`, `nescore_reloc_ptr`, `nescore_reloc_context`,
+  `nescore_reloc_words` (every 8-byte word in a saved stack or a machine struct).
+- `nescore_stack_used`, `nescore_stack_pack`, `nescore_stack_unpack`,
+  `nescore_stack_contains`: the active game-stack bytes, measured from the top.
+- `nescore_crc32`, `nescore_write_u32le`, `nescore_read_u32le`.
+- Save-state files: `nescore_state_path_allowed` (absolute path whose parent is
+  the module's `data_path`), `nescore_state_write` (16-byte header magic,
+  version, size, CRC32; written to `target.tmp`, fsynced and renamed),
+  `nescore_state_read` (checks size, magic, version and CRC).
+
+A port's snapshot payload holds its machine state, APU, runner flags and
+contexts, the old module range and the used stack bytes.
+
+## 4. Who uses what (Phase 2)
 
 | Port | nescore files used | Local duplicates |
 |---|---|---|
-| Mega Man 1, 3, 4 | ppu, video, apu, mmc3, pad, audio, pixels | removed; `core/mm2_ppu.h`, `core/mm2_apu.h`, `core/mm3_video.h`, `core/mm3_mmc3.h` are one-line shims that include the nescore header, so game sources keep their `#include "core/..."` lines |
+| Mega Man 1, 3, 4 | ppu, video, apu, mmc3, pad, audio, pixels, ctx, runner, snap | removed; `core/mm2_ppu.h`, `core/mm2_apu.h`, `core/mm3_video.h`, `core/mm3_mmc3.h` are one-line shims that include the nescore header, so game sources keep their `#include "core/..."` lines. Mega Man 1's `core/mm1l_context.h` is a shim for `nescore_ctx.h` (`Mm1lContext`, `mm1l_setjmp`, ...) and `core/mm1l_context.c` is gone. Mega Man 3 and 4 run synchronously on the runner (no pthread, no `-lpthread`) with full relocatable snapshots instead of struct-only ones |
 | Mega Man 2 | not yet (Phase 3) | still the full Hippo Man tree |
 | smbr, contra | `nes_limits.h` | own PPU/APU for now |
 
 ## 5. Planned
 
-- **Phase 2:** `nescore_ctx` (synchronous context switch for blocking-loop
-  ports), `nescore_runner` (frame runner), `nescore_snap` (deterministic
-  snapshots for rewind, reset and save states). Move Mega Man 3 and 4 off their
-  worker threads.
-- **Phase 3:** `nescore_state` (save-state file/CRC helpers) and
-  `nescore_nobuild` (build-time ROM baking, flags, `export.map`). Bring Mega Man
+- **Phase 2 (done):** `nescore_ctx`, `nescore_runner` and `nescore_snap`
+  (including the save-state file/CRC helpers). Mega Man 1, 3 and 4 use them;
+  Mega Man 3 and 4 no longer use worker threads.
+- **Phase 3:** `nescore_nobuild` (build-time ROM baking, flags, `export.map`). Bring Mega Man
   2 onto nescore with a baked ROM, and share what `smbr` and `contra` have in
   common with it.
