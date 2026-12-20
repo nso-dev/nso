@@ -291,11 +291,12 @@ static const Color DL_PILL_INK = { 62, 52, 8, 255 };
  * quadrant q (0 TL, 1 TR, 2 BL, 3 BR), painted in bg: rounded corners on a texture. */
 static void Dl_MaskCorner(float cx, float cy, float rad, int q, Color bg)
 {
-    for (float y = 0.0f; y < rad; y += 1.0f) {
-        float h = fminf(1.0f, rad - y), dy = rad - y - h * 0.5f;
+    const float step = 0.5f;   /* half logical pixels: smooth at the 2x supersampling */
+    for (float y = 0.0f; y < rad; y += step) {
+        float h = fminf(step, rad - y), dy = rad - y - h * 0.5f;
         float dx = rad - sqrtf(fmaxf(0.0f, rad * rad - dy * dy));
         float px = q & 1 ? cx + rad - dx : cx - rad;
-        float py = q & 2 ? cy + y : cy - y - h;
+        float py = q & 2 ? cy + y : cy - rad + y;
         DrawRectangleRec((Rectangle){ px, py, dx, h }, bg);
     }
 }
