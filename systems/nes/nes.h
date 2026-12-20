@@ -1,0 +1,113 @@
+/* nes.h - STB-style NES system module */
+#ifndef NES_H
+#define NES_H
+
+#include "nso.h"
+#include "sfx.h"
+
+extern PlatformEntry nes_platform;
+extern GameEntry     nes_games[];
+extern const int     nes_game_count;
+
+#endif /* NES_H */
+
+#ifdef NES_IMPLEMENTATION
+#ifndef NES_IMPLEMENTATION_ONCE
+#define NES_IMPLEMENTATION_ONCE
+
+#include "launch.h"
+
+PlatformEntry nes_platform = {
+    .id = "nes",
+    .name = "NES",
+    .imagePath = "systems/nes/assets/nes.png",
+    .orient = SLOT_ORIENT_JAPAN,
+    .openSoundPath = "systems/nes/assets/nes_open.ogg",
+};
+
+GameEntry nes_games[] = {
+    {   /* PC Ports builds this module from the user's verified ROM. */
+        .title = "Super Mario Bros",
+        .boxartPath = "systems/nes/games/smbr/smb.png",
+        .dir = "systems/nes/games/smbr",
+        .binary = "libsmbrmod.so",
+        .orient = SLOT_ORIENT_INHERIT,
+        .stateDir = "systems/nes/games/smbr/saves",
+        .embeddedModule = true,
+    },
+    {
+        .title = "Contra",
+        .boxartPath = "systems/nes/games/contra/contra.png",
+        .dir = "systems/nes/games/contra",
+        .binary = "libcontramod.so",
+        .orient = SLOT_ORIENT_INHERIT,
+        .stateDir = "systems/nes/games/contra/saves",
+        .embeddedModule = true,
+    },
+    {
+        .title = "Mega Man",
+        .boxartPath = "systems/nes/games/megaman/mm1.png",
+        .dir = "systems/nes/games/megaman",
+        .binary = "libmegamanmod.so",
+        .orient = SLOT_ORIENT_INHERIT,
+        .stateDir = "systems/nes/games/megaman/saves",
+        .embeddedModule = true,
+    },
+    {
+        .title = "Mega Man 2",
+        .boxartPath = "systems/nes/games/megaman2/mm2.png",
+        .dir = "systems/nes/games/megaman2",
+        .binary = "libmegaman2mod.so",
+        .orient = SLOT_ORIENT_INHERIT,
+        .stateDir = "systems/nes/games/megaman2/saves",
+        .embeddedModule = true,
+    },
+    {
+        .title = "Mega Man 3",
+        .boxartPath = "systems/nes/games/megaman3/mm3.png",
+        .dir = "systems/nes/games/megaman3",
+        .binary = "libmegaman3mod.so",
+        .orient = SLOT_ORIENT_INHERIT,
+        .stateDir = "systems/nes/games/megaman3/saves",
+        .embeddedModule = true,
+    },
+    {
+        .title = "Mega Man 4",
+        .boxartPath = "systems/nes/games/megaman4/mm4.png",
+        .dir = "systems/nes/games/megaman4",
+        .binary = "libmegaman4mod.so",
+        .orient = SLOT_ORIENT_INHERIT,
+        .stateDir = "systems/nes/games/megaman4/saves",
+        .embeddedModule = true,
+    },
+    {
+        .title = "Mega Man 5",
+        .boxartPath = "systems/nes/games/megaman5/mm5.png",
+        .dir = "systems/nes/games/megaman5",
+        .binary = "libmegaman5mod.so",
+        .orient = SLOT_ORIENT_INHERIT,
+        .stateDir = "systems/nes/games/megaman5/saves",
+        .embeddedModule = true,
+    },
+    {
+        .title = "Mega Man 6",
+        .boxartPath = "systems/nes/games/megaman6/mm6.png",
+        .dir = "systems/nes/games/megaman6",
+        .binary = "libmegaman6mod.so",
+        .orient = SLOT_ORIENT_INHERIT,
+        .stateDir = "systems/nes/games/megaman6/saves",
+        .embeddedModule = true,
+    },
+};
+
+const int nes_game_count = (int)(sizeof(nes_games) / sizeof(nes_games[0]));
+
+const char *GetDataPath(const char *relativePath);
+
+static void Nes_PlayOpenSound(void)
+{
+    Sfx_Play((SfxId)SFX_NES);
+}
+
+#endif /* NES_IMPLEMENTATION_ONCE */
+#endif /* NES_IMPLEMENTATION */

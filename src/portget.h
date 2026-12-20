@@ -65,6 +65,26 @@ const PortAsset port_assets[] = {
     { "systems/nes/games/contra", "contra", "systems/nes/games/contra", "libcontramod.so",
       "systems/nes/roms", 131088,
       "c9ea66bb7cb30ad5343f1721b1d4d3219859319b", 1, "systems/nes/games/contra/saves", "systems/nes/repos/contra" },
+    /* Mega Man builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/megaman", "megaman", "systems/nes/games/megaman", "libmegamanmod.so",
+      "systems/nes/roms", 131088,
+      "f0cc04fbebb2552687309da9af94750f7161d722", 1, "systems/nes/games/megaman/saves", "systems/nes/repos/megaman" },
+    /* Mega Man 2 builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/megaman2", "megaman2", "systems/nes/games/megaman2", "libmegaman2mod.so",
+      "systems/nes/roms", 262160,
+      "6b5b9235c3f630486ed8f07a133b044eaa2e22b2", 1, "systems/nes/games/megaman2/saves", "systems/nes/repos/megaman2" },
+    /* Mega Man 4 builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/megaman4", "megaman4", "systems/nes/games/megaman4", "libmegaman4mod.so",
+      "systems/nes/roms", 524304,
+      "2ae9a049dafc8c7577584b4b9256f7ef8932b29c", 1, "systems/nes/games/megaman4/saves", "systems/nes/repos/megaman4" },
+    /* Mega Man 5 builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/megaman5", "megaman5", "systems/nes/games/megaman5", "libmegaman5mod.so",
+      "systems/nes/roms", 524304,
+      "1748e9b6ecff0c01dd14ecc7a48575e74f88b778", 1, "systems/nes/games/megaman5/saves", "systems/nes/repos/megaman5" },
+    /* Mega Man 6 builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/megaman6", "megaman6", "systems/nes/games/megaman6", "libmegaman6mod.so",
+      "systems/nes/roms", 524304,
+      "32774f6a0982534272679ac424c4191f1be5f689", 1, "systems/nes/games/megaman6/saves", "systems/nes/repos/megaman6" },
 };
 const int port_asset_count = (int)(sizeof(port_assets) / sizeof(port_assets[0]));
 

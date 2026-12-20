@@ -192,10 +192,11 @@ and `nescore_nb_raylib_include` resolve the NSO tree and compiler;
 |---|---|---|
 | Mega Man 1, 3, 4 | ppu, video, apu, mmc3, pad, audio, pixels, ctx, runner, snap | removed; `core/mm2_ppu.h`, `core/mm2_apu.h`, `core/mm3_video.h`, `core/mm3_mmc3.h` are one-line shims that include the nescore header, so game sources keep their `#include "core/..."` lines. Mega Man 1's `core/mm1l_context.h` is a shim for `nescore_ctx.h` (`Mm1lContext`, `mm1l_setjmp`, ...) and `core/mm1l_context.c` is gone. Mega Man 3 and 4 run synchronously on the runner (no pthread, no `-lpthread`) with full relocatable snapshots instead of struct-only ones |
 | Mega Man 2 | runner, snap, pixels, pad, audio, nobuild | Mega Man 2 game logic kept; the multi-game SDL frontend is reduced to a Mega Man 2-only frontend (`src/platform/mm2_frontend.c`) without SDL. `nobuild.c` (C23) replaces the `Makefile` module build and bakes `systems/nes/roms/MegaMan2/Mega Man 2 (U).nes`. Snapshots are raw and uncompressed: the module's `.data` + `.bss`, the runner contexts and the active game-stack bytes, relocated to the current load address. Links only `-lm`, built with `-fno-stack-protector` |
+| Mega Man 5, 6 | ppu, video, apu, mmc3, pad, audio, pixels, ctx, runner, snap, nobuild | removed; same one-line `core/...` shims as Mega Man 3 and 4. Both run synchronously on the runner with raw relocatable snapshots and cross-session save states; links only `-lm` |
 | smbr | pixels, snap (state files, CRC32, path check), nobuild | pad stays `smb_set_button`; audio lives in the game core |
 | contra | pad (`nescore_pad_bits_rev`), snap (state files, CRC32, path check), nobuild | own atomic audio ring and packed framebuffer kept |
 
-All six ports use `nescore_nobuild.h`.
+All eight ports use `nescore_nobuild.h`.
 
 ## 5. Planned
 
