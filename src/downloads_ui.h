@@ -1,6 +1,7 @@
 /* downloads_ui.h - the Downloads screen (the dock's cloud icon), included by main.c after
  * portget_ui.h. Two views in the Switch eShop's style:
- *  - the grid: large cards two per row (the system's art, its title under it), B Back / A OK;
+ *  - the grid: the Switch 2 eShop's grid, four cards per row (the system's art, under it a dark strip
+ *    with a status pill and its title), B Back / A OK;
  *  - a system's page: its title and maker, a big picture with the selection ring and, under it, an
  *    L / R strip of the system's art and the covers of the games it sets up; on the right one red
  *    Download button and, while it runs, its progress.
@@ -17,6 +18,7 @@ typedef enum { DLJ_IDLE = 0, DLJ_SYSTEM, DLJ_GAMES, DLJ_DONE, DLJ_FAIL } DljPhas
 typedef enum { DLG_WAIT = 0, DLG_BUILDING, DLG_READY, DLG_INSTALLED, DLG_NO_ROM, DLG_FAILED } DlgState;
 
 #define MAX_GAMES_PER_DL PG_MAX
+#define DL_COLS 4             /* the grid's cards per row */
 
 static struct {
     bool detail;              /* the system's page is open (else the grid) */
@@ -85,6 +87,8 @@ static void Dl_CoversLoad(int d)
     Dl_CoversUnload();
     for (int i = 0; i < n; i++) dl.covers[dl.nCovers++] = Dl_LoadCover(Dl_GameCover(s, &port_assets[idx[i]]));
 }
+
+static bool Dl_SysInstalled(int d);
 
 static bool Dl_Busy(void) { return dl.phase == DLJ_SYSTEM || dl.phase == DLJ_GAMES; }
 
@@ -238,7 +242,7 @@ static void Downloads_Input(bool up, bool down, bool left, bool right, bool ok, 
         return;
     }
     if (back) { Downloads_Close(); Sfx_Play(SFX_CLICK); return; }
-    int to = dl.card + (left ? -1 : right ? 1 : 0) + (up ? -2 : down ? 2 : 0);
+    int to = dl.card + (left ? -1 : right ? 1 : 0) + (up ? -DL_COLS : down ? DL_COLS : 0);
     if (to != dl.card && to >= 0 && to < dl_system_count) { dl.card = to; Sfx_Play(SFX_NAVIGATE); }
     if (ok) {
         Sfx_Play(SFX_CLICK);
@@ -277,34 +281,87 @@ static void Dl_DrawCover(Font f, Texture2D t, Rectangle r, float k)
                    (Rectangle){ r.x + (r.width - w) * 0.5f, r.y + (r.height - h) * 0.5f, w, h }, (Vector2){ 0 }, 0.0f, WHITE);
 }
 
-static void Dl_DrawTitle(Font f, float sw, float k, float left)
+static const Color DL_GRID_BG = { 24, 24, 24, 255 };     /* the Switch 2 eShop's #181818 */
+static const Color DL_STRIP = { 48, 48, 48, 255 };       /* a card's info strip, #303030 */
+static const Color DL_PILL_NEW = { 251, 214, 76, 255 };  /* the yellow "New" pill */
+static const Color DL_PILL_DONE = { 146, 222, 128, 255 };
+static const Color DL_PILL_INK = { 62, 52, 8, 255 };
+
+/* The background outside a rounded corner of radius rad at (cx, cy) (the corner arc's centre), in
+ * quadrant q (0 TL, 1 TR, 2 BL, 3 BR), painted in bg: rounded corners on a texture. */
+static void Dl_MaskCorner(float cx, float cy, float rad, int q, Color bg)
 {
-    float x = left, midY = 96.0f * k;
-    if (menuBarFontLoaded) x += StatusDrawCp(menuBarFont, MENU_BAR_CLOUD, x, midY, 72.0f * k, WHITE) + 24.0f * k;
-    StatusDrawText(f, T(S_BAR_DOWNLOADS), x, midY, 52.0f * k, WHITE);
-    DrawLineEx((Vector2){ left * 0.5f, 160.0f * k }, (Vector2){ sw - left * 0.5f, 160.0f * k }, 2.0f * k, CTL_LINE);
+    for (float y = 0.0f; y < rad; y += 1.0f) {
+        float h = fminf(1.0f, rad - y), dy = rad - y - h * 0.5f;
+        float dx = rad - sqrtf(fmaxf(0.0f, rad * rad - dy * dy));
+        float px = q & 1 ? cx + rad - dx : cx - rad;
+        float py = q & 2 ? cy + y : cy - y - h;
+        DrawRectangleRec((Rectangle){ px, py, dx, h }, bg);
+    }
+}
+
+/* The system's art covering r (cropped to r's aspect, centred). */
+static void Dl_DrawArtFill(int s, Rectangle r)
+{
+    const PlatformEntry *p = s >= 0 ? systems[s].platform : NULL;
+    DrawRectangleRec(r, p && p->texture.id ? p->bg : CTL_CARD);
+    if (!p || !p->texture.id) return;
+    float tw = (float)p->texture.width, th = (float)p->texture.height;
+    Rectangle src = { 0, 0, tw, th };
+    if (tw * r.height > th * r.width) { src.width = th * r.width / r.height; src.x = (tw - src.width) * 0.5f; }
+    else { src.height = tw * r.height / r.width; src.y = (th - src.height) * 0.5f; }
+    DrawTexturePro(p->texture, src, r, (Vector2){ 0 }, 0.0f, WHITE);
+}
+
+/* One eShop card: the system's art on top, the #303030 strip below with the status pill (yellow
+ * New, green Installed) and the system's title, centred together. */
+static void Dl_DrawCard(Font f, int d, Rectangle c, float k)
+{
+    float rad = 10.0f * k, round = 2.0f * rad / fminf(c.width, c.height);
+    float ih = c.height * 260.0f / 340.0f, sy = c.y + ih, sh2 = c.height - ih;
+    bool inst = Dl_SysInstalled(d);
+    DrawRectangleRounded(c, round, 12, DL_STRIP);
+    Dl_DrawArtFill(Dl_SysIndex(d), (Rectangle){ c.x, c.y, c.width, ih });
+    Dl_MaskCorner(c.x + rad, c.y + rad, rad, 0, DL_GRID_BG);
+    Dl_MaskCorner(c.x + c.width - rad, c.y + rad, rad, 1, DL_GRID_BG);
+
+    const char *pill = inst ? T(S_DL_INSTALLED) : T(S_DL_NEW);
+    float pfs = 24.0f * k, lfs = 31.0f * k, pad = 9.0f * k, ph = 31.0f * k, gap = 12.0f * k;
+    float pw = MeasureTextEx(f, pill, pfs, 0.0f).x + pad * 2.0f;
+    float avail = c.width - pw - gap - 40.0f * k;
+    while (lfs > 20.0f * k && MeasureTextEx(f, dl_systems[d].title, lfs, 0.0f).x > avail) lfs -= 1.0f * k;
+    const char *label = Ctl_Fit(f, dl_systems[d].title, lfs, avail);
+    float lw = MeasureTextEx(f, label, lfs, 0.0f).x;
+    float x = c.x + (c.width - pw - gap - lw) * 0.5f, mid = sy + sh2 * 0.5f;
+    DrawRectangleRounded((Rectangle){ x, mid - ph * 0.5f, pw, ph }, 0.22f, 8, inst ? DL_PILL_DONE : DL_PILL_NEW);
+    float tw = MeasureTextEx(f, pill, pfs, 0.0f).x;
+    StatusDrawText(f, pill, x + (pw - tw) * 0.5f, mid, pfs, DL_PILL_INK);
+    StatusDrawText(f, label, x + pw + gap, mid, lfs, WHITE);
 }
 
 static void Dl_DrawGrid(Font f, float sw, float sh, float k)
 {
-    float left = 96.0f * k, gap = 36.0f * k, top = 200.0f * k;
-    float cw = (sw - left * 2.0f - gap) * 0.5f, ih = cw * 0.56f, th = 86.0f * k, ch = ih + th;
-    float bottom = sh - 140.0f * k;
-    int row = dl.card / 2;
-    float scroll = fmaxf(0.0f, top + (float)(row + 1) * (ch + gap) - gap - bottom);
+    float left = 136.0f * k, gap = 16.0f * k, top = 44.0f * k, pitch = 348.0f * k;
+    float cw = (sw - left * 2.0f - gap * (float)(DL_COLS - 1)) / (float)DL_COLS, ch = 340.0f * k;
+    float bottom = sh - 124.0f * k;
+    int rows = (dl_system_count + DL_COLS - 1) / DL_COLS, row = dl.card / DL_COLS;
+    float view = bottom - top, content = (float)rows * pitch - (pitch - ch);
+    float maxScroll = fmaxf(0.0f, content - view);
+    float scroll = Clamp(top + (float)row * pitch + ch + 14.0f * k - bottom, 0.0f, maxScroll);
+    if (row == 0) scroll = 0.0f;
+    DrawRectangle(0, 0, (int)sw, (int)sh, DL_GRID_BG);
+    BeginScissorMode(0, (int)top, (int)sw, (int)(bottom - top));
     for (int d = 0; d < dl_system_count; d++) {
-        Rectangle c = { left + (float)(d % 2) * (cw + gap), top + (float)(d / 2) * (ch + gap) - scroll, cw, ch };
-        DrawRectangleRounded(c, 0.04f, 12, CTL_CARD);
-        Dl_DrawArt(Dl_SysIndex(d), (Rectangle){ c.x, c.y, cw, ih }, 0.04f);
-        DrawRectangle((int)c.x, (int)(c.y + ih - 12.0f * k), (int)cw, (int)(12.0f * k), CTL_CARD);   /* square lower edge */
-        StatusDrawText(f, Ctl_Fit(f, dl_systems[d].title, 36.0f * k, cw - 48.0f * k), c.x + 24.0f * k, c.y + ih + th * 0.5f,
-                       36.0f * k, WHITE);
-        if (d == dl.card) Ctl_DrawRing(c, 16.0f * k, k, 1.0f);
+        Rectangle c = { left + (float)(d % DL_COLS) * (cw + gap), top + (float)(d / DL_COLS) * pitch - scroll, cw, ch };
+        if (c.y + ch < top || c.y > bottom) continue;
+        Dl_DrawCard(f, d, c, k);
+        if (d == dl.card) Ctl_DrawRing(c, 10.0f * k, k, 1.0f);
     }
-    /* the title and the bottom bar over cards scrolled under them */
-    DrawRectangle(0, 0, (int)sw, (int)(166.0f * k), MENU_BG);
-    DrawRectangle(0, (int)(sh - 124.0f * k), (int)sw, (int)(124.0f * k), MENU_BG);
-    Dl_DrawTitle(f, sw, k, left);
+    EndScissorMode();
+    if (maxScroll > 0.0f) {   /* the thin rounded scrollbar on the right edge */
+        float bw = 6.0f * k, bh = view * view / content, by = top + (view - bh) * scroll / maxScroll;
+        DrawRectangleRounded((Rectangle){ sw - 26.0f * k, by, bw, bh }, 1.0f, 8, (Color){ 106, 106, 106, 255 });
+    }
     Screen_DrawBackOk(f, sw, sh, k, true);
 }
 
