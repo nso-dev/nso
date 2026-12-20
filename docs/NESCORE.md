@@ -173,19 +173,36 @@ range is moved to the module's current load address.
 A port's snapshot payload holds its machine state, APU, runner flags and
 contexts, the old module range and the used stack bytes.
 
-## 4. Who uses what (Phase 2)
+### `systems/nes/runtime/nescore_nobuild.h`
+
+Header-only build helpers for the ports' `nobuild.c` (include it after
+`nobuild.h`, with `-I$NSO_DIR`). `NESCORE_CFLAGS` is the common C23 flag set
+(`-std=c23 -O3 -Wall -Wextra -Werror -fPIC -fvisibility=hidden` plus feature
+macros). `nescore_nb_nso_dir`, `nescore_nb_cc`, `nescore_nb_runtime_include`
+and `nescore_nb_raylib_include` resolve the NSO tree and compiler;
+`nescore_nb_nescore_changed` and `nescore_nb_host_changed` decide rebuilds;
+`NESCORE_NB_EXPORT_MAP` / `NESCORE_NB_VERSION_SCRIPT` handle `export.map`.
+`nescore_nb_embed_rom(rom, symbol, skip, limit)` bakes a ROM into
+`build/embedded_rom.c` as `const unsigned char <symbol>[]` plus
+`<symbol>_len`, so a port never looks for a ROM at runtime.
+
+## 4. Who uses what (Phase 3)
 
 | Port | nescore files used | Local duplicates |
 |---|---|---|
 | Mega Man 1, 3, 4 | ppu, video, apu, mmc3, pad, audio, pixels, ctx, runner, snap | removed; `core/mm2_ppu.h`, `core/mm2_apu.h`, `core/mm3_video.h`, `core/mm3_mmc3.h` are one-line shims that include the nescore header, so game sources keep their `#include "core/..."` lines. Mega Man 1's `core/mm1l_context.h` is a shim for `nescore_ctx.h` (`Mm1lContext`, `mm1l_setjmp`, ...) and `core/mm1l_context.c` is gone. Mega Man 3 and 4 run synchronously on the runner (no pthread, no `-lpthread`) with full relocatable snapshots instead of struct-only ones |
-| Mega Man 2 | not yet (Phase 3) | still the full Hippo Man tree |
-| smbr, contra | `nes_limits.h` | own PPU/APU for now |
+| Mega Man 2 | runner, snap, pixels, nobuild | Hippo Man's own game logic kept as is. `nobuild.c` (C23) replaces the `Makefile` module build and bakes `systems/nes/roms/MegaMan2/Mega Man 2 (U).nes`; `__wrap_fopen` serves it from memory. Snapshots are relocated, zero-granule packed and LZ4 compressed (`-llz4`, no zlib), built with `-fno-stack-protector` |
+| smbr | pixels, snap (state files, CRC32, path check), nobuild | pad stays `smb_set_button`; audio lives in the game core |
+| contra | pad (`nescore_pad_bits_rev`), snap (state files, CRC32, path check), nobuild | own atomic audio ring and packed framebuffer kept |
+
+All six ports use `nescore_nobuild.h`.
 
 ## 5. Planned
 
 - **Phase 2 (done):** `nescore_ctx`, `nescore_runner` and `nescore_snap`
   (including the save-state file/CRC helpers). Mega Man 1, 3 and 4 use them;
   Mega Man 3 and 4 no longer use worker threads.
-- **Phase 3:** `nescore_nobuild` (build-time ROM baking, flags, `export.map`). Bring Mega Man
-  2 onto nescore with a baked ROM, and share what `smbr` and `contra` have in
-  common with it.
+- **Phase 3 (done):** `nescore_nobuild.h` (build-time ROM baking, flags,
+  `export.map`). Mega Man 2 is on nescore with a baked ROM and a C23
+  `nobuild.c`; `smbr` and `contra` share nescore's pixel, pad and save-state
+  helpers where they fit.
