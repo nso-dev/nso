@@ -287,44 +287,83 @@ static const Color DL_PILL_NEW = { 251, 214, 76, 255 };  /* the yellow "New" pil
 static const Color DL_PILL_DONE = { 146, 222, 128, 255 };
 static const Color DL_PILL_INK = { 62, 52, 8, 255 };
 
-/* The background outside a rounded corner of radius rad at (cx, cy) (the corner arc's centre), in
- * quadrant q (0 TL, 1 TR, 2 BL, 3 BR), painted in bg: rounded corners on a texture. */
-static void Dl_MaskCorner(float cx, float cy, float rad, int q, Color bg)
+/* The card art with its top corners rounded by the image itself: the fragment shader fades the
+ * image's alpha outside the corner arcs (anti-aliased), so nothing is painted over it. */
+static struct { Shader sh; int sizeLoc, srcLoc, radLoc; bool tried, ok; } dlRound;
+
+static bool Dl_RoundShader(void)
 {
-    const float step = 0.5f;   /* half logical pixels: smooth at the 2x supersampling */
-    for (float y = 0.0f; y < rad; y += step) {
-        float h = fminf(step, rad - y), dy = rad - y - h * 0.5f;
-        float dx = rad - sqrtf(fmaxf(0.0f, rad * rad - dy * dy));
-        float px = q & 1 ? cx + rad - dx : cx - rad;
-        float py = q & 2 ? cy + y : cy - rad + y;
-        DrawRectangleRec((Rectangle){ px, py, dx, h }, bg);
+    if (dlRound.tried) return dlRound.ok;
+    dlRound.tried = true;
+    dlRound.sh = LoadShaderFromMemory(NULL,
+        "#version 330\n"
+        "in vec2 fragTexCoord;\n"
+        "in vec4 fragColor;\n"
+        "out vec4 finalColor;\n"
+        "uniform sampler2D texture0;\n"
+        "uniform vec2 artSize;\n"      /* the art rectangle, logical pixels */
+        "uniform vec4 srcRect;\n"      /* the drawn part of the texture, 0..1: x, y, w, h */
+        "uniform float cornerRad;\n"
+        "void main() {\n"
+        "    vec2 uv = (fragTexCoord - srcRect.xy) / srcRect.zw;\n"
+        "    vec2 p = uv * artSize;\n"
+        "    float a = 1.0;\n"
+        "    if (p.y < cornerRad && (p.x < cornerRad || p.x > artSize.x - cornerRad)) {\n"
+        "        vec2 c = vec2(p.x < cornerRad ? cornerRad : artSize.x - cornerRad, cornerRad);\n"
+        "        float d = length(p - c) - cornerRad;\n"
+        "        float e = max(fwidth(d), 0.0001);\n"
+        "        a = 1.0 - smoothstep(-0.5 * e, 0.5 * e, d);\n"
+        "    }\n"
+        "    vec4 t = texture(texture0, fragTexCoord) * fragColor;\n"
+        "    finalColor = vec4(t.rgb, t.a * a);\n"
+        "}\n");
+    dlRound.ok = dlRound.sh.id > 0;
+    if (dlRound.ok) {
+        dlRound.sizeLoc = GetShaderLocation(dlRound.sh, "artSize");
+        dlRound.srcLoc = GetShaderLocation(dlRound.sh, "srcRect");
+        dlRound.radLoc = GetShaderLocation(dlRound.sh, "cornerRad");
     }
+    return dlRound.ok;
 }
 
-/* The system's art covering r (cropped to r's aspect, centred). */
-static void Dl_DrawArtFill(int s, Rectangle r)
+/* The system's art covering r (cropped to r's aspect, centred); rad > 0 rounds its top corners
+ * (the image's own alpha, via Dl_RoundShader). Nothing is drawn behind it. */
+static void Dl_DrawArtFill(int s, Rectangle r, float rad)
 {
     const PlatformEntry *p = s >= 0 ? systems[s].platform : NULL;
-    DrawRectangleRec(r, p && p->texture.id ? p->bg : CTL_CARD);
-    if (!p || !p->texture.id) return;
+    if (!p || !p->texture.id) {
+        DrawRectangleRec(r, CTL_CARD);
+        return;
+    }
     float tw = (float)p->texture.width, th = (float)p->texture.height;
     Rectangle src = { 0, 0, tw, th };
     if (tw * r.height > th * r.width) { src.width = th * r.width / r.height; src.x = (tw - src.width) * 0.5f; }
     else { src.height = tw * r.height / r.width; src.y = (th - src.height) * 0.5f; }
+    bool rounded = rad > 0.0f && Dl_RoundShader();
+    if (rounded) {
+        float size[2] = { r.width, r.height };
+        float sr[4] = { src.x / tw, src.y / th, src.width / tw, src.height / th };
+        BeginShaderMode(dlRound.sh);
+        SetShaderValue(dlRound.sh, dlRound.sizeLoc, size, SHADER_UNIFORM_VEC2);
+        SetShaderValue(dlRound.sh, dlRound.srcLoc, sr, SHADER_UNIFORM_VEC4);
+        SetShaderValue(dlRound.sh, dlRound.radLoc, &rad, SHADER_UNIFORM_FLOAT);
+    }
     DrawTexturePro(p->texture, src, r, (Vector2){ 0 }, 0.0f, WHITE);
+    if (rounded) EndShaderMode();
 }
 
 /* One eShop card: the system's art on top, the #303030 strip below with the status pill (yellow
  * New, green Installed) and the system's title, centred together. */
 static void Dl_DrawCard(Font f, int d, Rectangle c, float k)
 {
-    float rad = 10.0f * k, round = 2.0f * rad / fminf(c.width, c.height);
+    float rad = 10.0f * k;
     float ih = c.height * 260.0f / 340.0f, sy = c.y + ih, sh2 = c.height - ih;
     bool inst = Dl_SysInstalled(d);
-    DrawRectangleRounded(c, round, 12, DL_STRIP);
-    Dl_DrawArtFill(Dl_SysIndex(d), (Rectangle){ c.x, c.y, c.width, ih });
-    Dl_MaskCorner(c.x + rad, c.y + rad, rad, 0, DL_GRID_BG);
-    Dl_MaskCorner(c.x + c.width - rad, c.y + rad, rad, 1, DL_GRID_BG);
+    {   /* the strip, its bottom corners rounded; its top runs under the art, so that edge is straight */
+        Rectangle st = { c.x, sy - rad, c.width, sh2 + rad };
+        DrawRectangleRounded(st, 2.0f * rad / fminf(st.width, st.height), 12, DL_STRIP);
+    }
+    Dl_DrawArtFill(Dl_SysIndex(d), (Rectangle){ c.x, c.y, c.width, ih }, rad);
 
     const char *pill = inst ? T(S_DL_INSTALLED) : T(S_DL_NEW);
     float pfs = 24.0f * k, lfs = 31.0f * k, pad = 9.0f * k, ph = 31.0f * k, gap = 12.0f * k;
