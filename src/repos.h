@@ -59,6 +59,8 @@ const RepoEntry nso_repos[] = {
       "systems/nes/games/abadox", "libabadoxmod.so", "", "" },
     { "nes", "1942", "",
       "systems/nes/games/1942", "lib1942mod.so", "", "" },
+    { "nes", "Galaga", "",
+      "systems/nes/games/galaga", "libgalagamod.so", "", "" },
 };
 const int nso_repo_count = (int)(sizeof(nso_repos) / sizeof(nso_repos[0]));
 

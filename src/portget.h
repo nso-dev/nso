@@ -109,6 +109,10 @@ const PortAsset port_assets[] = {
     { "systems/nes/games/1942", "1942", "systems/nes/games/1942", "lib1942mod.so",
       "systems/nes/roms", 40976,
       "dfb068f72e9eb44e8dbdb181c235da6ccf6fb4bc", 1, "systems/nes/games/1942/saves", "systems/nes/repos/1942" },
+    /* Galaga builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/galaga", "galaga", "systems/nes/games/galaga", "libgalagamod.so",
+      "systems/nes/roms", 40976,
+      "da54c223d79fa59eb95437854b677cf69b5cac8a", 1, "systems/nes/games/galaga/saves", "systems/nes/repos/galaga" },
 };
 const int port_asset_count = (int)(sizeof(port_assets) / sizeof(port_assets[0]));
 

@@ -152,6 +152,15 @@ GameEntry nes_games[] = {
         .stateDir = "systems/nes/games/1942/saves",
         .embeddedModule = true,
     },
+    {
+        .title = "Galaga",
+        .boxartPath = "systems/nes/games/galaga/galaga.png",
+        .dir = "systems/nes/games/galaga",
+        .binary = "libgalagamod.so",
+        .orient = SLOT_ORIENT_INHERIT,
+        .stateDir = "systems/nes/games/galaga/saves",
+        .embeddedModule = true,
+    },
 };
 
 const int nes_game_count = (int)(sizeof(nes_games) / sizeof(nes_games[0]));
