@@ -197,6 +197,15 @@ GameEntry nes_games[] = {
         .stateDir = "systems/nes/games/smb2/saves",
         .embeddedModule = true,
     },
+    {
+        .title = "Batman: Return of the Joker",
+        .boxartPath = "systems/nes/games/batmanjoker/batmanjoker.png",
+        .dir = "systems/nes/games/batmanjoker",
+        .binary = "libbatmanjokermod.so",
+        .orient = SLOT_ORIENT_INHERIT,
+        .stateDir = "systems/nes/games/batmanjoker/saves",
+        .embeddedModule = true,
+    },
 };
 
 const int nes_game_count = (int)(sizeof(nes_games) / sizeof(nes_games[0]));

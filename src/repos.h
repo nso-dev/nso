@@ -69,6 +69,8 @@ const RepoEntry nso_repos[] = {
       "systems/nes/games/smb3", "libsmb3mod.so", "", "" },
     { "nes", "Super Mario Bros. 2", "",
       "systems/nes/games/smb2", "libsmb2mod.so", "", "" },
+    { "nes", "Batman: Return of the Joker", "",
+      "systems/nes/games/batmanjoker", "libbatmanjokermod.so", "", "" },
 };
 const int nso_repo_count = (int)(sizeof(nso_repos) / sizeof(nso_repos[0]));
 
