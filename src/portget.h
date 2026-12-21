@@ -125,6 +125,10 @@ const PortAsset port_assets[] = {
     { "systems/nes/games/smb3", "smb3", "systems/nes/games/smb3", "libsmb3mod.so",
       "systems/nes/roms", 393232,
       "6bd518e85eb46a4252af07910f61036e84b020d1", 1, "systems/nes/games/smb3/saves", "systems/nes/repos/smb3" },
+    /* Super Mario Bros. 2 builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/smb2", "smb2", "systems/nes/games/smb2", "libsmb2mod.so",
+      "systems/nes/roms", 262160,
+      "67f68cabc5237a5892aff746f5b784c62fccdfac", 1, "systems/nes/games/smb2/saves", "systems/nes/repos/smb2" },
 };
 const int port_asset_count = (int)(sizeof(port_assets) / sizeof(port_assets[0]));
 

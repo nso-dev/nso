@@ -188,6 +188,15 @@ GameEntry nes_games[] = {
         .stateDir = "systems/nes/games/smb3/saves",
         .embeddedModule = true,
     },
+    {
+        .title = "Super Mario Bros. 2",
+        .boxartPath = "systems/nes/games/smb2/smb2.png",
+        .dir = "systems/nes/games/smb2",
+        .binary = "libsmb2mod.so",
+        .orient = SLOT_ORIENT_INHERIT,
+        .stateDir = "systems/nes/games/smb2/saves",
+        .embeddedModule = true,
+    },
 };
 
 const int nes_game_count = (int)(sizeof(nes_games) / sizeof(nes_games[0]));
