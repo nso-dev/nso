@@ -9,7 +9,7 @@
  * Esc or ten idle seconds cancel, holding it 0.9 s keeps the old one); X unbinds it (Do Not Set Button, saved
  * as "none": it does not fall back to the system's map); Y on A or B toggles Turbo (nes.game.<slug>.turbo_a / turbo_b, a TURBO tag on the row, embed.h fires it); holding ZR (Left Shift) drops the game's keys
  * (nes.game.<slug>.map.*, turbo), so it follows the NES map again; B goes back to the Suspend Menu. Every change is
- * saved to nso.cfg at once. Included by main.c after padui.h. */
+ * saved to the game's config file at once. Included by main.c after padui.h. */
 #ifndef NSO_PADGAME_UI_H
 #define NSO_PADGAME_UI_H
 

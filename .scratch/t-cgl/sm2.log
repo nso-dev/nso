@@ -1,0 +1,248 @@
+INFO: Initializing raylib 6.1-dev
+INFO: Platform backend: DESKTOP (GLFW)
+INFO: Supported raylib modules:
+INFO:     > rcore:..... loaded (mandatory)
+INFO:     > rlgl:...... loaded (mandatory)
+INFO:     > rshapes:... loaded (optional)
+INFO:     > rtextures:. loaded (optional)
+INFO:     > rtext:..... loaded (optional)
+INFO:     > rmodels:... loaded (optional)
+INFO:     > raudio:.... loaded (optional)
+INFO: DISPLAY: Trying to enable VSYNC
+INFO: DISPLAY: Device initialized successfully 
+INFO:     > Display size: 1280 x 960
+INFO:     > Screen size:  640 x 480
+INFO:     > Render size:  640 x 480
+INFO:     > Viewport offsets: 0, 0
+INFO: GLAD: OpenGL extensions loaded successfully
+INFO: GL: Supported extensions count: 233
+INFO: GL: OpenGL device information:
+INFO:     > Vendor:   Mesa
+INFO:     > Renderer: llvmpipe (LLVM 22.1.8, 256 bits)
+INFO:     > Version:  4.6 (Core Profile) Mesa 26.2.7
+INFO:     > GLSL:     4.60
+INFO: GL: VAO extension detected, VAO functions loaded successfully
+INFO: GL: NPOT textures extension detected, full NPOT textures supported
+INFO: GL: DXT compressed textures supported
+INFO: GL: ETC2/EAC compressed textures supported
+INFO: PLATFORM: DESKTOP (GLFW - X11): Initialized successfully
+INFO: TEXTURE: [ID 1] Texture loaded successfully (1x1 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 1] Default texture loaded successfully
+INFO: SHADER: [ID 1] Vertex shader compiled successfully
+INFO: SHADER: [ID 2] Fragment shader compiled successfully
+INFO: SHADER: [ID 3] Program shader loaded successfully
+INFO: SHADER: [ID 3] Default shader loaded successfully
+INFO: RLGL: Render batch vertex buffers loaded successfully in RAM (CPU)
+INFO: RLGL: Render batch vertex buffers loaded successfully in VRAM (GPU)
+INFO: RLGL: Default OpenGL state initialized successfully
+INFO: TEXTURE: [ID 2] Texture loaded successfully (128x128 | GRAY_ALPHA | 1 mipmaps)
+INFO: FONT: Default font loaded successfully (224 glyphs)
+INFO: SYSTEM: Working Directory: /home/vulto/mnt/nso/.scratch/t-cgl
+INFO: TIMER: Target time per frame: 33.333 milliseconds
+mk64run: /home/vulto/mnt/nso/.scratch/t-cgl/smoke/libspaghettikartmod.so, ABI 3 (texture), 30 fps target, 640x480, vsync on
+[2026-12-02 21:44:19.463] [info] [ArchiveManager.cpp:243] Reading archive: /home/vulto/mnt/nso/.scratch/t-cgl/smoke/spaghetti.o2r
+[2026-12-02 21:44:19.465] [info] [ArchiveManager.cpp:275] Adding Archive /home/vulto/mnt/nso/.scratch/t-cgl/smoke/spaghetti.o2r to Archive Manager
+[2026-12-02 21:44:19.471] [/home/vulto/mnt/nso/repos/n64/spaghettikart-src/libultraship/src/ship/Context.cpp:282] [warning] Failed to add SDL game controller mappings from "./gamecontrollerdb.txt" (Invalid RWops)
+[21:44:19.649] [Engine.cpp:202] [info] Spaghetti Kart nso-mk64-m2c
+[21:44:19.649] [Engine.cpp:203] [info] Debug Mode deactivated
+[21:44:19.724] [ModManager.cpp:260] [info] Loaded mod: mk64-assets
+Mod Name: mk64-assets
+Version: 1.0.0-alpha1
+Dependencies:
+
+[21:44:19.725] [ModManager.cpp:260] [info] Loaded mod: extended-assets
+Mod Name: extended-assets
+Version: 1.0.0-alpha1
+Dependencies:
+
+[21:44:19.725] [ModManager.cpp:311] [info] [ModManager] Detected Mods:
+[21:44:19.725] [ModManager.cpp:313] [info]  - spaghettikart-core v0.1.0
+[21:44:19.725] [ModManager.cpp:313] [info]  - mk64-assets v1.0.0-alpha1
+[21:44:19.725] [ModManager.cpp:313] [info]  - extended-assets v1.0.0-alpha1
+[21:44:19.789] [ArchiveManager.cpp:275] [info] Adding Archive /home/vulto/mnt/nso/.scratch/t-cgl/smoke/mk64.o2r to Archive Manager
+[21:44:19.810] [ArchiveManager.cpp:275] [info] Adding Archive /home/vulto/mnt/nso/.scratch/t-cgl/smoke/spaghetti.o2r to Archive Manager
+[21:44:19.821] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_20
+[21:44:19.823] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_2
+[21:44:19.824] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_18
+[21:44:19.825] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_17
+[21:44:19.825] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_15
+[21:44:19.826] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_14
+[21:44:19.826] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_13
+[21:44:19.827] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_12
+[21:44:19.827] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_11
+[21:44:19.828] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_10
+[21:44:19.829] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_9
+[21:44:19.829] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_3
+[21:44:19.829] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_1
+[21:44:19.829] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_4
+[21:44:19.829] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_5
+[21:44:19.830] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_7
+[21:44:19.830] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_19
+[21:44:19.830] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_8
+[21:44:19.841] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_0
+[21:44:19.842] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_6
+[21:44:19.842] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_16
+[21:44:19.843] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/choco_mountain
+[21:44:19.843] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/losing_results
+[21:44:19.843] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/banshee_boardwalk
+[21:44:19.843] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/finish_5th_8th_place
+[21:44:19.843] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/dk_jungle
+[21:44:19.843] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/finish_1st_place
+[21:44:19.844] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/royal_raceway
+[21:44:19.844] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/staff_roll
+[21:44:19.844] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/block_fort
+[21:44:19.844] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/rainbow_road
+[21:44:19.844] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/award_ceremony_1st_3rd
+[21:44:19.844] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/battle_arenas
+[21:44:19.845] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/start_gird_time_attack
+[21:44:19.845] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/toads_turnpike
+[21:44:19.845] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/game_over
+[21:44:19.845] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/finish_2nd_4th_place
+[21:44:19.845] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/final_lap_fanfare
+[21:44:19.845] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/kalimari_desert
+[21:44:19.845] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/bowsers_castle
+[21:44:19.845] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/koopa_troopa_beach
+[21:44:19.846] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/moo_moo_farm
+[21:44:19.846] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/luigi_raceway
+[21:44:19.846] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/main_menu
+[21:44:19.846] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/title_screen
+[21:44:19.846] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/sound_player
+[21:44:19.846] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/star_jingle
+[21:44:19.846] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/double_deck
+[21:44:19.846] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/award_ceremony_4th_8th
+[21:44:19.847] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/yoshi_valley
+[21:44:19.847] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/winning_results
+[21:44:19.847] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/award_ceremony_buildup
+[21:44:19.847] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/mario_raceway
+[21:44:19.847] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/start_grid_gp_vs
+[21:44:19.847] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/frappe_snowland
+[21:44:19.847] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/wario_stadium
+[21:44:19.847] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/vs_battle_results
+[21:44:19.847] [Engine.cpp:652] [info] Audio thread started
+[21:44:19.848] [SceneManager.cpp:167] [info] [SceneManager] [LoadTrackInfo] Loading TrackInfo...
+[SceneManager] [LoadTrackInfoData] ResourceName: hm:harbour, Name: harbour, DebugName: harbour, Length: 100m
+[TrackBrowser] Added custom track harbour
+[21:44:19.848] [SceneManager.cpp:203] [info] [SceneManager] [LoadTrackInfo] Loaded TrackInfo!
+
+mk64run: init 722 ms
+ALSA lib /var/tmp/portage/media-libs/alsa-lib-1.2.16.1/work/alsa-lib-1.2.16.1/src/pcm/pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM default
+ALSA lib /var/tmp/portage/media-libs/alsa-lib-1.2.16.1/work/alsa-lib-1.2.16.1/src/pcm/pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM dmix
+ALSA lib /var/tmp/portage/media-libs/alsa-lib-1.2.16.1/work/alsa-lib-1.2.16.1/src/pcm/pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM dmix:0
+ALSA lib /var/tmp/portage/media-libs/alsa-lib-1.2.16.1/work/alsa-lib-1.2.16.1/src/pcm/pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM dmix:0,0
+ALSA lib /var/tmp/portage/media-libs/alsa-lib-1.2.16.1/work/alsa-lib-1.2.16.1/src/pcm/pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM hw
+ALSA lib /var/tmp/portage/media-libs/alsa-lib-1.2.16.1/work/alsa-lib-1.2.16.1/src/pcm/pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM hw:0
+ALSA lib /var/tmp/portage/media-libs/alsa-lib-1.2.16.1/work/alsa-lib-1.2.16.1/src/pcm/pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM hw:0,0
+[Game] Registering Game Content...
+[Game] Game Content Registered!
+
+Pool Start: 0x7fb193eda000, Pool End: 0x7fb1a3eda000, size: 0x10000000
+gNextFreeMemoryAddress: 0x7FB193EDA000
+
+Editor: Loading Editor...
+Editor: Loading Complete!
+WARNING: AUDIO: Failed to initialize playback device
+WARNING: AUDIO: Failed to create data conversion pipeline
+WARNING: STREAM: Failed to load audio buffer, stream could not be created
+INFO: TIMER: Target time per frame: 33.333 milliseconds
+mk64run: frame 0: 30 fps
+mk64run: frame 148, 29.58 fps
+  frame()    n=148   mean=  5.833 p50=  5.359 p95=  7.496 p99= 18.337 max=108.087 ms
+  present    n=148   mean= 33.809 p50= 33.339 p95= 33.354 p99= 33.362 max=114.267 ms
+mk64run: frame 298, 29.98 fps
+  frame()    n=150   mean=  3.287 p50=  2.903 p95=  6.465 p99=  7.024 max= 26.849 ms
+  present    n=150   mean= 33.354 p50= 33.339 p95= 33.353 p99= 33.363 max= 35.668 ms
+mk64run: frame 448, 29.99 fps
+  frame()    n=150   mean=  2.209 p50=  2.308 p95=  2.639 p99=  5.592 max=  6.954 ms
+  present    n=150   mean= 33.339 p50= 33.339 p95= 33.358 p99= 33.362 max= 33.363 ms
+mk64run: frame 598, 30.00 fps
+  frame()    n=150   mean=  1.400 p50=  1.231 p95=  2.257 p99=  2.559 max= 22.411 ms
+  present    n=150   mean= 33.339 p50= 33.339 p95= 33.360 p99= 33.366 max= 33.367 ms
+mk64run: frame 660 rumble 0.20
+mk64run: frame 660 pad 1 rumble 0.20
+mk64run: frame 662 rumble 0.00
+mk64run: frame 662 pad 1 rumble 0.00
+mk64run: frame 748, 29.98 fps
+  frame()    n=150   mean=  2.465 p50=  1.721 p95=  3.784 p99=  8.036 max= 29.523 ms
+  present    n=150   mean= 33.351 p50= 33.339 p95= 33.357 p99= 33.368 max= 35.151 ms
+mk64run: frame 750 rumble 0.20
+mk64run: frame 750 pad 1 rumble 0.20
+mk64run: frame 752 rumble 0.00
+mk64run: frame 752 pad 1 rumble 0.00
+mk64run: frame 795 rumble 0.20
+mk64run: frame 795 pad 1 rumble 0.20
+mk64run: frame 797 rumble 0.00
+mk64run: frame 797 pad 1 rumble 0.00
+mk64run: frame 885 rumble 0.20
+mk64run: frame 885 pad 1 rumble 0.20
+mk64run: frame 887 rumble 0.00
+mk64run: frame 887 pad 1 rumble 0.00
+mk64run: frame 898, 30.00 fps
+  frame()    n=150   mean=  1.701 p50=  1.523 p95=  2.323 p99=  9.339 max= 26.827 ms
+  present    n=150   mean= 33.339 p50= 33.339 p95= 33.351 p99= 33.364 max= 33.365 ms
+mk64run: frame 930 rumble 0.20
+mk64run: frame 930 pad 1 rumble 0.20
+mk64run: frame 932 rumble 0.00
+mk64run: frame 932 pad 1 rumble 0.00
+mk64run: frame 975 rumble 0.20
+mk64run: frame 975 pad 1 rumble 0.20
+mk64run: frame 977 rumble 0.00
+mk64run: frame 977 pad 1 rumble 0.00
+[Registry] Invoking mk:luigi_raceway
+Loading Track 8
+[Game.cpp] Clean World
+[Track] Loading... mk:luigi_raceway
+[21:44:53.199] [code_800029B0.c:193] [debug] Setup Race!
+[21:44:53.199] [code_800029B0.c:194] [debug] Game Speed: 2
+mk64run: frame 1046, 29.43 fps
+  frame()    n=148   mean=  6.715 p50=  1.617 p95= 16.971 p99= 19.185 max=124.977 ms
+  present    n=148   mean= 33.977 p50= 33.339 p95= 33.359 p99= 33.377 max=127.850 ms
+mk64run: frame 1196, 29.89 fps
+  frame()    n=150   mean= 11.123 p50= 10.975 p95= 15.154 p99= 27.605 max= 45.766 ms
+  present    n=150   mean= 33.460 p50= 33.338 p95= 33.364 p99= 35.515 max= 49.388 ms
+mk64run: frame 1346, 30.00 fps
+  frame()    n=150   mean= 10.988 p50= 10.723 p95= 14.375 p99= 17.035 max= 19.094 ms
+  present    n=150   mean= 33.339 p50= 33.338 p95= 33.360 p99= 33.365 max= 33.372 ms
+mk64run: frame 1496, 30.00 fps
+  frame()    n=150   mean=  9.933 p50= 10.131 p95= 11.849 p99= 15.728 max= 16.552 ms
+  present    n=150   mean= 33.338 p50= 33.339 p95= 33.355 p99= 33.361 max= 33.365 ms
+mk64run: frame 1577 rumble 0.15
+mk64run: frame 1577 pad 1 rumble 0.15
+mk64run: frame 1586 rumble 0.00
+mk64run: frame 1586 pad 1 rumble 0.00
+mk64run: frame 1646, 30.00 fps
+  frame()    n=150   mean=  9.635 p50=  9.673 p95= 11.933 p99= 12.920 max= 13.784 ms
+  present    n=150   mean= 33.339 p50= 33.339 p95= 33.351 p99= 33.364 max= 33.373 ms
+mk64run: frame 1700 rewind save ok
+mk64run: trace pass 1 frame 1700 978aadda38b5653c
+mk64run: trace pass 1 frame 1701 cb3ca58718fa2c9e
+mk64run: trace pass 1 frame 1702 2f401c07fffdf2cd
+mk64run: trace pass 1 frame 1703 53289c798d68a665
+mk64run: trace pass 1 frame 1704 4c3b066f496dffc1
+mk64run: trace pass 1 frame 1705 dbc95807543833b5
+mk64run: trace pass 1 frame 1706 d91ee295fddc94fb
+mk64run: trace pass 1 frame 1707 8050a4c85b45d9f3
+mk64run: trace pass 1 frame 1708 7812d2cf2eefbfcc
+mk64run: trace pass 1 frame 1709 a9dc715f26d6c8b5
+[RaceManager] Selected human item probability table mk:human_grand_prix
+[RaceManager] Selected cpu item probability table mk:cpu_grand_prix
+INFO: FILEIO: [rwpass1_1710.png] File saved successfully
+INFO: FILEIO: [rwpass1_1710.png] Image exported successfully
+mk64run: trace pass 1 frame 1710 d67bf9986ae616c4
+mk64run: trace pass 1 frame 1711 1efab6859abb563c
+mk64run: trace pass 1 frame 1712 a9fc7c1a28d159fb
+mk64run: trace pass 1 frame 1713 014f05136c3c7a1f
+mk64run: trace pass 1 frame 1714 f2b2f50e89d13582
+mk64run: trace pass 1 frame 1715 05ef16eff9e5e012
+mk64run: trace pass 1 frame 1716 2f3a939656c619c0
+mk64run: trace pass 1 frame 1717 13705c85b4269e3d
+mk64run: trace pass 1 frame 1718 ce8c6d2adfd62181
+mk64run: trace pass 1 frame 1719 746526d72fea2998
+mk64run: frame 1720 (end)
+  frame()    n=74    mean=  8.851 p50=  9.082 p95= 11.420 p99= 11.845 max= 11.845 ms
+  present    n=74    mean= 38.206 p50= 33.339 p95= 33.363 p99=292.401 max=292.401 ms
+INFO: STREAM: Unloaded audio stream data from RAM
+WARNING: AUDIO: Device could not be closed, not currently initialized
+INFO: TEXTURE: [ID 2] Unloaded texture data from VRAM (GPU)
+INFO: SHADER: [ID 3] Default shader unloaded successfully
+INFO: TEXTURE: [ID 1] Default texture unloaded successfully
+INFO: Window closed successfully

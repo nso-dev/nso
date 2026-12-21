@@ -1,0 +1,4 @@
+4000 Right 150
+1500 shot /home/vulto/mnt/nso/.scratch/t-cgl/q1.png
+500 a 150
+6000 shot /home/vulto/mnt/nso/.scratch/t-cgl/q2.png

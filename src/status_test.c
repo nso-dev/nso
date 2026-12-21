@@ -8,13 +8,9 @@
 #include <string.h>
 #include "nso.h"
 #define NES_IMPLEMENTATION
-#include "systems/nes.h"
-#define SNES_IMPLEMENTATION
-#include "systems/snes.h"
-#define N64_IMPLEMENTATION
-#include "systems/n64.h"
-#define GAMECUBE_IMPLEMENTATION
-#include "systems/gamecube.h"
+#include "../systems/nes/nes.h"
+
+void Sfx_Play(SfxId id) { (void)id; }   /* nes.h's open sound, not played by the test */
 #define STATUS_IMPLEMENTATION
 #include "status.h"
 
@@ -81,35 +77,18 @@ static void check_sys(const char *name, const GameEntry *g, int n,
 
 int main(void)
 {
+    (void)Nes_PlayOpenSound;   /* defined by nes.h for main.c */
     int counts[ST_COUNT] = { 0 }, total;
     /* NES "none" comes from the catalog at run time, not a fixed number */
-    check_sys("NES", nes_games, nes_game_count, (int[ST_COUNT]){ 5, 3, count_none(nes_games, nes_game_count) }, counts);
-    check_sys("SNES", snes_games, snes_game_count, (int[ST_COUNT]){ 8, 3, count_none(snes_games, snes_game_count) }, counts);
-    check_sys("Nintendo 64", n64_games, n64_game_count, (int[ST_COUNT]){ 7, 12, 222 }, counts);
-    check_sys("GameCube", gamecube_games, gamecube_game_count, (int[ST_COUNT]){ 0, 4, 0 }, counts);
+    check_sys("NES", nes_games, nes_game_count, (int[ST_COUNT]){ 0, 27, count_none(nes_games, nes_game_count) }, counts);
     total = 0;
     for (int i = 0; i < nes_game_count; i++) if (!nes_games[i].group || !nes_games[i].group[0]) total++;
-    for (int i = 0; i < snes_game_count; i++) if (!snes_games[i].group || !snes_games[i].group[0]) total++;
-    for (int i = 0; i < n64_game_count; i++) if (!n64_games[i].group || !n64_games[i].group[0]) total++;
-    for (int i = 0; i < gamecube_game_count; i++) if (!gamecube_games[i].group || !gamecube_games[i].group[0]) total++;
     expect("sum of categories", counts[0] + counts[1] + counts[2], total);
-    if (counts[ST_RECOMP] <= 0 || counts[ST_NATIVE] <= 0 || counts[ST_NONE] <= 0) {
-        fprintf(stderr, "a category is empty\n");
-        fails++;
-    }
+    expect("NES native", counts[ST_NATIVE], 27);   /* the NES catalog: SMBR, Contra, Mega Man 1-6, Ninja Gaiden 1-3, Super C, Abadox, 1942, Galaga, Magic Carpet, Gradius, Super Mario Bros. 3, Super Mario Bros. 2, Batman: Return of the Joker, Alpha Mission, Tiger-Heli, Gun Smoke, Battletoads, Battletoads Double Dragon, Castlevania and Castlevania II, all native ports */
 
     type_of(nes_games, nes_game_count, "Super Mario Bros", ST_NATIVE);
-    type_of(nes_games, nes_game_count, "Dr. Mario", ST_RECOMP);
-    type_of(nes_games, nes_game_count, "Mega Man 3", ST_RECOMP);
-    type_of(snes_games, snes_game_count, "Super Mario World", ST_NATIVE);
-    type_of(snes_games, snes_game_count, "Star Fox", ST_RECOMP);
-    type_of(n64_games, n64_game_count, "Super Mario 64", ST_NATIVE);
-    type_of(n64_games, n64_game_count, "Legend of Zelda: Ocarina of Time", ST_NATIVE);
-    type_of(n64_games, n64_game_count, "Mario Party 3", ST_RECOMP);
-    type_of(n64_games, n64_game_count, "AeroGauge", ST_RECOMP);
-    type_of(n64_games, n64_game_count, "Banjo Kazooie", ST_NATIVE);
-    type_of(n64_games, n64_game_count, "Killer Instinct Gold", ST_NONE);
-    type_of(gamecube_games, gamecube_game_count, "Metroid Prime", ST_NATIVE);
+    type_of(nes_games, nes_game_count, "Contra", ST_NATIVE);
+    type_of(nes_games, nes_game_count, "Mega Man 2", ST_NATIVE);
 
     GameEntry unknown = { .title = "x", .dir = "repos/n64/mystery", .binary = "b" };
     expect("unknown dir is flagged", Status_Known(&unknown), 0);

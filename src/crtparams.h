@@ -6,7 +6,7 @@
  * and when that is unset too, the stock value. The angle keeps MAME-PSGS.vsh's `const vec2 angle`
  * (0, -0.01) unless the user set it (angleSet).
  *
- * The effect itself has a per-game switch too: nso.cfg "crteffect.<system>.<title slug>" = on | off, unset
+ * The effect itself has a per-game switch too: the game's config file "crteffect.<system>.<title slug>" = on | off, unset
  * inherits the system's CRT Effect toggle (CrtEffect_Resolve).
  *
  * A hooked port runs as its own process: NSO writes the resolved values to a small "run" file
@@ -96,7 +96,7 @@ extern CrtSession crtSession;
 void CrtSession_End(void);
 /* defPath / runPath may be NULL (runPath: only a hooked port has one). Loads the steps and resolves them. */
 void CrtSession_Begin(const char *gamePath, const char *defPath, const char *runPath);
-/* After Begin: the game's own on / off switch is read from cfgPath (nso.cfg) under key; sysOn is the system's
+/* After Begin: the game's own on / off switch is read from cfgPath under key; sysOn is the system's
  * toggle. live: the running game follows a change at once. */
 void CrtSession_SetEffect(const char *cfgPath, const char *key, bool sysOn, bool live, bool perGame);
 /* The game's new steps (-1 = unset) and switch (-1 inherits): saved, resolved, and written to the run file.

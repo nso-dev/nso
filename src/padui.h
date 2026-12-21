@@ -77,15 +77,18 @@ static char padCandDev[40];
 static double padCandT = 0.0;
 
 static void Pad_LoadMaps(void) {
-    char cfg[2112];
-    Lang_ConfigPath(cfg, sizeof(cfg));
-    char *text = Cfg_ReadAll(cfg);
-    if (!text) return;
-    PadMap_Load(&PADSYS_NES, &nesPad, text);
-    PadMap_Load(&PADSYS_SNES, &snesPad, text);
-    PadMap_Load(&PADSYS_N64, &n64Pad, text);
-    PadMap_Load(&PADSYS_GC, &gcPad, text);
-    free(text);
+    for (int s = 0; s < systemCount; s++) {
+        const char *id = systems[s].platform->id;
+        char cfg[2112];
+        snprintf(cfg, sizeof(cfg), "%s/systems/%s/config/nso.cfg", GetBaseDirectory(), id);
+        char *text = Cfg_ReadAll(cfg);
+        if (!text) continue;
+        if (strcmp(id, "nes") == 0) PadMap_Load(&PADSYS_NES, &nesPad, text);
+        else if (strcmp(id, "snes") == 0) PadMap_Load(&PADSYS_SNES, &snesPad, text);
+        else if (strcmp(id, "n64") == 0) PadMap_Load(&PADSYS_N64, &n64Pad, text);
+        else if (strcmp(id, "gamecube") == 0) PadMap_Load(&PADSYS_GC, &gcPad, text);
+        free(text);
+    }
 }
 
 static void Pad_SaveMap(void) {

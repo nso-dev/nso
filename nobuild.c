@@ -433,6 +433,7 @@ static void build_nso(int release, Cstr version)
         args = cstr_array_append(args, CONCAT("-DNSO_VERSION=\"", version, "\""));
     }
     args = cstr_array_append(args, "-pthread");
+    args = cstr_array_append(args, "-rdynamic");
     args = cstr_array_append(args, "-o");
     args = cstr_array_append(args, output);
     for (size_t i = 0; i < object_count; ++i) args = cstr_array_append(args, objects[i]);

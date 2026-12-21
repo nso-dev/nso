@@ -10,7 +10,6 @@ static int detailsRow = 0;   /* 0 = version (when shown), 1 = install */
 static void Details_Open(void) {
     detailsOpen = true;
     detailsRow = 0;
-    Repo_RefreshLocal();
     InfoBar_Request(INFO_BAR_NONE);
 }
 
@@ -82,8 +81,7 @@ static void Details_Update(float dt) {
 
 static int Details_Repo(const GameEntry *g) { return Game_Repo(g); }
 
-static void Details_HandleInput(bool gpConfirm, bool gpBack,
-                                bool gpLeft, bool gpRight, bool gpUp, bool gpDown) {
+static void Details_HandleInput(bool gpBack, bool gpLeft, bool gpRight) {
     bool gp = IsGamepadAvailable(nsoNavPad);
     if (!detailsOpen) return;   /* sliding out */
     if (IsKeyPressed(KEY_B) || gpBack) {
@@ -92,15 +90,8 @@ static void Details_HandleInput(bool gpConfirm, bool gpBack,
     }
     if (GameIdx >= ActiveGameCount()) return;
     const GameEntry *g = &ActiveGames()[GameIdx];
-    bool confirm = IsKeyPressed(KEY_A) || gpConfirm;
-    int repo = Details_Repo(g);
     bool hasVer = Version_CountAt(currentSystem, g->title) > 1;
-    bool hasInst = Repo_Offer(repo);
-    if (hasVer && hasInst) {
-        if (IsKeyPressed(KEY_UP) || gpUp) detailsRow = 0;
-        if (IsKeyPressed(KEY_DOWN) || gpDown) detailsRow = 1;
-    } else if (hasVer) detailsRow = 0;
-    else detailsRow = 1;
+    detailsRow = hasVer ? 0 : 1;
     if (hasVer && detailsRow == 0) {
         int dir = 0;
         if (IsKeyPressed(KEY_RIGHT) || gpRight) dir = 1;
@@ -112,9 +103,6 @@ static void Details_HandleInput(bool gpConfirm, bool gpBack,
             const PortAsset *pa = PortGet_ForModule(now->dir, now->binary);
             if (pa && !PortGet_Ready(pa)) PortGet_Start(pa);
         }
-    }
-    if (hasInst && detailsRow == 1) {   /* Install is the highlighted row while offered */
-        if (confirm) Repo_Enqueue(repo, true);
     }
     if (IsKeyPressed(KEY_Y) || padCDown || (gp && IsGamepadButtonPressed(nsoNavPad, NSO_BTN_Y))) {
         Sfx_Play(SFX_CLICK);
@@ -268,8 +256,6 @@ static void Details_Draw(Font font) {
         const char *u = nso_repos[repo].url;
         if (strncmp(u, "https://", 8) == 0) u += 8;
         snprintf(source, sizeof(source), "%s", u);
-        Msg_Format(&repoMsg[repo], status, sizeof(status));
-        if (repo == repoRunning) strncat(status, "...", sizeof(status) - strlen(status) - 1);
     } else {
         snprintf(source, sizeof(source), "%s", g->dir ? g->dir : "-");
     }
@@ -295,7 +281,7 @@ static void Details_Draw(Font font) {
         float rs = sh * 0.033f, rh = rowH, ry = rowY;
         float rx = tx - sw * 0.012f, rw = sw * 0.56f;
         Rectangle rr = { rx, ry, rw, rh };
-        bool focus = detailsRow == 0 || !Repo_Offer(repo);
+        bool focus = true;
         DrawRectangleRounded(rr, 2.0f * rad / rh, 12, Fade((Color){ 250, 252, 252, 255 }, a));
         if (focus) Details_GlowRect(rr, rad, fmaxf(2.0f, sh * 0.0045f), a);
         char line[256];
@@ -303,18 +289,6 @@ static void Details_Draw(Font font) {
         Details_Text(font, line, (Vector2){ tx, ry + (rh - rs) * 0.5f }, rs, rw - sw * 0.03f,
                      Fade(ink, a));
         rowY = ry + rh + rowGap;
-    }
-
-    /* Install is highlighted while offered (and focused when both rows exist). */
-    if (Repo_Offer(repo)) {
-        float rs = sh * 0.033f, rh = rowH, ry = rowY;
-        float rx = tx - sw * 0.012f, rw = sw * 0.56f;
-        Rectangle rr = { rx, ry, rw, rh };
-        bool focus = detailsRow == 1 || verN <= 1;
-        DrawRectangleRounded(rr, 2.0f * rad / rh, 12, Fade((Color){ 250, 252, 252, 255 }, a));
-        if (focus) Details_GlowRect(rr, rad, fmaxf(2.0f, sh * 0.0045f), a);
-        Details_Text(font, T(S_DET_INSTALL), (Vector2){ tx, ry + (rh - rs) * 0.5f }, rs, rw - sw * 0.03f,
-                     Fade(ink, a));
     }
 
     DrawInfoBarEx(font, T(showHidden[currentSystem] ? S_DET_INFO_HIDDEN : S_DET_INFO), a, 0.0f);

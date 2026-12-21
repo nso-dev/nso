@@ -1,0 +1,9 @@
+DISPLAY=:99
+xkeys: a
+xkeys: Return
+xkeys: z
+xkeys: Return
+xkeys: shot /home/vulto/mnt/nso/.scratch/orient3/s1.png
+xkeys: z
+xkeys: shot /home/vulto/mnt/nso/.scratch/orient3/s2.png
+xkeys: shot /home/vulto/mnt/nso/.scratch/orient3/s3.png

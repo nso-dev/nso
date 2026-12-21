@@ -1,0 +1,6 @@
+4000 Down 150
+800 shot /home/vulto/mnt/nso/.scratch/t-cgl/r1.png
+500 a 150
+5000 shot /home/vulto/mnt/nso/.scratch/t-cgl/r2.png
+500 Return 150
+6000 shot /home/vulto/mnt/nso/.scratch/t-cgl/r3.png

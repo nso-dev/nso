@@ -133,6 +133,38 @@ const PortAsset port_assets[] = {
     { "systems/nes/games/batmanjoker", "batmanjoker", "systems/nes/games/batmanjoker", "libbatmanjokermod.so",
       "systems/nes/roms", 393232,
       "668a395cf7215f677b6df6c4c8c93e1bb439dc25", 1, "systems/nes/games/batmanjoker/saves", "systems/nes/repos/batmanjoker" },
+    /* Alpha Mission builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/alpha", "alpha", "systems/nes/games/alpha", "libalphamod.so",
+      "systems/nes/roms", 65552,
+      "placeholder_sha1_for_alpha_mission_rom", 1, "systems/nes/games/alpha/saves", "systems/nes/repos/alpha" },
+    /* Tiger-Heli builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/tigerheli", "tigerheli", "systems/nes/games/tigerheli", "libtigerhelimod.so",
+      "systems/nes/roms", 65552,
+      "e0bc183e7823ae96a60c1ef682fa9f238bad9f10", 1, "systems/nes/games/tigerheli/saves", "systems/nes/repos/tigerheli" },
+    /* Gun Smoke builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/gunsmoke", "gunsmoke", "systems/nes/games/gunsmoke", "libgunsmokemod.so",
+      "systems/nes/roms", 131088,
+      "612f2aa339bf1ae54b466f1574752cd753097503", 1, "systems/nes/games/gunsmoke/saves", "systems/nes/repos/gunsmoke" },
+    /* Battletoads builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/battletoads", "battletoads", "systems/nes/games/battletoads", "libbattletoadsmod.so",
+      "systems/nes/roms", 262160,
+      "5c3a497a82be60704dedf45248b6ad9b32c855ab", 1, "systems/nes/games/battletoads/saves", "systems/nes/repos/battletoads" },
+    /* Battletoads Double Dragon builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/btdd", "btdd", "systems/nes/games/btdd", "libbtddmod.so",
+      "systems/nes/roms", 262160,
+      "61832d0f955cff169ff059bd557be4f522b15b7c", 1, "systems/nes/games/btdd/saves", "systems/nes/repos/btdd" },
+    /* Castlevania builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/castlevania", "castlevania", "systems/nes/games/castlevania", "libcastlevaniamod.so",
+      "systems/nes/roms", 132112,
+      "a31b8bd5b370a9103343c866f3c2b2998e889341", 1, "systems/nes/games/castlevania/saves", "systems/nes/repos/castlevania" },
+    /* Castlevania II: Simon's Quest builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/castlevania2", "castlevania2", "systems/nes/games/castlevania2", "libcv2mod.so",
+      "systems/nes/roms", 262160,
+      "d6b96fd98ae480c694a103fe9a5d7d84eeafb6f7", 1, "systems/nes/games/castlevania2/saves", "systems/nes/repos/castlevania2" },
+    /* Castlevania III: Dracula's Curse builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/castlevania3", "castlevania3", "systems/nes/games/castlevania3", "libcv3mod.so",
+      "systems/nes/roms", 393232,
+      "f91281d5d9cc26bcf6fb4de2f5be086bc633d49b", 1, "systems/nes/games/castlevania3/saves", "systems/nes/repos/castlevania3" },
 };
 const int port_asset_count = (int)(sizeof(port_assets) / sizeof(port_assets[0]));
 

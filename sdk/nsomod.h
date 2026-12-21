@@ -1,9 +1,6 @@
 /* nsomod.h - the one API every in-process game module exports to NSO
  * (src/embed.h dlopen()s systems/<system>/<game>/build/lib<game>mod.so and calls
  * nsomod_get_api()). Each module wraps one native port, untouched:
- * systems/nes/smbr (SMBR, NES), systems/nes/mm3 (Megaman3NESRecomp, NES)
- * (rev smw, SNES)
- * (sm64ex, N64).
  *  - no user-facing window or menu; NSO owns the controller overlay and pause UI;
  *  - the host calls frame() at fps and audio_pull() on its audio path;
  *  - API calls are serialized by NSO. A port may own worker threads internally,

@@ -13,9 +13,9 @@ int main(void)
         "  {\"name\": \"nso-0.2.2-src.tar.gz\", \"digest\": \"sha256:"
         "1111111111111111111111111111111111111111111111111111111111111111\","
         "   \"browser_download_url\": \"https://github.com/nso-dev/nso/releases/download/v0.2.2/nso-0.2.2-src.tar.gz\"},\n"
-        "  {\"name\": \"nso-0.2.2-linux-x86_64.tar.gz\", \"digest\": \"sha256:"
+        "  {\"name\": \"nso-0.2.2-linux-x86_64\", \"digest\": \"sha256:"
         "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcd\","
-        "   \"browser_download_url\": \"https://github.com/nso-dev/nso/releases/download/v0.2.2/nso-0.2.2-linux-x86_64.tar.gz\"}\n"
+        "   \"browser_download_url\": \"https://github.com/nso-dev/nso/releases/download/v0.2.2/nso-0.2.2-linux-x86_64\"}\n"
         " ]\n}";
 
     CHECK(Update_VersionNewer("v0.2.2", "0.2.1"));
@@ -28,14 +28,14 @@ int main(void)
 
     CHECK(Update_ParseRelease(json, tag, sizeof tag, url, sizeof url, dig, sizeof dig, 0));
     CHECK(strcmp(tag, "v0.2.2") == 0);
-    CHECK(strstr(url, "linux-x86_64.tar.gz") != NULL);
+    CHECK(strstr(url, "linux-x86_64") != NULL);
     CHECK(strcmp(dig, "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcd") == 0);
 
     /* foreign host is refused unless the test override is on */
     {
         static const char evil[] =
             "{\"tag_name\":\"v9.9.9\",\"assets\":[{\"browser_download_url\":"
-            "\"https://evil.example/nso-9.9.9-linux-x86_64.tar.gz\"}]}";
+            "\"https://evil.example/nso-9.9.9-linux-x86_64\"}]}";
         CHECK(!Update_ParseRelease(evil, tag, sizeof tag, url, sizeof url, dig, sizeof dig, 0));
         CHECK(Update_ParseRelease(evil, tag, sizeof tag, url, sizeof url, dig, sizeof dig, 1));
         CHECK(dig[0] == '\0');
@@ -51,8 +51,8 @@ int main(void)
             "{\"url\":\"x\",\"author\":{\"login\":\"Vulto\"},\"tag_name\":\"v0.3.0\",\"target_commitish\":\"main\","
             "\"name\":\"NSO 0.3.0 \\u2014 updates\",\"assets\":[{\"name\":\"nso-0.3.0-src.tar.gz\",\"size\":11,"
             "\"browser_download_url\":\"https://github.com/nso-dev/nso/releases/download/v0.3.0/nso-0.3.0-src.tar.gz\"},"
-            "{\"name\":\"nso-0.3.0-linux-x86_64.tar.gz\",\"size\": 39867492,\"digest\":null,"
-            "\"browser_download_url\":\"https://github.com/nso-dev/nso/releases/download/v0.3.0/nso-0.3.0-linux-x86_64.tar.gz\"}],"
+            "{\"name\":\"nso-0.3.0-linux-x86_64\",\"size\": 39867492,\"digest\":null,"
+            "\"browser_download_url\":\"https://github.com/nso-dev/nso/releases/download/v0.3.0/nso-0.3.0-linux-x86_64\"}],"
             "\"body\":\"## Changes\\r\\n\\r\\n- **Updates menu.** The Downloads button opens it.\\n"
             "- Fix: \\\"quoted\\\" `code` and [a link](https://x.y) \\ud83c\\udfae\\n\"}";
         UpdateInfo u;

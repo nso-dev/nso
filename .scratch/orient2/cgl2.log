@@ -1,0 +1,301 @@
+DISPLAY=:99
+NSO_PID 194101
+INFO: Initializing raylib 6.1-dev
+INFO: Platform backend: DESKTOP (GLFW)
+INFO: Supported raylib modules:
+INFO:     > rcore:..... loaded (mandatory)
+INFO:     > rlgl:...... loaded (mandatory)
+INFO:     > rshapes:... loaded (optional)
+INFO:     > rtextures:. loaded (optional)
+INFO:     > rtext:..... loaded (optional)
+INFO:     > rmodels:... loaded (optional)
+INFO:     > raudio:.... loaded (optional)
+INFO: DISPLAY: Trying to enable MSAA x4
+INFO: DISPLAY: Device initialized successfully 
+INFO:     > Display size: 1920 x 1080
+INFO:     > Screen size:  1920 x 1080
+INFO:     > Render size:  1920 x 1080
+INFO:     > Viewport offsets: 0, 0
+INFO: GLAD: OpenGL extensions loaded successfully
+INFO: GL: Supported extensions count: 233
+INFO: GL: OpenGL device information:
+INFO:     > Vendor:   Mesa
+INFO:     > Renderer: llvmpipe (LLVM 22.1.8, 256 bits)
+INFO:     > Version:  4.6 (Core Profile) Mesa 26.2.7
+INFO:     > GLSL:     4.60
+INFO: GL: VAO extension detected, VAO functions loaded successfully
+INFO: GL: NPOT textures extension detected, full NPOT textures supported
+INFO: GL: DXT compressed textures supported
+INFO: GL: ETC2/EAC compressed textures supported
+INFO: PLATFORM: DESKTOP (GLFW - X11): Initialized successfully
+INFO: TEXTURE: [ID 1] Texture loaded successfully (1x1 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 1] Default texture loaded successfully
+INFO: SHADER: [ID 1] Vertex shader compiled successfully
+INFO: SHADER: [ID 2] Fragment shader compiled successfully
+INFO: SHADER: [ID 3] Program shader loaded successfully
+INFO: SHADER: [ID 3] Default shader loaded successfully
+INFO: RLGL: Render batch vertex buffers loaded successfully in RAM (CPU)
+INFO: RLGL: Render batch vertex buffers loaded successfully in VRAM (GPU)
+INFO: RLGL: Default OpenGL state initialized successfully
+INFO: TEXTURE: [ID 2] Texture loaded successfully (128x128 | GRAY_ALPHA | 1 mipmaps)
+INFO: FONT: Default font loaded successfully (224 glyphs)
+INFO: SYSTEM: Working Directory: /home/vulto/mnt/nso/.scratch/orient2
+INFO: TIMER: Target time per frame: 16.667 milliseconds
+INFO: FILEIO: [/home/vulto/mnt/nso/.scratch/orient2//shaders/crtgeom.glsl] Text file loaded successfully
+INFO: SHADER: [ID 4] Vertex shader compiled successfully
+INFO: SHADER: [ID 5] Fragment shader compiled successfully
+INFO: SHADER: [ID 6] Program shader loaded successfully
+INFO: SHADER: [ID 4] Fragment shader compiled successfully
+INFO: SHADER: [ID 5] Program shader loaded successfully
+INFO: FILEIO: [/home/vulto/mnt/nso/.scratch/orient2//assets/images/systems/nes/nes.png] File loaded successfully
+INFO: IMAGE: Data loaded successfully (1920x1080 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 3] Texture loaded successfully (1920x1080 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 3] Mipmaps generated automatically, total: 11
+INFO: FILEIO: [/home/vulto/mnt/nso/.scratch/orient2//assets/images/systems/snes/snes.png] File loaded successfully
+INFO: IMAGE: Data loaded successfully (1920x1080 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 4] Texture loaded successfully (1920x1080 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 4] Mipmaps generated automatically, total: 11
+INFO: FILEIO: [/home/vulto/mnt/nso/.scratch/orient2//assets/images/systems/n64/n64.png] File loaded successfully
+INFO: IMAGE: Data loaded successfully (1920x1080 | R8G8B8 | 1 mipmaps)
+INFO: TEXTURE: [ID 5] Texture loaded successfully (1920x1080 | R8G8B8 | 1 mipmaps)
+INFO: TEXTURE: [ID 5] Mipmaps generated automatically, total: 11
+INFO: FILEIO: [/home/vulto/mnt/nso/.scratch/orient2//assets/images/systems/gamecube/gamecube.png] File loaded successfully
+INFO: IMAGE: Data loaded successfully (1920x1080 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 6] Texture loaded successfully (1920x1080 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 6] Mipmaps generated automatically, total: 11
+INFO: FILEIO: [/home/vulto/mnt/nso/.scratch/orient2//assets/images/systems/megadrive/megadrive.png] File loaded successfully
+INFO: IMAGE: Data loaded successfully (1600x800 | R8G8B8 | 1 mipmaps)
+INFO: TEXTURE: [ID 7] Texture loaded successfully (1600x800 | R8G8B8 | 1 mipmaps)
+INFO: TEXTURE: [ID 7] Mipmaps generated automatically, total: 11
+INFO: FILEIO: [/home/vulto/mnt/nso/.scratch/orient2//assets/data/snes-titles.txt] Text file loaded successfully
+INFO: FILEIO: [/home/vulto/mnt/nso/.scratch/orient2//assets/data/gamecube-titles.txt] Text file loaded successfully
+INFO: FILEIO: [/home/vulto/mnt/nso/.scratch/orient2//assets/data/megadrive-titles.txt] Text file loaded successfully
+INFO: FILEIO: [/home/vulto/mnt/nso/.scratch/orient2//config/nso.cfg] Text file loaded successfully
+ALSA lib /var/tmp/portage/media-libs/alsa-lib-1.2.16.1/work/alsa-lib-1.2.16.1/src/pcm/pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM default
+ALSA lib /var/tmp/portage/media-libs/alsa-lib-1.2.16.1/work/alsa-lib-1.2.16.1/src/pcm/pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM dmix
+ALSA lib /var/tmp/portage/media-libs/alsa-lib-1.2.16.1/work/alsa-lib-1.2.16.1/src/pcm/pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM dmix:0
+ALSA lib /var/tmp/portage/media-libs/alsa-lib-1.2.16.1/work/alsa-lib-1.2.16.1/src/pcm/pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM dmix:0,0
+ALSA lib /var/tmp/portage/media-libs/alsa-lib-1.2.16.1/work/alsa-lib-1.2.16.1/src/pcm/pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM hw
+ALSA lib /var/tmp/portage/media-libs/alsa-lib-1.2.16.1/work/alsa-lib-1.2.16.1/src/pcm/pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM hw:0
+ALSA lib /var/tmp/portage/media-libs/alsa-lib-1.2.16.1/work/alsa-lib-1.2.16.1/src/pcm/pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM hw:0,0
+WARNING: AUDIO: Failed to initialize playback device
+INFO: FILEIO: [/home/vulto/mnt/nso/.scratch/orient2//assets/images/n64_controller.png] File loaded successfully
+INFO: IMAGE: Data loaded successfully (116x173 | R8G8B8 | 1 mipmaps)
+INFO: TEXTURE: [ID 8] Texture loaded successfully (76x69 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 8] Mipmaps generated automatically, total: 7
+INFO: FILEIO: [/home/vulto/mnt/nso/.scratch/orient2//assets/fonts/NotoSansCJKkr-Regular.otf] File loaded successfully
+INFO: TEXTURE: [ID 9] Texture loaded successfully (512x512 | GRAY_ALPHA | 1 mipmaps)
+INFO: FONT: Data loaded successfully (36 pixel size | 144 glyphs)
+INFO: FILEIO: [/home/vulto/mnt/nso/.scratch/orient2//assets/fonts/SymbolsNerdFont-Regular.ttf] File loaded successfully
+WARNING: FONT: Updating atlas size to fit all characters
+INFO: TEXTURE: [ID 10] Texture loaded successfully (64x128 | GRAY_ALPHA | 1 mipmaps)
+INFO: FONT: Data loaded successfully (36 pixel size | 2 glyphs)
+INFO: FILEIO: [/home/vulto/mnt/nso/.scratch/orient2//assets/fonts/SymbolsNerdFont-Regular.ttf] File loaded successfully
+WARNING: FONT: Updating atlas size to fit all characters
+INFO: TEXTURE: [ID 11] Texture loaded successfully (64x128 | GRAY_ALPHA | 1 mipmaps)
+INFO: FONT: Data loaded successfully (36 pixel size | 2 glyphs)
+INFO: TEXTURE: [ID 11] Unloaded texture data from VRAM (GPU)
+INFO: FILEIO: [/home/vulto/mnt/nso/.scratch/orient2//assets/fonts/SymbolsNerdFont-Regular.ttf] File loaded successfully
+WARNING: FONT: Updating atlas size to fit all characters
+INFO: TEXTURE: [ID 11] Texture loaded successfully (128x128 | GRAY_ALPHA | 1 mipmaps)
+INFO: FONT: Data loaded successfully (28 pixel size | 4 glyphs)
+INFO: FILEIO: [/home/vulto/mnt/nso/.scratch/orient2//assets/fonts/SymbolsNerdFont-Regular.ttf] File loaded successfully
+WARNING: FONT: [0xf00ad] Glyph height is bigger than requested font size: 65 > 64
+INFO: TEXTURE: [ID 12] Texture loaded successfully (256x128 | GRAY_ALPHA | 1 mipmaps)
+INFO: FONT: Data loaded successfully (64 pixel size | 3 glyphs)
+INFO: FILEIO: [/home/vulto/mnt/nso/.scratch/orient2//assets/fonts/SymbolsNerdFont-Regular.ttf] File loaded successfully
+INFO: TEXTURE: [ID 13] Texture loaded successfully (64x64 | GRAY_ALPHA | 1 mipmaps)
+INFO: FONT: Data loaded successfully (48 pixel size | 1 glyphs)
+INFO: FILEIO: [/home/vulto/mnt/nso/.scratch/orient2//assets/fonts/SymbolsNerdFont-Regular.ttf] File loaded successfully
+INFO: TEXTURE: [ID 14] Texture loaded successfully (256x256 | GRAY_ALPHA | 1 mipmaps)
+INFO: FONT: Data loaded successfully (48 pixel size | 10 glyphs)
+INFO: FILEIO: [/home/vulto/mnt/nso/.scratch/orient2//assets/fonts/SymbolsNerdFont-Regular.ttf] File loaded successfully
+INFO: TEXTURE: [ID 15] Texture loaded successfully (256x256 | GRAY_ALPHA | 1 mipmaps)
+INFO: FONT: Data loaded successfully (128 pixel size | 2 glyphs)
+INFO: FILEIO: [/home/vulto/mnt/nso/.scratch/orient2//assets/images/ui/pad-n64.png] File loaded successfully
+INFO: IMAGE: Data loaded successfully (78x75 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 16] Texture loaded successfully (78x75 | R8G8B8A8 | 1 mipmaps)
+INFO: FILEIO: [/home/vulto/mnt/nso/.scratch/orient2//assets/fonts/SymbolsNerdFont-Regular.ttf] File loaded successfully
+INFO: TEXTURE: [ID 17] Texture loaded successfully (512x256 | GRAY_ALPHA | 1 mipmaps)
+INFO: FONT: Data loaded successfully (256 pixel size | 1 glyphs)
+INFO: FILEIO: [/home/vulto/mnt/nso/.scratch/orient2//assets/fonts/NotoSansCJKkr-Regular.otf] File loaded successfully
+INFO: TEXTURE: [ID 18] Texture loaded successfully (1024x1024 | GRAY_ALPHA | 1 mipmaps)
+INFO: FONT: Data loaded successfully (160 pixel size | 63 glyphs)
+INFO: TEXTURE: [ID 19] Texture loaded successfully (412x412 | R8G8B8A8 | 1 mipmaps)
+INFO: FILEIO: [/home/vulto/mnt/nso/.scratch/orient2//assets/images/systems/n64/Mario_Kart_64_NSO.png] File loaded successfully
+INFO: SHADER: [ID 4] Fragment shader compiled successfully
+INFO: SHADER: [ID 7] Program shader loaded successfully
+INFO: TEXTURE: [ID 20] Texture loaded successfully (1x1 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 21] Texture loaded successfully (503x503 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 1] Depth renderbuffer loaded successfully (32 bits)
+INFO: FBO: [ID 1] Framebuffer object created successfully
+INFO: IMAGE: Data loaded successfully (512x374 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 22] Texture loaded successfully (512x374 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 23] Texture loaded successfully (340x340 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 2] Depth renderbuffer loaded successfully (32 bits)
+INFO: FBO: [ID 2] Framebuffer object created successfully
+INFO: TEXTURE: [ID 24] Texture loaded successfully (340x340 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 3] Depth renderbuffer loaded successfully (32 bits)
+INFO: FBO: [ID 3] Framebuffer object created successfully
+INFO: TEXTURE: [ID 25] Texture loaded successfully (340x340 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 4] Depth renderbuffer loaded successfully (32 bits)
+INFO: FBO: [ID 4] Framebuffer object created successfully
+INFO: TEXTURE: [ID 26] Texture loaded successfully (340x340 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 5] Depth renderbuffer loaded successfully (32 bits)
+INFO: FBO: [ID 5] Framebuffer object created successfully
+INFO: TEXTURE: [ID 23] Mipmaps generated automatically, total: 9
+INFO: TEXTURE: [ID 24] Mipmaps generated automatically, total: 9
+INFO: TEXTURE: [ID 25] Mipmaps generated automatically, total: 9
+INFO: TEXTURE: [ID 26] Mipmaps generated automatically, total: 9
+INFO: TEXTURE: [ID 3] Unloaded texture data from VRAM (GPU)
+INFO: TEXTURE: [ID 4] Unloaded texture data from VRAM (GPU)
+INFO: TEXTURE: [ID 5] Unloaded texture data from VRAM (GPU)
+INFO: TEXTURE: [ID 6] Unloaded texture data from VRAM (GPU)
+INFO: TEXTURE: [ID 7] Unloaded texture data from VRAM (GPU)
+xkeys: a
+[2026-12-02 22:53:59.696] [info] [ArchiveManager.cpp:243] Reading archive: /home/vulto/mnt/nso/.scratch/orient2//ports/N64/spaghettikart/spaghetti.o2r
+[2026-12-02 22:53:59.698] [info] [ArchiveManager.cpp:275] Adding Archive /home/vulto/mnt/nso/.scratch/orient2//ports/N64/spaghettikart/spaghetti.o2r to Archive Manager
+[2026-12-02 22:53:59.700] [/home/vulto/mnt/nso/repos/n64/spaghettikart-src/libultraship/src/ship/Context.cpp:282] [warning] Failed to add SDL game controller mappings from "./gamecontrollerdb.txt" (Invalid RWops)
+[22:53:59.887] [Engine.cpp:202] [info] Spaghetti Kart nso-mk64-m2c
+[22:53:59.887] [Engine.cpp:203] [info] Debug Mode deactivated
+[22:53:59.949] [ModManager.cpp:260] [info] Loaded mod: mk64-assets
+Mod Name: mk64-assets
+Version: 1.0.0-alpha1
+Dependencies:
+
+[22:53:59.949] [ModManager.cpp:260] [info] Loaded mod: extended-assets
+Mod Name: extended-assets
+Version: 1.0.0-alpha1
+Dependencies:
+
+[22:53:59.949] [ModManager.cpp:311] [info] [ModManager] Detected Mods:
+[22:53:59.949] [ModManager.cpp:313] [info]  - spaghettikart-core v0.1.0
+[22:53:59.949] [ModManager.cpp:313] [info]  - mk64-assets v1.0.0-alpha1
+[22:53:59.949] [ModManager.cpp:313] [info]  - extended-assets v1.0.0-alpha1
+[22:54:00.013] [ArchiveManager.cpp:275] [info] Adding Archive /home/vulto/mnt/nso/.scratch/orient2//ports/N64/spaghettikart/mk64.o2r to Archive Manager
+[22:54:00.031] [ArchiveManager.cpp:275] [info] Adding Archive /home/vulto/mnt/nso/.scratch/orient2//ports/N64/spaghettikart/spaghetti.o2r to Archive Manager
+[22:54:00.043] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_20
+[22:54:00.043] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_2
+[22:54:00.044] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_18
+[22:54:00.045] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_17
+[22:54:00.045] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_15
+[22:54:00.046] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_14
+[22:54:00.046] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_13
+[22:54:00.046] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_12
+[22:54:00.046] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_11
+[22:54:00.047] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_10
+[22:54:00.047] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_9
+[22:54:00.047] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_3
+[22:54:00.047] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_1
+[22:54:00.048] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_4
+[22:54:00.048] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_5
+[22:54:00.048] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_7
+[22:54:00.049] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_19
+[22:54:00.049] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_8
+[22:54:00.076] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_0
+[22:54:00.077] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_6
+[22:54:00.077] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_16
+[22:54:00.077] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/choco_mountain
+[22:54:00.077] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/losing_results
+[22:54:00.077] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/banshee_boardwalk
+[22:54:00.077] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/finish_5th_8th_place
+[22:54:00.078] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/dk_jungle
+[22:54:00.078] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/finish_1st_place
+[22:54:00.078] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/royal_raceway
+[22:54:00.078] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/staff_roll
+[22:54:00.078] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/block_fort
+[22:54:00.079] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/rainbow_road
+[22:54:00.079] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/award_ceremony_1st_3rd
+[22:54:00.079] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/battle_arenas
+[22:54:00.079] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/start_gird_time_attack
+[22:54:00.080] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/toads_turnpike
+[22:54:00.080] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/game_over
+[22:54:00.080] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/finish_2nd_4th_place
+[22:54:00.080] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/final_lap_fanfare
+[22:54:00.080] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/kalimari_desert
+[22:54:00.080] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/bowsers_castle
+[22:54:00.081] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/koopa_troopa_beach
+[22:54:00.081] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/moo_moo_farm
+[22:54:00.081] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/luigi_raceway
+[22:54:00.081] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/main_menu
+[22:54:00.081] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/title_screen
+[22:54:00.082] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/sound_player
+[22:54:00.082] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/star_jingle
+[22:54:00.082] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/double_deck
+[22:54:00.082] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/award_ceremony_4th_8th
+[22:54:00.082] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/yoshi_valley
+[22:54:00.083] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/winning_results
+[22:54:00.083] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/award_ceremony_buildup
+[22:54:00.083] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/mario_raceway
+[22:54:00.083] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/start_grid_gp_vs
+[22:54:00.084] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/frappe_snowland
+[22:54:00.084] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/wario_stadium
+[22:54:00.084] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/vs_battle_results
+[22:54:00.084] [Engine.cpp:652] [info] Audio thread started
+[22:54:00.088] [SceneManager.cpp:167] [info] [SceneManager] [LoadTrackInfo] Loading TrackInfo...
+[SceneManager] [LoadTrackInfoData] ResourceName: hm:harbour, Name: harbour, DebugName: harbour, Length: 100m
+[22:54:00.088] [SceneManager.cpp:203] [info] [SceneManager] [LoadTrackInfo] Loaded TrackInfo!
+
+[TrackBrowser] Added custom track harbour
+[Game] Registering Game Content...
+[Game] Game Content Registered!
+
+Pool Start: 0x7f0bbfeda000, Pool End: 0x7f0bcfeda000, size: 0x10000000
+gNextFreeMemoryAddress: 0x7F0BBFEDA000
+
+Editor: Loading Editor...
+Editor: Loading Complete!
+INFO: TEXTURE: [ID 6] Texture loaded successfully (320x240 | R8G8B8 | 1 mipmaps)
+ALSA lib /var/tmp/portage/media-libs/alsa-lib-1.2.16.1/work/alsa-lib-1.2.16.1/src/pcm/pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM default
+ALSA lib /var/tmp/portage/media-libs/alsa-lib-1.2.16.1/work/alsa-lib-1.2.16.1/src/pcm/pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM dmix
+ALSA lib /var/tmp/portage/media-libs/alsa-lib-1.2.16.1/work/alsa-lib-1.2.16.1/src/pcm/pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM dmix:0
+ALSA lib /var/tmp/portage/media-libs/alsa-lib-1.2.16.1/work/alsa-lib-1.2.16.1/src/pcm/pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM dmix:0,0
+ALSA lib /var/tmp/portage/media-libs/alsa-lib-1.2.16.1/work/alsa-lib-1.2.16.1/src/pcm/pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM hw
+ALSA lib /var/tmp/portage/media-libs/alsa-lib-1.2.16.1/work/alsa-lib-1.2.16.1/src/pcm/pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM hw:0
+ALSA lib /var/tmp/portage/media-libs/alsa-lib-1.2.16.1/work/alsa-lib-1.2.16.1/src/pcm/pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM hw:0,0
+WARNING: AUDIO: Failed to initialize playback device
+INFO: TEXTURE: [ID 8] Unloaded texture data from VRAM (GPU)
+INFO: FBO: [ID 2] Unloaded framebuffer from VRAM (GPU)
+INFO: FBO: [ID 3] Unloaded framebuffer from VRAM (GPU)
+INFO: FBO: [ID 4] Unloaded framebuffer from VRAM (GPU)
+INFO: FBO: [ID 5] Unloaded framebuffer from VRAM (GPU)
+INFO: TEXTURE: [ID 24] Texture loaded successfully (640x480 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 13] Depth renderbuffer loaded successfully (32 bits)
+INFO: FBO: [ID 4] Framebuffer object created successfully
+INFO: TEXTURE: [ID 25] Texture loaded successfully (960x720 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 14] Depth renderbuffer loaded successfully (32 bits)
+INFO: FBO: [ID 5] Framebuffer object created successfully
+INFO: TEXTURE: [ID 26] Texture loaded successfully (960x720 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 15] Depth renderbuffer loaded successfully (32 bits)
+INFO: FBO: [ID 10] Framebuffer object created successfully
+INFO: TEXTURE: [ID 27] Texture loaded successfully (256x192 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 16] Depth renderbuffer loaded successfully (32 bits)
+INFO: FBO: [ID 11] Framebuffer object created successfully
+INFO: TEXTURE: [ID 27] Pixel data retrieved successfully
+INFO: TEXTURE: [ID 27] Pixel data retrieved successfully
+INFO: TEXTURE: [ID 27] Pixel data retrieved successfully
+INFO: TEXTURE: [ID 27] Pixel data retrieved successfully
+INFO: TEXTURE: [ID 27] Pixel data retrieved successfully
+INFO: TEXTURE: [ID 27] Pixel data retrieved successfully
+INFO: TEXTURE: [ID 27] Pixel data retrieved successfully
+INFO: TEXTURE: [ID 27] Pixel data retrieved successfully
+INFO: TEXTURE: [ID 27] Pixel data retrieved successfully
+INFO: TEXTURE: [ID 27] Pixel data retrieved successfully
+INFO: TEXTURE: [ID 27] Pixel data retrieved successfully
+INFO: TEXTURE: [ID 27] Pixel data retrieved successfully
+INFO: TEXTURE: [ID 27] Pixel data retrieved successfully
+INFO: TEXTURE: [ID 27] Pixel data retrieved successfully
+xkeys: Return
+INFO: TEXTURE: [ID 27] Pixel data retrieved successfully
+INFO: TEXTURE: [ID 27] Pixel data retrieved successfully
+INFO: TEXTURE: [ID 27] Pixel data retrieved successfully
+INFO: TEXTURE: [ID 27] Pixel data retrieved successfully
+INFO: TEXTURE: [ID 27] Pixel data retrieved successfully
+INFO: TEXTURE: [ID 27] Pixel data retrieved successfully
+INFO: TEXTURE: [ID 27] Pixel data retrieved successfully
+xkeys: shot /home/vulto/mnt/nso/.scratch/orient2/cgl2.png
+[22:54:26.852] [Fast3dWindow.cpp:59] [debug] destruct fast3dwindow
+[22:54:26.852] [Window.cpp:33] [debug] destruct window
+[22:54:26.852] [ResourceManager.cpp:70] [info] destruct ResourceManager
+NEEDED_KILL9
+NSO_EXIT

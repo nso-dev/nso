@@ -58,18 +58,17 @@ void Sfx_Init(void)
         [SFX_CLICK]    = "assets/sounds/click.ogg",
         [SFX_COIN]     = "assets/sounds/coin.ogg",
         [SFX_AUDIO]    = "assets/sounds/audio.ogg",
-        [SFX_SNES]     = "assets/sounds/snes_open.wav",
-        [SFX_NES]      = "assets/sounds/nes_open.wav",
+        [SFX_NES]      = "systems/nes/assets/nes_open.ogg",
         [SFX_GAME_OPEN]   = "assets/sounds/game_open.ogg",
         [SFX_REWIND_OPEN] = "assets/sounds/rewind_open.ogg",
-        [SFX_MENU_OPEN]   = "assets/sounds/menu_open.wav",
-        [SFX_MENU_TICK]   = "assets/sounds/menu_tick.wav",
-        [SFX_MENU_ENTER]  = "assets/sounds/menu_enter.wav",
-        [SFX_SIDE_ENTER]  = "assets/sounds/side_enter.wav",
-        [SFX_SIDE_LEAVE]  = "assets/sounds/side_leave.wav",
-        [SFX_SIDE_MOVE]   = "assets/sounds/side_nav.wav",
-        [SFX_SIDE_ACCEPT] = "assets/sounds/side_accept.wav",
-        [SFX_SIDE_BACK]   = "assets/sounds/side_back.wav",
+        [SFX_MENU_OPEN]   = "assets/sounds/menu_open.ogg",
+        [SFX_MENU_TICK]   = "assets/sounds/menu_tick.ogg",
+        [SFX_MENU_ENTER]  = "assets/sounds/menu_enter.ogg",
+        [SFX_SIDE_ENTER]  = "assets/sounds/side_enter.ogg",
+        [SFX_SIDE_LEAVE]  = "assets/sounds/side_leave.ogg",
+        [SFX_SIDE_MOVE]   = "assets/sounds/side_nav.ogg",
+        [SFX_SIDE_ACCEPT] = "assets/sounds/side_accept.ogg",
+        [SFX_SIDE_BACK]   = "assets/sounds/side_back.ogg",
     };
 
     if (!IsAudioDeviceReady()) {
@@ -80,8 +79,9 @@ void Sfx_Init(void)
     if (!IsAudioDeviceReady()) return;
 
     for (int i = 0; i < SFX_COUNT; i++) {
+        if (!files[i]) continue;   /* no sound for this id (e.g. SFX_SNES) */
         const char *path = GetDataPath(files[i]);
-        if (!FileExists(path)) continue;
+        if (!FileExists(path) || DirectoryExists(path)) continue;
         Sound s = LoadSound(path);
         if (IsSoundValid(s)) sfxSounds[i] = s;
     }

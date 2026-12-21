@@ -41,7 +41,7 @@ static void Rm(const char *root)
 int main(void)
 {
     char root[] = "/tmp/nso-dltest-XXXXXX", p[600], q[600];
-    int idx[8], copied = 0;
+    int idx[21], copied = 0;
     if (!mkdtemp(root)) { perror("mkdtemp"); return 1; }
 
     /* every downloadable system has an id, a title, a maker and a repository */
@@ -51,8 +51,23 @@ int main(void)
               && strncmp(dl_systems[i].url, "https://", 8) == 0);
 
     /* the games a system sets up: its ports under systems/<sys>/games/, in list order */
-    int n = Dl_Ports("nes", idx, 8);
-    CHECK(n == 2 && !strcmp(port_assets[idx[0]].id, "smbr") && !strcmp(port_assets[idx[1]].id, "contra"));
+    int n = Dl_Ports("nes", idx, 21);
+    CHECK(n == 21 && !strcmp(port_assets[idx[0]].id, "smbr") && !strcmp(port_assets[idx[1]].id, "contra")
+          && !strcmp(port_assets[idx[2]].id, "megaman") && !strcmp(port_assets[idx[3]].id, "megaman2")
+          && !strcmp(port_assets[idx[4]].id, "megaman4") && !strcmp(port_assets[idx[5]].id, "megaman5")
+          && !strcmp(port_assets[idx[6]].id, "megaman6") && !strcmp(port_assets[idx[7]].id, "ninjagaiden")
+          && !strcmp(port_assets[idx[8]].id, "ninjagaiden2")
+          && !strcmp(port_assets[idx[9]].id, "ninjagaiden3")
+          && !strcmp(port_assets[idx[10]].id, "superc")
+          && !strcmp(port_assets[idx[11]].id, "abadox") && !strcmp(port_assets[idx[12]].id, "1942")
+          && !strcmp(port_assets[idx[13]].id, "galaga")
+          && !strcmp(port_assets[idx[14]].id, "magiccarpet")
+          && !strcmp(port_assets[idx[15]].id, "gradius")
+          && !strcmp(port_assets[idx[16]].id, "smb3")
+          && !strcmp(port_assets[idx[17]].id, "smb2")
+          && !strcmp(port_assets[idx[18]].id, "batmanjoker")
+          && !strcmp(port_assets[idx[19]].id, "alpha")
+          && !strcmp(port_assets[idx[20]].id, "tigerheli"));
     CHECK(Dl_Ports("nes", idx, 1) == 1);
     CHECK(Dl_Ports("snes", idx, 8) == 0 && Dl_Ports(NULL, idx, 8) == 0 && Dl_Ports("", idx, 8) == 0);
 

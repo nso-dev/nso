@@ -7,7 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#define UPDATE_ASSET_SUFFIX "linux-x86_64.tar.gz"
+#define UPDATE_ASSET_SUFFIX "linux-x86_64"
 #define UPDATE_URL_PREFIX "https://github.com/nso-dev/nso/"
 #define UPDATE_API_LATEST "https://api.github.com/repos/nso-dev/nso/releases/latest"
 
@@ -73,7 +73,7 @@ static inline int Update_SafeText(const char *s, int url)
     return 1;
 }
 
-/* Reads tag_name and the Linux x86_64 tarball asset (browser_download_url and,
+/* Reads tag_name and the plain Linux x86_64 binary asset (browser_download_url and,
  * when GitHub reports it, the sha256 digest as bare hex; digest is "" if none).
  * Asset URLs must live under github.com/nso-dev/nso unless allowAnyUrl (tests). */
 static inline int Update_ParseRelease(const char *json, char *tag, size_t tn,
@@ -91,8 +91,10 @@ static inline int Update_ParseRelease(const char *json, char *tag, size_t tn,
     segStart = json;
     for (p = json; (p = strstr(p, kUrl)) != NULL; ) {
         char u[1024];
-        const char *after = Update_JsonString(p + sizeof(kUrl) - 1, end, u, sizeof(u));
-        size_t ul = strlen(u);
+        const char *after;
+        size_t ul;
+        after = Update_JsonString(p + sizeof(kUrl) - 1, end, u, sizeof(u));
+        ul = strlen(u);
         if (after && ul > sl && strcmp(u + ul - sl, UPDATE_ASSET_SUFFIX) == 0
             && Update_SafeText(u, 1)
             && (allowAnyUrl || strncmp(u, UPDATE_URL_PREFIX, strlen(UPDATE_URL_PREFIX)) == 0)

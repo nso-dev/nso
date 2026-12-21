@@ -1,0 +1,38 @@
+# Follow-up against nso-dev/libultraship tag nso-20261201c (Starship pin, 9f9a290).
+# Apply from the libultraship tree root: patch -p1 < this file
+#
+# The window-size change on this tag does not compile: NsoLusEmbedHost was
+# declared with extern "C" inside member functions. Move that declaration
+# to file scope and leave the calls as they are.
+#
+--- a/src/window/gui/Gui.cpp
++++ b/src/window/gui/Gui.cpp
+@@ -52,6 +52,12 @@
+ 
+ #endif
+ 
++#if defined(__linux__)
++/* Defined in gfx_sdl2.cpp (and by NSO's module). Must be at file scope:
++ * a linkage specification cannot appear inside a function. */
++extern "C" bool NsoLusEmbedHost(int* w, int* h);
++#endif
++
+ namespace Ship {
+ #define TOGGLE_BTN ImGuiKey_F1
+ #define TOGGLE_PAD_BTN ImGuiKey_GamepadBack
+@@ -621,7 +627,6 @@
+     mainPos.y -= mTemporaryWindowPos.y;
+     ImVec2 size = ImGui::GetContentRegionAvail();
+ #if defined(__linux__)
+-    extern "C" bool NsoLusEmbedHost(int* w, int* h);
+     int hostW = 0, hostH = 0;
+     if (NsoLusEmbedHost(&hostW, &hostH)) {
+         if (size.x > (float)hostW) size.x = (float)hostW;
+@@ -683,7 +688,6 @@
+ 
+ #if defined(__linux__)
+     {
+-        extern "C" bool NsoLusEmbedHost(int* w, int* h);
+         int capW = 0, capH = 0;
+         if (NsoLusEmbedHost(&capW, &capH)) {
+             auto cur = mInterpreter.lock();

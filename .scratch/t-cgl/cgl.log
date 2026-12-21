@@ -1,0 +1,1170 @@
+INFO: Initializing raylib 6.1-dev
+INFO: Platform backend: DESKTOP (GLFW)
+INFO: Supported raylib modules:
+INFO:     > rcore:..... loaded (mandatory)
+INFO:     > rlgl:...... loaded (mandatory)
+INFO:     > rshapes:... loaded (optional)
+INFO:     > rtextures:. loaded (optional)
+INFO:     > rtext:..... loaded (optional)
+INFO:     > rmodels:... loaded (optional)
+INFO:     > raudio:.... loaded (optional)
+INFO: DISPLAY: Trying to enable VSYNC
+INFO: DISPLAY: Device initialized successfully 
+INFO:     > Display size: 1280 x 960
+INFO:     > Screen size:  640 x 480
+INFO:     > Render size:  640 x 480
+INFO:     > Viewport offsets: 0, 0
+INFO: GLAD: OpenGL extensions loaded successfully
+INFO: GL: Supported extensions count: 233
+INFO: GL: OpenGL device information:
+INFO:     > Vendor:   Mesa
+INFO:     > Renderer: llvmpipe (LLVM 22.1.8, 256 bits)
+INFO:     > Version:  4.6 (Core Profile) Mesa 26.2.7
+INFO:     > GLSL:     4.60
+INFO: GL: VAO extension detected, VAO functions loaded successfully
+INFO: GL: NPOT textures extension detected, full NPOT textures supported
+INFO: GL: DXT compressed textures supported
+INFO: GL: ETC2/EAC compressed textures supported
+INFO: PLATFORM: DESKTOP (GLFW - X11): Initialized successfully
+INFO: TEXTURE: [ID 1] Texture loaded successfully (1x1 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 1] Default texture loaded successfully
+INFO: SHADER: [ID 1] Vertex shader compiled successfully
+INFO: SHADER: [ID 2] Fragment shader compiled successfully
+INFO: SHADER: [ID 3] Program shader loaded successfully
+INFO: SHADER: [ID 3] Default shader loaded successfully
+INFO: RLGL: Render batch vertex buffers loaded successfully in RAM (CPU)
+INFO: RLGL: Render batch vertex buffers loaded successfully in VRAM (GPU)
+INFO: RLGL: Default OpenGL state initialized successfully
+INFO: TEXTURE: [ID 2] Texture loaded successfully (128x128 | GRAY_ALPHA | 1 mipmaps)
+INFO: FONT: Default font loaded successfully (224 glyphs)
+INFO: SYSTEM: Working Directory: /home/vulto/mnt/nso/.scratch/t-cgl
+INFO: TIMER: Target time per frame: 33.333 milliseconds
+mk64run: /home/vulto/mnt/nso/.scratch/t-cgl/ports/N64/spaghettikart/libspaghettikartmod.so, ABI 3 (texture), 30 fps target, 640x480, vsync on
+[2026-12-02 21:13:54.514] [info] [ArchiveManager.cpp:243] Reading archive: /home/vulto/mnt/nso/.scratch/t-cgl/ports/N64/spaghettikart/spaghetti.o2r
+[2026-12-02 21:13:54.516] [info] [ArchiveManager.cpp:275] Adding Archive /home/vulto/mnt/nso/.scratch/t-cgl/ports/N64/spaghettikart/spaghetti.o2r to Archive Manager
+[2026-12-02 21:13:54.521] [/home/vulto/mnt/nso/repos/n64/spaghettikart-src/libultraship/src/ship/Context.cpp:282] [warning] Failed to add SDL game controller mappings from "./gamecontrollerdb.txt" (Invalid RWops)
+INFO: TEXTURE: [ID 3] Texture loaded successfully (1x1 | R8G8B8 | 1 mipmaps)
+INFO: TEXTURE: [ID 3] Texture loaded successfully (640x480 | R8G8B8 | 1 mipmaps)
+INFO: TEXTURE: Depth texture loaded successfully
+INFO: TEXTURE: [ID 5] Texture loaded successfully (1x1 | R8G8B8 | 1 mipmaps)
+INFO: TEXTURE: [ID 6] Texture loaded successfully (1x1 | R8G8B8 | 1 mipmaps)
+[21:13:54.708] [Engine.cpp:202] [info] Spaghetti Kart nso-mk64-m2c
+[21:13:54.708] [Engine.cpp:203] [info] Debug Mode deactivated
+[21:13:54.778] [ModManager.cpp:260] [info] Loaded mod: mk64-assets
+Mod Name: mk64-assets
+Version: 1.0.0-alpha1
+Dependencies:
+
+[21:13:54.778] [ModManager.cpp:260] [info] Loaded mod: extended-assets
+Mod Name: extended-assets
+Version: 1.0.0-alpha1
+Dependencies:
+
+[21:13:54.778] [ModManager.cpp:311] [info] [ModManager] Detected Mods:
+[21:13:54.778] [ModManager.cpp:313] [info]  - spaghettikart-core v0.1.0
+[21:13:54.778] [ModManager.cpp:313] [info]  - mk64-assets v1.0.0-alpha1
+[21:13:54.778] [ModManager.cpp:313] [info]  - extended-assets v1.0.0-alpha1
+[21:13:54.834] [ArchiveManager.cpp:275] [info] Adding Archive /home/vulto/mnt/nso/.scratch/t-cgl/ports/N64/spaghettikart/mk64.o2r to Archive Manager
+[21:13:54.852] [ArchiveManager.cpp:275] [info] Adding Archive /home/vulto/mnt/nso/.scratch/t-cgl/ports/N64/spaghettikart/spaghetti.o2r to Archive Manager
+[21:13:54.867] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_20
+[21:13:54.869] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_2
+[21:13:54.871] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_18
+[21:13:54.872] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_17
+[21:13:54.873] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_15
+[21:13:54.873] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_14
+[21:13:54.873] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_13
+[21:13:54.874] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_12
+[21:13:54.874] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_11
+[21:13:54.875] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_10
+[21:13:54.875] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_9
+[21:13:54.875] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_3
+[21:13:54.876] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_1
+[21:13:54.876] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_4
+[21:13:54.876] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_5
+[21:13:54.876] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_7
+[21:13:54.877] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_19
+[21:13:54.877] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_8
+[21:13:54.905] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_0
+[21:13:54.906] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_6
+[21:13:54.906] [Engine.cpp:635] [info] Loaded bank: sound/banks/bank_16
+[21:13:54.906] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/choco_mountain
+[21:13:54.907] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/losing_results
+[21:13:54.907] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/banshee_boardwalk
+[21:13:54.907] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/finish_5th_8th_place
+[21:13:54.907] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/dk_jungle
+[21:13:54.907] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/finish_1st_place
+[21:13:54.908] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/royal_raceway
+[21:13:54.908] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/staff_roll
+[21:13:54.908] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/block_fort
+[21:13:54.909] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/rainbow_road
+[21:13:54.909] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/award_ceremony_1st_3rd
+[21:13:54.909] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/battle_arenas
+[21:13:54.909] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/start_gird_time_attack
+[21:13:54.910] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/toads_turnpike
+[21:13:54.910] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/game_over
+[21:13:54.910] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/finish_2nd_4th_place
+[21:13:54.910] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/final_lap_fanfare
+[21:13:54.910] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/kalimari_desert
+[21:13:54.911] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/bowsers_castle
+[21:13:54.911] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/koopa_troopa_beach
+[21:13:54.911] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/moo_moo_farm
+[21:13:54.911] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/luigi_raceway
+[21:13:54.912] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/main_menu
+[21:13:54.912] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/title_screen
+[21:13:54.912] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/sound_player
+[21:13:54.912] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/star_jingle
+[21:13:54.912] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/double_deck
+[21:13:54.913] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/award_ceremony_4th_8th
+[21:13:54.913] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/yoshi_valley
+[21:13:54.913] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/winning_results
+[21:13:54.913] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/award_ceremony_buildup
+[21:13:54.914] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/mario_raceway
+[21:13:54.914] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/start_grid_gp_vs
+[21:13:54.914] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/frappe_snowland
+[21:13:54.914] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/wario_stadium
+[21:13:54.914] [Engine.cpp:645] [info] Loaded sequence: sound/sequences/vs_battle_results
+[21:13:54.917] [SceneManager.cpp:167] [info] [SceneManager] [LoadTrackInfo] Loading TrackInfo...
+[SceneManager] [LoadTrackInfoData] ResourceName: hm:harbour, Name: harbour, DebugName: harbour, Length: 100m
+[TrackBrowser] Added custom track harbour
+[21:13:54.917] [SceneManager.cpp:203] [info] [SceneManager] [LoadTrackInfo] Loaded TrackInfo!
+
+[Game] Registering Game Content...
+[Game] Game Content Registered!
+
+Pool Start: 0x7f874beda000, Pool End: 0x7f875beda000, size: 0x10000000
+gNextFreeMemoryAddress: 0x7F874BEDA000
+
+INFO: TEXTURE: [ID 5] Texture loaded successfully (640x480 | R8G8B8 | 1 mipmaps)
+INFO: TEXTURE: Depth texture loaded successfully
+INFO: SHADER: [ID 4] Vertex shader compiled successfully
+INFO: SHADER: [ID 5] Fragment shader compiled successfully
+INFO: SHADER: [ID 6] Program shader loaded successfully
+mk64run: init 668 ms
+ALSA lib /var/tmp/portage/media-libs/alsa-lib-1.2.16.1/work/alsa-lib-1.2.16.1/src/pcm/pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM default
+ALSA lib /var/tmp/portage/media-libs/alsa-lib-1.2.16.1/work/alsa-lib-1.2.16.1/src/pcm/pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM dmix
+ALSA lib /var/tmp/portage/media-libs/alsa-lib-1.2.16.1/work/alsa-lib-1.2.16.1/src/pcm/pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM dmix:0
+ALSA lib /var/tmp/portage/media-libs/alsa-lib-1.2.16.1/work/alsa-lib-1.2.16.1/src/pcm/pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM dmix:0,0
+ALSA lib /var/tmp/portage/media-libs/alsa-lib-1.2.16.1/work/alsa-lib-1.2.16.1/src/pcm/pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM hw
+ALSA lib /var/tmp/portage/media-libs/alsa-lib-1.2.16.1/work/alsa-lib-1.2.16.1/src/pcm/pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM hw:0
+ALSA lib /var/tmp/portage/media-libs/alsa-lib-1.2.16.1/work/alsa-lib-1.2.16.1/src/pcm/pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM hw:0,0
+Editor: Loading Editor...
+Editor: Loading Complete!
+WARNING: AUDIO: Failed to initialize playback device
+WARNING: AUDIO: Failed to create data conversion pipeline
+WARNING: STREAM: Failed to load audio buffer, stream could not be created
+INFO: TIMER: Target time per frame: 33.333 milliseconds
+mk64run: frame 0: 30 fps
+INFO: TEXTURE: [ID 8] Texture loaded successfully (1x1 | R8G8B8 | 1 mipmaps)
+INFO: TEXTURE: [ID 8] Texture loaded successfully (640x480 | R8G8B8 | 1 mipmaps)
+INFO: TEXTURE: Depth texture loaded successfully
+INFO: TEXTURE: [ID 10] Texture loaded successfully (1x1 | R8G8B8 | 1 mipmaps)
+INFO: TEXTURE: [ID 10] Texture loaded successfully (320x240 | R8G8B8 | 1 mipmaps)
+INFO: TEXTURE: Depth texture loaded successfully
+INFO: TEXTURE: [ID 12] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: SHADER: [ID 4] Vertex shader compiled successfully
+INFO: SHADER: [ID 5] Fragment shader compiled successfully
+INFO: SHADER: [ID 7] Program shader loaded successfully
+INFO: TEXTURE: [ID 13] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 14] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 15] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 16] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 17] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 18] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 19] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: SHADER: [ID 4] Vertex shader compiled successfully
+INFO: SHADER: [ID 5] Fragment shader compiled successfully
+INFO: SHADER: [ID 8] Program shader loaded successfully
+INFO: TEXTURE: [ID 20] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: SHADER: [ID 4] Vertex shader compiled successfully
+INFO: SHADER: [ID 5] Fragment shader compiled successfully
+INFO: SHADER: [ID 9] Program shader loaded successfully
+INFO: TEXTURE: [ID 21] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 22] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 23] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 24] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 25] Texture loaded successfully (4x4 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 26] Texture loaded successfully (64x32 | R8G8B8A8 | 1 mipmaps)
+INFO: SHADER: [ID 4] Vertex shader compiled successfully
+INFO: SHADER: [ID 5] Fragment shader compiled successfully
+INFO: SHADER: [ID 10] Program shader loaded successfully
+INFO: TEXTURE: [ID 27] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: SHADER: [ID 4] Vertex shader compiled successfully
+INFO: SHADER: [ID 5] Fragment shader compiled successfully
+INFO: SHADER: [ID 11] Program shader loaded successfully
+INFO: TEXTURE: [ID 28] Texture loaded successfully (64x23 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 29] Texture loaded successfully (64x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 30] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 31] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: SHADER: [ID 4] Vertex shader compiled successfully
+INFO: SHADER: [ID 5] Fragment shader compiled successfully
+INFO: SHADER: [ID 12] Program shader loaded successfully
+INFO: TEXTURE: [ID 32] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: SHADER: [ID 4] Vertex shader compiled successfully
+INFO: SHADER: [ID 5] Fragment shader compiled successfully
+INFO: SHADER: [ID 13] Program shader loaded successfully
+INFO: TEXTURE: [ID 33] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 34] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 35] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 36] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 37] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 38] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: SHADER: [ID 4] Vertex shader compiled successfully
+INFO: SHADER: [ID 5] Fragment shader compiled successfully
+INFO: SHADER: [ID 14] Program shader loaded successfully
+INFO: TEXTURE: [ID 39] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 40] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: SHADER: [ID 4] Vertex shader compiled successfully
+INFO: SHADER: [ID 5] Fragment shader compiled successfully
+INFO: SHADER: [ID 15] Program shader loaded successfully
+INFO: SHADER: [ID 4] Vertex shader compiled successfully
+INFO: SHADER: [ID 5] Fragment shader compiled successfully
+INFO: SHADER: [ID 16] Program shader loaded successfully
+INFO: TEXTURE: [ID 41] Texture loaded successfully (64x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 42] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 43] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 44] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 45] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 46] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 47] Texture loaded successfully (16x16 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 48] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: SHADER: [ID 4] Vertex shader compiled successfully
+INFO: SHADER: [ID 5] Fragment shader compiled successfully
+INFO: SHADER: [ID 17] Program shader loaded successfully
+INFO: TEXTURE: [ID 49] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 50] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 51] Texture loaded successfully (16x16 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 52] Texture loaded successfully (16x16 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 53] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+mk64run: frame 150, 29.95 fps
+  frame()    n=150   mean=  2.455 p50=  2.078 p95=  2.668 p99=  5.187 max= 50.529 ms
+  present    n=150   mean= 33.384 p50= 33.339 p95= 33.352 p99= 33.377 max= 54.282 ms
+INFO: TEXTURE: [ID 54] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: SHADER: [ID 4] Vertex shader compiled successfully
+INFO: SHADER: [ID 5] Fragment shader compiled successfully
+INFO: SHADER: [ID 18] Program shader loaded successfully
+mk64run: frame 300, 30.00 fps
+  frame()    n=150   mean=  1.647 p50=  1.953 p95=  2.417 p99=  2.561 max= 16.267 ms
+  present    n=150   mean= 33.339 p50= 33.339 p95= 33.350 p99= 33.353 max= 33.356 ms
+INFO: FILEIO: [/home/vulto/mnt/nso/.scratch/t-cgl/cgla.png] File saved successfully
+INFO: FILEIO: [/home/vulto/mnt/nso/.scratch/t-cgl/cgla.png] Image exported successfully
+INFO: SYSTEM: [/home/vulto/mnt/nso/.scratch/t-cgl/cgla.png] Screenshot taken successfully
+INFO: SHADER: [ID 4] Vertex shader compiled successfully
+INFO: SHADER: [ID 5] Fragment shader compiled successfully
+INFO: SHADER: [ID 19] Program shader loaded successfully
+mk64run: frame 447, 29.27 fps
+  frame()    n=147   mean=  1.257 p50=  1.308 p95=  1.431 p99=  1.941 max=  5.088 ms
+  present    n=147   mean= 34.162 p50= 33.339 p95= 33.357 p99= 33.363 max=185.094 ms
+INFO: TEXTURE: [ID 55] Texture loaded successfully (320x240 | R8G8B8A8 | 1 mipmaps)
+INFO: SHADER: [ID 4] Vertex shader compiled successfully
+INFO: SHADER: [ID 5] Fragment shader compiled successfully
+INFO: SHADER: [ID 20] Program shader loaded successfully
+INFO: SHADER: [ID 4] Vertex shader compiled successfully
+INFO: SHADER: [ID 5] Fragment shader compiled successfully
+INFO: SHADER: [ID 21] Program shader loaded successfully
+INFO: TEXTURE: [ID 56] Texture loaded successfully (256x128 | R8G8B8A8 | 1 mipmaps)
+INFO: SHADER: [ID 4] Vertex shader compiled successfully
+INFO: SHADER: [ID 5] Fragment shader compiled successfully
+INFO: SHADER: [ID 22] Program shader loaded successfully
+INFO: TEXTURE: [ID 57] Texture loaded successfully (124x17 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 58] Texture loaded successfully (159x16 | R8G8B8A8 | 1 mipmaps)
+mk64run: frame 597, 30.00 fps
+  frame()    n=150   mean=  0.721 p50=  0.676 p95=  0.994 p99=  1.336 max= 12.452 ms
+  present    n=150   mean= 33.338 p50= 33.338 p95= 33.356 p99= 33.360 max= 33.361 ms
+INFO: SHADER: [ID 4] Vertex shader compiled successfully
+INFO: SHADER: [ID 5] Fragment shader compiled successfully
+INFO: SHADER: [ID 23] Program shader loaded successfully
+INFO: TEXTURE: [ID 59] Texture loaded successfully (200x32 | R8G8B8A8 | 1 mipmaps)
+INFO: SHADER: [ID 4] Vertex shader compiled successfully
+INFO: SHADER: [ID 5] Fragment shader compiled successfully
+INFO: SHADER: [ID 24] Program shader loaded successfully
+INFO: TEXTURE: [ID 60] Texture loaded successfully (28x19 | R8G8B8A8 | 1 mipmaps)
+INFO: SHADER: [ID 4] Vertex shader compiled successfully
+INFO: SHADER: [ID 5] Fragment shader compiled successfully
+INFO: SHADER: [ID 25] Program shader loaded successfully
+INFO: TEXTURE: [ID 61] Texture loaded successfully (28x19 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 62] Texture loaded successfully (28x19 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 63] Texture loaded successfully (28x19 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 64] Texture loaded successfully (28x19 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 65] Texture loaded successfully (28x19 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 66] Texture loaded successfully (28x19 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 67] Texture loaded successfully (28x19 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 68] Texture loaded successfully (28x19 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 69] Texture loaded successfully (28x19 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 70] Texture loaded successfully (64x54 | R8G8B8A8 | 1 mipmaps)
+INFO: SHADER: [ID 4] Vertex shader compiled successfully
+INFO: SHADER: [ID 5] Fragment shader compiled successfully
+INFO: SHADER: [ID 26] Program shader loaded successfully
+INFO: TEXTURE: [ID 71] Texture loaded successfully (64x18 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 72] Texture loaded successfully (64x18 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 73] Texture loaded successfully (12x7 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 74] Texture loaded successfully (64x54 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 75] Texture loaded successfully (64x54 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 76] Texture loaded successfully (64x18 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 77] Texture loaded successfully (58x19 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 78] Texture loaded successfully (58x19 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 79] Texture loaded successfully (64x54 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 80] Texture loaded successfully (64x18 | R8G8B8A8 | 1 mipmaps)
+INFO: SHADER: [ID 4] Vertex shader compiled successfully
+INFO: SHADER: [ID 5] Fragment shader compiled successfully
+INFO: SHADER: [ID 27] Program shader loaded successfully
+INFO: SHADER: [ID 4] Vertex shader compiled successfully
+INFO: SHADER: [ID 5] Fragment shader compiled successfully
+INFO: SHADER: [ID 28] Program shader loaded successfully
+INFO: TEXTURE: [ID 81] Texture loaded successfully (31x19 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 82] Texture loaded successfully (64x18 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 83] Texture loaded successfully (64x18 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 84] Texture loaded successfully (64x18 | R8G8B8A8 | 1 mipmaps)
+mk64run: frame 660 rumble 0.20
+mk64run: frame 660 pad 1 rumble 0.20
+mk64run: frame 662 rumble 0.00
+mk64run: frame 662 pad 1 rumble 0.00
+mk64run: frame 747, 30.00 fps
+  frame()    n=150   mean=  1.015 p50=  0.844 p95=  1.066 p99=  4.198 max= 21.466 ms
+  present    n=150   mean= 33.339 p50= 33.339 p95= 33.351 p99= 33.355 max= 33.359 ms
+mk64run: frame 750 rumble 0.20
+mk64run: frame 750 pad 1 rumble 0.20
+mk64run: frame 752 rumble 0.00
+mk64run: frame 752 pad 1 rumble 0.00
+mk64run: frame 795 rumble 0.20
+mk64run: frame 795 pad 1 rumble 0.20
+mk64run: frame 797 rumble 0.00
+mk64run: frame 797 pad 1 rumble 0.00
+INFO: TEXTURE: [ID 85] Texture loaded successfully (220x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 86] Texture loaded successfully (64x12 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 87] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 88] Texture loaded successfully (64x12 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 89] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 90] Texture loaded successfully (64x12 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 91] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 92] Texture loaded successfully (64x12 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 93] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 94] Texture loaded successfully (64x12 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 95] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 96] Texture loaded successfully (64x12 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 97] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 98] Texture loaded successfully (64x12 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 99] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 100] Texture loaded successfully (64x12 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 101] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 102] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: SHADER: [ID 4] Vertex shader compiled successfully
+INFO: SHADER: [ID 5] Fragment shader compiled successfully
+INFO: SHADER: [ID 29] Program shader loaded successfully
+INFO: TEXTURE: [ID 103] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: SHADER: [ID 4] Vertex shader compiled successfully
+INFO: SHADER: [ID 5] Fragment shader compiled successfully
+INFO: SHADER: [ID 30] Program shader loaded successfully
+INFO: TEXTURE: [ID 104] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 105] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 106] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 107] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 108] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 109] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 110] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 111] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 112] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 113] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 114] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 115] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 116] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 117] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 118] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 119] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 120] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 121] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 122] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 123] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 124] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 125] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 126] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 127] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 128] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 129] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 130] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 131] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 132] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 133] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 134] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 135] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 136] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+mk64run: frame 885 rumble 0.20
+mk64run: frame 885 pad 1 rumble 0.20
+mk64run: frame 887 rumble 0.00
+mk64run: frame 887 pad 1 rumble 0.00
+mk64run: frame 897, 30.00 fps
+  frame()    n=150   mean=  0.895 p50=  0.814 p95=  1.417 p99=  1.709 max= 12.981 ms
+  present    n=150   mean= 33.339 p50= 33.339 p95= 33.347 p99= 33.351 max= 33.356 ms
+INFO: TEXTURE: [ID 137] Texture loaded successfully (65x43 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 138] Texture loaded successfully (65x43 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 139] Texture loaded successfully (65x43 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 140] Texture loaded successfully (190x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 141] Texture loaded successfully (140x18 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 142] Texture loaded successfully (140x18 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 143] Texture loaded successfully (140x18 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 144] Texture loaded successfully (140x18 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 145] Texture loaded successfully (128x78 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 146] Texture loaded successfully (124x33 | R8G8B8A8 | 1 mipmaps)
+INFO: SHADER: [ID 4] Vertex shader compiled successfully
+INFO: SHADER: [ID 5] Fragment shader compiled successfully
+INFO: SHADER: [ID 31] Program shader loaded successfully
+INFO: TEXTURE: [ID 147] Texture loaded successfully (65x43 | R8G8B8A8 | 1 mipmaps)
+[Registry] Invoking mk:luigi_raceway
+INFO: TEXTURE: [ID 148] Texture loaded successfully (124x33 | R8G8B8A8 | 1 mipmaps)
+INFO: FILEIO: [/home/vulto/mnt/nso/.scratch/t-cgl/cglb.png] File saved successfully
+INFO: FILEIO: [/home/vulto/mnt/nso/.scratch/t-cgl/cglb.png] Image exported successfully
+INFO: SYSTEM: [/home/vulto/mnt/nso/.scratch/t-cgl/cglb.png] Screenshot taken successfully
+INFO: TEXTURE: [ID 149] Texture loaded successfully (65x40 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 150] Texture loaded successfully (65x40 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 151] Texture loaded successfully (65x40 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 152] Texture loaded successfully (128x78 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 153] Texture loaded successfully (128x78 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 154] Texture loaded successfully (128x78 | R8G8B8A8 | 1 mipmaps)
+mk64run: frame 930 rumble 0.20
+mk64run: frame 930 pad 1 rumble 0.20
+mk64run: frame 932 rumble 0.00
+mk64run: frame 932 pad 1 rumble 0.00
+mk64run: frame 975 rumble 0.20
+mk64run: frame 975 pad 1 rumble 0.20
+mk64run: frame 977 rumble 0.00
+mk64run: frame 977 pad 1 rumble 0.00
+Loading Track 8
+[Game.cpp] Clean World
+[Track] Loading... mk:luigi_raceway
+[21:14:28.336] [code_800029B0.c:193] [debug] Setup Race!
+[21:14:28.336] [code_800029B0.c:194] [debug] Game Speed: 2
+[RaceManager] Selected human item probability table mk:human_grand_prix
+[RaceManager] Selected cpu item probability table mk:cpu_grand_prix
+INFO: TEXTURE: [ID 155] Texture loaded successfully (64x32 | R8G8B8A8 | 1 mipmaps)
+INFO: SHADER: [ID 4] Vertex shader compiled successfully
+INFO: SHADER: [ID 5] Fragment shader compiled successfully
+INFO: SHADER: [ID 32] Program shader loaded successfully
+INFO: TEXTURE: [ID 156] Texture loaded successfully (64x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 157] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: SHADER: [ID 4] Vertex shader compiled successfully
+INFO: SHADER: [ID 5] Fragment shader compiled successfully
+INFO: SHADER: [ID 33] Program shader loaded successfully
+INFO: TEXTURE: [ID 158] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 159] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 160] Texture loaded successfully (64x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 161] Texture loaded successfully (64x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 162] Texture loaded successfully (64x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 163] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 164] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 165] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 166] Texture loaded successfully (64x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 167] Texture loaded successfully (64x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 168] Texture loaded successfully (64x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 169] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 170] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 171] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 172] Texture loaded successfully (64x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 173] Texture loaded successfully (64x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 174] Texture loaded successfully (64x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 175] Texture loaded successfully (64x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 176] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: SHADER: [ID 4] Vertex shader compiled successfully
+INFO: SHADER: [ID 5] Fragment shader compiled successfully
+INFO: SHADER: [ID 34] Program shader loaded successfully
+INFO: TEXTURE: [ID 177] Texture loaded successfully (16x16 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 178] Texture loaded successfully (32x64 | R8G8B8A8 | 1 mipmaps)
+INFO: SHADER: [ID 4] Vertex shader compiled successfully
+INFO: SHADER: [ID 5] Fragment shader compiled successfully
+INFO: SHADER: [ID 35] Program shader loaded successfully
+INFO: TEXTURE: [ID 179] Texture loaded successfully (32x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 180] Texture loaded successfully (64x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 181] Texture loaded successfully (64x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 182] Texture loaded successfully (64x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 183] Texture loaded successfully (64x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 184] Texture loaded successfully (64x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 185] Texture loaded successfully (64x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 186] Texture loaded successfully (64x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 187] Texture loaded successfully (64x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 188] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: SHADER: [ID 4] Vertex shader compiled successfully
+INFO: SHADER: [ID 5] Fragment shader compiled successfully
+INFO: SHADER: [ID 36] Program shader loaded successfully
+INFO: TEXTURE: [ID 189] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 190] Texture loaded successfully (64x32 | R8G8B8A8 | 1 mipmaps)
+INFO: SHADER: [ID 4] Vertex shader compiled successfully
+INFO: SHADER: [ID 5] Fragment shader compiled successfully
+INFO: SHADER: [ID 37] Program shader loaded successfully
+INFO: TEXTURE: [ID 191] Texture loaded successfully (64x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 192] Texture loaded successfully (28x19 | R8G8B8A8 | 1 mipmaps)
+INFO: SHADER: [ID 4] Vertex shader compiled successfully
+INFO: SHADER: [ID 5] Fragment shader compiled successfully
+INFO: SHADER: [ID 38] Program shader loaded successfully
+INFO: TEXTURE: [ID 193] Texture loaded successfully (28x19 | R8G8B8A8 | 1 mipmaps)
+INFO: SHADER: [ID 4] Vertex shader compiled successfully
+INFO: SHADER: [ID 5] Fragment shader compiled successfully
+INFO: SHADER: [ID 39] Program shader loaded successfully
+INFO: TEXTURE: [ID 194] Texture loaded successfully (64x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 195] Texture loaded successfully (28x19 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 196] Texture loaded successfully (28x19 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 197] Texture loaded successfully (28x19 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 198] Texture loaded successfully (28x19 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 199] Texture loaded successfully (28x19 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 200] Texture loaded successfully (28x19 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 201] Texture loaded successfully (28x19 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 202] Texture loaded successfully (28x19 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 203] Texture loaded successfully (28x19 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 204] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: SHADER: [ID 4] Vertex shader compiled successfully
+INFO: SHADER: [ID 5] Fragment shader compiled successfully
+INFO: SHADER: [ID 40] Program shader loaded successfully
+INFO: TEXTURE: [ID 205] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 206] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 207] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 208] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 209] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 210] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: SHADER: [ID 4] Vertex shader compiled successfully
+INFO: SHADER: [ID 5] Fragment shader compiled successfully
+INFO: SHADER: [ID 41] Program shader loaded successfully
+INFO: TEXTURE: [ID 211] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 212] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 213] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 214] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 215] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 216] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 217] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 218] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 219] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 220] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 221] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 222] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 223] Texture loaded successfully (32x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 224] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 225] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 226] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 227] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 228] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 229] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 230] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 231] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 232] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 233] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 234] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 235] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 236] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 237] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 238] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 239] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 240] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 241] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 242] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 243] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 244] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 245] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 246] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 247] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 248] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 249] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 250] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 251] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 252] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 253] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 254] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 255] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 256] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 257] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 258] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 259] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 260] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 261] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 262] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 263] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 264] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 265] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 266] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 267] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 268] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 269] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 270] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 271] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 272] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 273] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 274] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 275] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 276] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 277] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 278] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 279] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 280] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 281] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 282] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 283] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 284] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 285] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 286] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+mk64run: frame 1042, 28.98 fps
+  frame()    n=145   mean=  3.836 p50=  0.782 p95=  8.447 p99= 11.781 max=113.057 ms
+  present    n=145   mean= 34.504 p50= 33.339 p95= 33.360 p99=115.501 max=150.591 ms
+INFO: TEXTURE: [ID 287] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 288] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 289] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 290] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 291] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 292] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 293] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 294] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 295] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 296] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 297] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 298] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 299] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 300] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 301] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 302] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 303] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 304] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 305] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 306] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 307] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 308] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 309] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 310] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 311] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 312] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 313] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 314] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 315] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 316] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 317] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 318] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 319] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 320] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 321] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 322] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 323] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 324] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 325] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 326] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 327] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 328] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 329] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 330] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 331] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 332] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 333] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 334] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 335] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 336] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 337] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 338] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 339] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 340] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 341] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 342] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 343] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 344] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 345] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 346] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 347] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 348] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 349] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 350] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 351] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 352] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 353] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 354] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 355] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 356] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 357] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 358] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 359] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 360] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 361] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 362] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 363] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 364] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 365] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 366] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 367] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 368] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 369] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 370] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 371] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 372] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 373] Texture loaded successfully (56x72 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 374] Texture loaded successfully (32x16 | R8G8B8A8 | 1 mipmaps)
+INFO: SHADER: [ID 4] Vertex shader compiled successfully
+INFO: SHADER: [ID 5] Fragment shader compiled successfully
+INFO: SHADER: [ID 42] Program shader loaded successfully
+INFO: TEXTURE: [ID 375] Texture loaded successfully (104x16 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 376] Texture loaded successfully (32x16 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 377] Texture loaded successfully (64x96 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 378] Texture loaded successfully (8x8 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 379] Texture loaded successfully (8x8 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 380] Texture loaded successfully (8x8 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 381] Texture loaded successfully (8x8 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 382] Texture loaded successfully (8x8 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 383] Texture loaded successfully (8x8 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 384] Texture loaded successfully (8x8 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 385] Texture loaded successfully (8x8 | R8G8B8A8 | 1 mipmaps)
+INFO: SHADER: [ID 4] Vertex shader compiled successfully
+INFO: SHADER: [ID 5] Fragment shader compiled successfully
+INFO: SHADER: [ID 43] Program shader loaded successfully
+INFO: TEXTURE: [ID 386] Texture loaded successfully (8x8 | R8G8B8A8 | 1 mipmaps)
+INFO: SHADER: [ID 4] Vertex shader compiled successfully
+INFO: SHADER: [ID 5] Fragment shader compiled successfully
+INFO: SHADER: [ID 44] Program shader loaded successfully
+INFO: TEXTURE: [ID 387] Texture loaded successfully (32x8 | R8G8B8A8 | 1 mipmaps)
+INFO: SHADER: [ID 4] Vertex shader compiled successfully
+INFO: SHADER: [ID 5] Fragment shader compiled successfully
+INFO: SHADER: [ID 45] Program shader loaded successfully
+INFO: TEXTURE: [ID 388] Texture loaded successfully (56x72 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 389] Texture loaded successfully (56x72 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 390] Texture loaded successfully (56x72 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 391] Texture loaded successfully (56x72 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 392] Texture loaded successfully (56x72 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 393] Texture loaded successfully (56x72 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 394] Texture loaded successfully (56x72 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 395] Texture loaded successfully (56x72 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 396] Texture loaded successfully (56x72 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 397] Texture loaded successfully (56x72 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 398] Texture loaded successfully (56x72 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 399] Texture loaded successfully (56x72 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 400] Texture loaded successfully (56x72 | R8G8B8A8 | 1 mipmaps)
+mk64run: frame 1192, 29.99 fps
+  frame()    n=150   mean=  5.820 p50=  5.567 p95=  8.407 p99=  9.146 max= 19.063 ms
+  present    n=150   mean= 33.339 p50= 33.339 p95= 33.356 p99= 33.360 max= 33.391 ms
+INFO: TEXTURE: [ID 401] Texture loaded successfully (56x72 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 402] Texture loaded successfully (56x72 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 403] Texture loaded successfully (56x72 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 404] Texture loaded successfully (56x72 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 405] Texture loaded successfully (56x72 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 406] Texture loaded successfully (56x72 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 407] Texture loaded successfully (56x72 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 408] Texture loaded successfully (56x72 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 409] Texture loaded successfully (56x72 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 410] Texture loaded successfully (56x72 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 411] Texture loaded successfully (56x72 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 412] Texture loaded successfully (56x72 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 413] Texture loaded successfully (56x72 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 414] Texture loaded successfully (56x72 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 415] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: SHADER: [ID 4] Vertex shader compiled successfully
+INFO: SHADER: [ID 5] Fragment shader compiled successfully
+INFO: SHADER: [ID 46] Program shader loaded successfully
+INFO: TEXTURE: [ID 416] Texture loaded successfully (128x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 417] Texture loaded successfully (16x16 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 418] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 419] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 420] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 421] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 422] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 423] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 424] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 425] Texture loaded successfully (16x16 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 426] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 427] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 428] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 429] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 430] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 431] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 432] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 433] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 434] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 435] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 436] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 437] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 438] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 439] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 440] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 441] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 442] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 443] Texture loaded successfully (16x16 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 444] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 445] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 446] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 447] Texture loaded successfully (16x16 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 448] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 449] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 450] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 451] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 452] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 453] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 454] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 455] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 456] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 457] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 458] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 459] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 460] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 461] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 462] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 463] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 464] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 465] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 466] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 467] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 468] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 469] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 470] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 471] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 472] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 473] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 474] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 475] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 476] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 477] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 478] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 479] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 480] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 481] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 482] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 483] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 484] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 485] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 486] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 487] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 488] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 489] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 490] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 491] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 492] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 493] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 494] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 495] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 496] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 497] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 498] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 499] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 500] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 501] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 502] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 503] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 504] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 505] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 506] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 507] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 508] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 509] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 510] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 511] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 512] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 513] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 514] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 515] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 516] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 517] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 518] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 519] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 520] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 521] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 522] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 523] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 524] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 525] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 526] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 527] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 528] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 529] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 530] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 531] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 532] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 533] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 534] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 535] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 536] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 537] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 538] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 539] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 540] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 541] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+mk64run: frame 1342, 29.99 fps
+  frame()    n=150   mean=  5.372 p50=  5.181 p95=  7.107 p99=  8.417 max= 10.637 ms
+  present    n=150   mean= 33.340 p50= 33.340 p95= 33.354 p99= 33.382 max= 33.398 ms
+INFO: TEXTURE: [ID 542] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 543] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 544] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 545] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 546] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 547] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 548] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 549] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 550] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 551] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 552] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 553] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 554] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 555] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 556] Texture loaded successfully (64x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 557] Texture loaded successfully (64x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 558] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 559] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 560] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 561] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 562] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 563] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 564] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 565] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 566] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 567] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 568] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 569] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 570] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 571] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 572] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 573] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 574] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 575] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 576] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 577] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 578] Texture loaded successfully (128x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 579] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 580] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 581] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+mk64run: frame 1492, 29.99 fps
+  frame()    n=150   mean=  5.047 p50=  4.859 p95=  6.705 p99= 10.541 max= 12.037 ms
+  present    n=150   mean= 33.339 p50= 33.339 p95= 33.363 p99= 33.371 max= 33.373 ms
+INFO: TEXTURE: [ID 582] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 583] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 584] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 585] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 586] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 587] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 588] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 589] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 590] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 591] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 592] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 593] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 594] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 595] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 596] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 597] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 598] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 599] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 600] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 601] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 602] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 603] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 604] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 605] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 606] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 607] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 608] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 609] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 610] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 611] Texture loaded successfully (128x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 612] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 613] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 614] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 615] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 616] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 617] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+mk64run: frame 1577 rumble 0.15
+mk64run: frame 1577 pad 1 rumble 0.15
+INFO: TEXTURE: [ID 618] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 619] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 620] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 621] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 622] Texture loaded successfully (40x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 623] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+mk64run: frame 1586 rumble 0.00
+mk64run: frame 1586 pad 1 rumble 0.00
+INFO: TEXTURE: [ID 624] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 625] Texture loaded successfully (40x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 626] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 627] Texture loaded successfully (40x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 628] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 629] Texture loaded successfully (40x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 630] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 631] Texture loaded successfully (40x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 632] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 633] Texture loaded successfully (40x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 634] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 635] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 636] Texture loaded successfully (40x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 637] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 638] Texture loaded successfully (40x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 639] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 640] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 641] Texture loaded successfully (40x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 642] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 643] Texture loaded successfully (40x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 644] Texture loaded successfully (40x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 645] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 646] Texture loaded successfully (40x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 647] Texture loaded successfully (40x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 648] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 649] Texture loaded successfully (40x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 650] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 651] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 652] Texture loaded successfully (40x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 653] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 654] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 655] Texture loaded successfully (40x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 656] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 657] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 658] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 659] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 660] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 661] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 662] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 663] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 664] Texture loaded successfully (128x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 665] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 666] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 667] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 668] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 669] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 670] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 671] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 672] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 673] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 674] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 675] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 676] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 677] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 678] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 679] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 680] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 681] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 682] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 683] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 684] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 685] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 686] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 687] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 688] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 689] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 690] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 691] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 692] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 693] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 694] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 695] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 696] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 697] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 698] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 699] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 700] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 701] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 702] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 703] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 704] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 705] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 706] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 707] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 708] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 709] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 710] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 711] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 712] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 713] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 714] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 715] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 716] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 717] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 718] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 719] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 720] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 721] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 722] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 723] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 724] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 725] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 726] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 727] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 728] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 729] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 730] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 731] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 732] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+mk64run: frame 1642, 29.99 fps
+  frame()    n=150   mean=  4.891 p50=  4.866 p95=  6.200 p99=  6.835 max=  7.069 ms
+  present    n=150   mean= 33.339 p50= 33.338 p95= 33.362 p99= 33.376 max= 33.387 ms
+INFO: TEXTURE: [ID 733] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 734] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 735] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 736] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 737] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 738] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 739] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 740] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 741] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 742] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 743] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 744] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 745] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 746] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 747] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 748] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 749] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 750] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 751] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 752] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 753] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 754] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 755] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 756] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 757] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 758] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 759] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 760] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 761] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 762] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 763] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 764] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 765] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 766] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 767] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 768] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 769] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 770] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 771] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 772] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 773] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 774] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 775] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 776] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 777] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 778] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 779] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 780] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 781] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 782] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 783] Texture loaded successfully (32x32 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 784] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 785] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 786] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 787] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 788] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 789] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 790] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 791] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 792] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 793] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 794] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 795] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 796] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: FILEIO: [/home/vulto/mnt/nso/.scratch/t-cgl/cgl.png] File saved successfully
+INFO: FILEIO: [/home/vulto/mnt/nso/.scratch/t-cgl/cgl.png] Image exported successfully
+INFO: SYSTEM: [/home/vulto/mnt/nso/.scratch/t-cgl/cgl.png] Screenshot taken successfully
+INFO: TEXTURE: [ID 797] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 798] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 799] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 800] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 801] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 802] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 803] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 804] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 805] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 806] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 807] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 808] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 809] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 810] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 811] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 812] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+mk64run: frame 1750 (end)
+  frame()    n=108   mean=  4.479 p50=  4.488 p95=  6.030 p99=  6.767 max=  7.483 ms
+  present    n=108   mean= 34.431 p50= 33.339 p95= 33.360 p99= 33.365 max=180.403 ms
+INFO: STREAM: Unloaded audio stream data from RAM
+WARNING: AUDIO: Device could not be closed, not currently initialized
+INFO: TEXTURE: [ID 2] Unloaded texture data from VRAM (GPU)
+INFO: SHADER: [ID 3] Default shader unloaded successfully
+INFO: TEXTURE: [ID 1] Default texture unloaded successfully
+INFO: Window closed successfully

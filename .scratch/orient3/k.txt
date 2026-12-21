@@ -1,0 +1,8 @@
+20000 a 150
+18000 Return 150
+30000 z 150
+6000 Return 400
+9000 shot /home/vulto/mnt/nso/.scratch/orient3/s1.png
+500 z 150
+2000 shot /home/vulto/mnt/nso/.scratch/orient3/s2.png
+12000 shot /home/vulto/mnt/nso/.scratch/orient3/s3.png

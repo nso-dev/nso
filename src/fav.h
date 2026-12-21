@@ -1,7 +1,7 @@
 /* fav.h - per-system favorite titles (pure C, no raylib).
- * The list is saved as config/favorites-<id>.txt, one game title per line
+ * The list is saved as systems/<id>/config/favorites.txt, one game title per line
  * (same format as order.h). The Favorites filter switch is "<id>.favorites"
- * (1 / 0) in config/nso.cfg. Unit-tested in fav_test.c. */
+ * (1 / 0) in systems/<id>/config/nso.cfg. Unit-tested in fav_test.c. */
 #ifndef NSO_FAV_H
 #define NSO_FAV_H
 

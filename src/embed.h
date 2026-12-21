@@ -1109,6 +1109,8 @@ bool Embed_Start(const char *modulePath, const char *dataPath, const char *state
         SetAudioStreamBufferSizeDefault(0);
         embed.audio = IsAudioStreamValid(embed.stream);
         if (embed.audio) PlayAudioStream(embed.stream);
+    } else {
+        embed.audio = false;
     }
     atomic_init(&embed.loadDone, false);
     atomic_init(&embed.loadOk, false);
@@ -1248,7 +1250,9 @@ bool Embed_WriteMenuAction(const char *menuDir, const char *action, int slot)
 static bool Embed_BindDown(const PadBind *b)
 {
     const int gp1 = embedPlayerPad[0];
-    return (b->key && IsKeyDown(b->key)) || (b->pad >= 0 && IsGamepadAvailable(gp1) && IsGamepadButtonDown(gp1, b->pad));
+    return (b->key && IsKeyDown(b->key))
+        || (b->pad >= 0 && IsGamepadAvailable(gp1) && IsGamepadButtonDown(gp1, b->pad))
+        || (b->jsKind != PAD_JS_NONE && JsPad_Down(b->jsKind, b->jsIdx));
 }
 
 /* Keyboard: arrows, X = A, Z = B, Enter = Start, Right Shift = Select (an NES or SNES game
@@ -1386,13 +1390,20 @@ static void Embed_PumpAudio(void)
     for (;;) {
         embed.pendN += embed.api->audio_pull(embed.pend + embed.pendN * embed.channels,
                                              EMBED_AUDIO_CHUNK - embed.pendN);
-        if (embed.pendN < EMBED_AUDIO_CHUNK || !IsAudioStreamProcessed(embed.stream)) return;
-        UpdateAudioStream(embed.stream, embed.pend, EMBED_AUDIO_CHUNK);
-        embed.pendN = 0;
-        if (embedPerf) {
-            const double now = GetTime(), chunk = (double)EMBED_AUDIO_CHUNK / 48000.0;
-            if (embedPerfPlayEnd > 0.0 && now > embedPerfPlayEnd + 0.002) Embed_PerfLine('U', now, (now - embedPerfPlayEnd) * 1000.0, 0);
-            embedPerfPlayEnd = (now > embedPerfPlayEnd ? now : embedPerfPlayEnd) + chunk;
+        if (embed.pendN == 0) return;   /* no more audio available */
+        if (!IsAudioStreamProcessed(embed.stream)) return;
+        /* Push whatever we have immediately, whatever size.  Waiting for a
+         * full EMBED_AUDIO_CHUNK causes burst-pushing (crackling) when the
+         * stream alternates between full and empty. */
+        {
+            int pushed = embed.pendN;
+            UpdateAudioStream(embed.stream, embed.pend, pushed);
+            embed.pendN = 0;
+            if (embedPerf) {
+                const double now = GetTime(), chunk = (double)pushed / 48000.0;
+                if (embedPerfPlayEnd > 0.0 && now > embedPerfPlayEnd + 0.002) Embed_PerfLine('U', now, (now - embedPerfPlayEnd) * 1000.0, 0);
+                embedPerfPlayEnd = (now > embedPerfPlayEnd ? now : embedPerfPlayEnd) + chunk;
+            }
         }
     }
 }

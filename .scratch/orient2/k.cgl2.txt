@@ -1,0 +1,3 @@
+20000 a 150
+18000 Return 150
+8000 shot /home/vulto/mnt/nso/.scratch/orient2/cgl2.png

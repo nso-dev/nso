@@ -71,6 +71,22 @@ const RepoEntry nso_repos[] = {
       "systems/nes/games/smb2", "libsmb2mod.so", "", "" },
     { "nes", "Batman: Return of the Joker", "",
       "systems/nes/games/batmanjoker", "libbatmanjokermod.so", "", "" },
+    { "nes", "Alpha Mission", "",
+      "systems/nes/games/alpha", "libalphamod.so", "", "" },
+    { "nes", "Tiger-Heli", "",
+      "systems/nes/games/tigerheli", "libtigerhelimod.so", "", "" },
+    { "nes", "Gun Smoke", "",
+      "systems/nes/games/gunsmoke", "libgunsmokemod.so", "", "" },
+    { "nes", "Battletoads", "",
+      "systems/nes/games/battletoads", "libbattletoadsmod.so", "", "" },
+    { "nes", "Battletoads Double Dragon", "",
+      "systems/nes/games/btdd", "libbtddmod.so", "", "" },
+    { "nes", "Castlevania", "",
+      "systems/nes/games/castlevania", "libcastlevaniamod.so", "", "" },
+    { "nes", "Castlevania II: Simon's Quest", "",
+      "systems/nes/games/castlevania2", "libcv2mod.so", "", "" },
+    { "nes", "Castlevania III: Dracula's Curse", "",
+      "systems/nes/games/castlevania3", "libcv3mod.so", "", "" },
 };
 const int nso_repo_count = (int)(sizeof(nso_repos) / sizeof(nso_repos[0]));
 

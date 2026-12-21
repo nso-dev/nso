@@ -2,7 +2,7 @@
  * pad, the player order, each pad's taught buttons and type, battery levels and the Bluetooth device record.
  *
  * A pad's id is its Bluetooth address (sysfs uniq), else its USB port (sysfs phys) plus vendor and
- * product, so two identical pads keep apart. Nothing is known about any model: config/nso.cfg holds
+ * product, so two identical pads keep apart. Nothing is known about any model: the root nso.cfg holds
  * what the player set, per pad:
  *   ctrl.<id>.player = 1..4                          the slot Change Grip/Order gave it
  *   ctrl.<id>.map    = dpup:b3,b:b1,...              Map Controller: raw js elements (bN, -aN, +aN)

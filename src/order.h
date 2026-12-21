@@ -1,6 +1,6 @@
 /* order.h - games-grid navigation and the user's game order (Y Move).
  * Pure C, no raylib: unit-tested in order_test.c. The order is saved per
- * system as config/order-<id>.txt, one game title per line. */
+ * system as systems/<id>/config/order.txt, one game title per line. */
 #ifndef NSO_ORDER_H
 #define NSO_ORDER_H
 

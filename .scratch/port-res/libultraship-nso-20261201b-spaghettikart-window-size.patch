@@ -1,0 +1,118 @@
+# Patch against nso-dev/libultraship tag nso-20261201b (SpaghettiKart pin).
+# Apply from the libultraship tree root: patch -p1 < this file
+#
+# The NSO embed window is no longer forced to 640x480. It uses NSO_WINDOW_WIDTH
+# and NSO_WINDOW_HEIGHT when those are set (NSO writes them when a port starts
+# or the window is resized). Vanilla keeps the port's native aspect, centered;
+# render size is capped at that host window.
+#
+--- a/src/fast/backends/gfx_sdl2.cpp
++++ b/src/fast/backends/gfx_sdl2.cpp
+@@ -44,8 +44,30 @@
+ #if defined(__linux__)
+ /* NSO in-process module hook (defined by the embedding module). */
+ extern "C" void NsoLusCaptureFrame(const uint8_t* rgba, int width, int height) __attribute__((weak));
++static int sNsoHostW, sNsoHostH;
++static bool sNsoEmbedKnown, sNsoEmbedOn;
++
+ static bool NsoLusEmbedded() {
+-    return std::getenv("NSO_EMBED_MODE") != nullptr;
++    if (!sNsoEmbedKnown) {
++        sNsoEmbedKnown = true;
++        sNsoEmbedOn = std::getenv("NSO_EMBED_MODE") != nullptr;
++    }
++    return sNsoEmbedOn;
++}
++
++static void NsoLusNoteHostSize(uint32_t w, uint32_t h) {
++    if (w > 0 && h > 0) {
++        sNsoHostW = (int)w;
++        sNsoHostH = (int)h;
++    }
++}
++
++/* Cached NSO window, set once at embed Init from NSO_WINDOW_WIDTH/HEIGHT. */
++extern "C" bool NsoLusEmbedHost(int* w, int* h) {
++    if (!NsoLusEmbedded() || sNsoHostW < 1 || sNsoHostH < 1) return false;
++    if (w) *w = sNsoHostW;
++    if (h) *h = sNsoHostH;
++    return true;
+ }
+ #endif
+ 
+@@ -331,9 +353,17 @@
+                                 uint32_t height, int32_t posX, int32_t posY) {
+ #if defined(__linux__)
+     if (NsoLusEmbedded()) {
+-        width = 640;
+-        height = 480;
+         startFullScreen = false;
++        if (const char* ew = std::getenv("NSO_WINDOW_WIDTH")) {
++            if (const char* eh = std::getenv("NSO_WINDOW_HEIGHT")) {
++                const int nw = atoi(ew), nh = atoi(eh);
++                if (nw > 0 && nh > 0) {
++                    width = (uint32_t)nw;
++                    height = (uint32_t)nh;
++                }
++            }
++        }
++        NsoLusNoteHostSize(width, height);
+     }
+ #endif
+     mWindowWidth = width;
+--- a/src/fast/Fast3dGui.cpp
++++ b/src/fast/Fast3dGui.cpp
+@@ -319,6 +319,33 @@
+     mainPos.x -= mTemporaryWindowPos.x;
+     mainPos.y -= mTemporaryWindowPos.y;
+     ImVec2 size = ImGui::GetContentRegionAvail();
++#if defined(__linux__)
++    extern "C" bool NsoLusEmbedHost(int* w, int* h);
++    int hostW = 0, hostH = 0;
++    if (NsoLusEmbedHost(&hostW, &hostH)) {
++        if (size.x > (float)hostW) size.x = (float)hostW;
++        if (size.y > (float)hostH) size.y = (float)hostH;
++        if (!Ship::Context::GetRawInstance()->GetConsoleVariables()->GetInteger(
++                CVAR_PREFIX_ADVANCED_RESOLUTION ".Enabled", 0)) {
++            /* Vanilla: the port's native aspect (N64 4:3), centered in the NSO window. */
++            const float natW = (float)mInterpreter.lock()->mNativeDimensions.width;
++            const float natH = (float)mInterpreter.lock()->mNativeDimensions.height;
++            if (natW > 0.0f && natH > 0.0f && size.x > 0.0f && size.y > 0.0f) {
++                const float na = natW / natH;
++                const float wa = size.x / size.y;
++                if (wa > na) {
++                    const float w = (float)(int)(size.y * na);
++                    mainPos.x += (size.x - w) * 0.5f;
++                    size.x = w;
++                } else if (wa < na) {
++                    const float h = (float)(int)(size.x / na);
++                    mainPos.y += (size.y - h) * 0.5f;
++                    size.y = h;
++                }
++            }
++        }
++    }
++#endif
+     const auto interpreter = mInterpreter.lock().get();
+     interpreter->mCurDimensions.width = (uint32_t)(size.x * mInterpreter.lock()->mCurDimensions.internal_mul);
+     interpreter->mCurDimensions.height = (uint32_t)(size.y * mInterpreter.lock()->mCurDimensions.internal_mul);
+@@ -356,6 +383,19 @@
+         }
+     }
+ 
++#if defined(__linux__)
++    {
++        extern "C" bool NsoLusEmbedHost(int* w, int* h);
++        int capW = 0, capH = 0;
++        if (NsoLusEmbedHost(&capW, &capH)) {
++            if (interpreter->mCurDimensions.width > (uint32_t)capW)
++                interpreter->mCurDimensions.width = (uint32_t)capW;
++            if (interpreter->mCurDimensions.height > (uint32_t)capH)
++                interpreter->mCurDimensions.height = (uint32_t)capH;
++        }
++    }
++#endif
++
+     ImGui::End();
+ }
+ 

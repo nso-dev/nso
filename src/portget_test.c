@@ -15,7 +15,7 @@ static void Hex(const char *s, size_t n, char hex[41]) { uint8_t h[20]; PortGet_
 
 int main(void)
 {
-    char hex[41], url[256], big[1000];
+    char hex[41], big[1000];
     Hex("", 0, hex);
     CHECK(strcmp(hex, "da39a3ee5e6b4b0d3255bfef95601890afd80709") == 0);
     Hex("abc", 3, hex);
@@ -26,20 +26,24 @@ int main(void)
     Hex(big, sizeof(big), hex);
     CHECK(strcmp(hex, "291e9a6c66994949b57ba5e650361e98fc36b1ba") == 0);
 
-    const PortAsset *a = PortGet_ForRepoDir("systems/nes/smbr");
+    const PortAsset *a = PortGet_ForRepoDir("systems/nes/games/smbr");
     CHECK(a && strcmp(a->id, "smbr") == 0);
-    CHECK(PortGet_ForRepoDir("repos/nes/openmadoola") == NULL);
-    CHECK(PortGet_ForModule("systems/nes/smbr", "libsmbrmod.so") == a);
-    CHECK(PortGet_ForModule("systems/nes/smbr", "build/libsmbrmod.so") == NULL);
-    CHECK(a && strcmp(a->gameUrl,
-        "https://github.com/nso-dev/smbr/archive/43e94e855a909dc0445b5442d049b5da1f6f5d67.tar.gz") == 0);
-    CHECK(a && strlen(a->gameSha256) == 64);
-    CHECK(a && a->build == 1 && a->sourceDir && strcmp(a->sourceDir, "repos/nes/smbr") == 0);
+    CHECK(PortGet_ForRepoDir("systems/nes/repos/openmadoola") == NULL);
+    CHECK(PortGet_ForModule("systems/nes/games/smbr", "libsmbrmod.so") == a);
+    CHECK(PortGet_ForModule("systems/nes/games/smbr", "build/libsmbrmod.so") == NULL);
+    CHECK(a && a->build == 1 && a->sourceDir && strcmp(a->sourceDir, "systems/nes/repos/smbr") == 0);
     CHECK(PortGet_ForModule("systems/nes/mm3", "build/libmm3mod.so") == NULL);
-    CHECK(PortGet_Url("https://github.com/nso-dev/nso/releases/download/", "0.2.2", a, url, sizeof(url)));
-    CHECK(strcmp(url, "https://github.com/nso-dev/nso/releases/download/v0.2.2/nso-compat-smbr-linux-x86_64.tar.gz") == 0);
     CHECK(a && a->build);
-
+    const PortAsset *contra = PortGet_ForRepoDir("systems/nes/games/contra");
+    CHECK(contra && strcmp(contra->id, "contra") == 0);
+    CHECK(contra && PortGet_ForModule("systems/nes/games/contra", "libcontramod.so") == contra);
+    CHECK(contra && contra->build == 1 && contra->romSize == 131088);
+    CHECK(contra && strcmp(contra->romSha1, "c9ea66bb7cb30ad5343f1721b1d4d3219859319b") == 0);
+    {   /* build sources are cloned under the shared /tmp base */
+        char sp[256];
+        CHECK(a && PortGet_SourcePath(a, sp, sizeof(sp)) && strcmp(sp, PORTGET_TMP_REPOS "/nes/smbr") == 0);
+        CHECK(contra && PortGet_SourcePath(contra, sp, sizeof(sp)) && strcmp(sp, PORTGET_TMP_REPOS "/nes/contra") == 0);
+    }
 
     /* ROM search: size, then SHA-1; a test asset over a temp tree */
     char root[] = "/tmp/portget_testXXXXXX", sub[256], f1[300], f2[300], found[600];
@@ -50,7 +54,7 @@ int main(void)
     snprintf(f2, sizeof(f2), "%s/right.nes", sub);
     FILE *f = fopen(f1, "wb"); fwrite("abd", 1, 3, f); fclose(f);
     f = fopen(f2, "wb"); fwrite("abc", 1, 3, f); fclose(f);
-    PortAsset t = { "x", "t", "d", "m", "u", "s", "b", root, 3, "a9993e364706816aba3e25717850c26c9cd0d89d", 0, NULL, NULL };
+    PortAsset t = { "x", "t", "d", "m", root, 3, "a9993e364706816aba3e25717850c26c9cd0d89d", 0, NULL, NULL };
     CHECK(PortGet_RomOk(&t, f2));
     CHECK(!PortGet_RomOk(&t, f1));
     CHECK(PortGet_FindRom(&t, root, found, sizeof(found)) && strcmp(found, f2) == 0);

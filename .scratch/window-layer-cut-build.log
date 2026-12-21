@@ -1,0 +1,352 @@
+ninja -C /home/vulto/mnt/nso/repos/n64/spaghettikart-src/build-nso-rlgl -j2 Spaghettify
+ninja: Entering directory `/home/vulto/mnt/nso/repos/n64/spaghettikart-src/build-nso-rlgl'
+[0/2] Re-checking globbed directories...
+[1/4] Building CXX object libultraship/src/CMakeFiles/libultraship.dir/fast/nsores.cpp.o
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/libultraship/src/fast/nsores.cpp:2983:6: warning: conflicting C language linkage declaration ‘void Ship::UnloadDirectoryFiles(NsoFilePathList)’
+ 2983 | void UnloadDirectoryFiles(NsoFilePathList files);
+      |      ^~~~~~~~~~~~~~~~~~~~
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/libultraship/src/fast/nsores.cpp:56:6: note: previous declaration ‘void UnloadDirectoryFiles(NsoFilePathList)’
+   56 | void UnloadDirectoryFiles(NsoFilePathList files);
+      |      ^~~~~~~~~~~~~~~~~~~~
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/libultraship/src/fast/nsores.cpp:3171:6: warning: conflicting C language linkage declaration ‘void Ship::nsozip_close(NsoZip*)’
+ 3171 | void nsozip_close(NsoZip* z) {
+      |      ^~~~~~~~~~~~
+In file included from /home/vulto/mnt/nso/repos/n64/spaghettikart-src/libultraship/src/../include/ship/resource/archive/O2rArchive.h:12,
+                 from /home/vulto/mnt/nso/repos/n64/spaghettikart-src/libultraship/src/fast/nsores.cpp:32:
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/libultraship/src/../include/ship/resource/archive/nsozip.h:15:6: note: previous declaration ‘void nsozip_close(NsoZip*)’
+   15 | void nsozip_close(NsoZip* z);
+      |      ^~~~~~~~~~~~
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/libultraship/src/fast/nsores.cpp:3180:9: warning: conflicting C language linkage declaration ‘Ship::NsoZip* Ship::nsozip_open(const char*)’
+ 3180 | NsoZip* nsozip_open(const char* path) {
+      |         ^~~~~~~~~~~
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/libultraship/src/../include/ship/resource/archive/nsozip.h:14:9: note: previous declaration ‘NsoZip* nsozip_open(const char*)’
+   14 | NsoZip* nsozip_open(const char* path);                       /* nullptr when missing or not a ZIP */
+      |         ^~~~~~~~~~~
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/libultraship/src/fast/nsores.cpp:3241:5: warning: conflicting C language linkage declaration ‘int Ship::nsozip_count(const NsoZip*)’
+ 3241 | int nsozip_count(const NsoZip* z) { return z ? z->count : 0; }
+      |     ^~~~~~~~~~~~
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/libultraship/src/../include/ship/resource/archive/nsozip.h:16:5: note: previous declaration ‘int nsozip_count(const NsoZip*)’
+   16 | int nsozip_count(const NsoZip* z);                           /* entries, directories included */
+      |     ^~~~~~~~~~~~
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/libultraship/src/fast/nsores.cpp:3243:13: warning: conflicting C language linkage declaration ‘const char* Ship::nsozip_name(const NsoZip*, int)’
+ 3243 | const char* nsozip_name(const NsoZip* z, int i) {
+      |             ^~~~~~~~~~~
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/libultraship/src/../include/ship/resource/archive/nsozip.h:17:13: note: previous declaration ‘const char* nsozip_name(const NsoZip*, int)’
+   17 | const char* nsozip_name(const NsoZip* z, int index);         /* nullptr when out of range */
+      |             ^~~~~~~~~~~
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/libultraship/src/fast/nsores.cpp:3247:5: warning: conflicting C language linkage declaration ‘int Ship::nsozip_find(const NsoZip*, const char*)’
+ 3247 | int nsozip_find(const NsoZip* z, const char* name) {
+      |     ^~~~~~~~~~~
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/libultraship/src/../include/ship/resource/archive/nsozip.h:18:5: note: previous declaration ‘int nsozip_find(const NsoZip*, const char*)’
+   18 | int nsozip_find(const NsoZip* z, const char* name);          /* entry index, -1 when absent */
+      |     ^~~~~~~~~~~
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/libultraship/src/fast/nsores.cpp:3258:8: warning: conflicting C language linkage declaration ‘size_t Ship::nsozip_size(const NsoZip*, int)’
+ 3258 | size_t nsozip_size(const NsoZip* z, int i) { return (z && i >= 0 && i < z->count) ? z->e[i].usize : 0; }
+      |        ^~~~~~~~~~~
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/libultraship/src/../include/ship/resource/archive/nsozip.h:19:8: note: previous declaration ‘size_t nsozip_size(const NsoZip*, int)’
+   19 | size_t nsozip_size(const NsoZip* z, int index);              /* uncompressed size */
+      |        ^~~~~~~~~~~
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/libultraship/src/fast/nsores.cpp:3425:6: warning: conflicting C language linkage declaration ‘bool Ship::nsozip_read(const NsoZip*, int, void*)’
+ 3425 | bool nsozip_read(const NsoZip* z, int i, void* out) {
+      |      ^~~~~~~~~~~
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/libultraship/src/../include/ship/resource/archive/nsozip.h:20:6: note: previous declaration ‘bool nsozip_read(const NsoZip*, int, void*)’
+   20 | bool nsozip_read(const NsoZip* z, int index, void* out);     /* exactly nsozip_size bytes into out */
+      |      ^~~~~~~~~~~
+[2/4] Linking CXX static library libultraship/src/libultraship.a
+[3/4] Linking CXX executable Spaghettify; Copying asset yamls...
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/engine/tracks/YoshiValley.cpp:36:24: warning: type of ‘d_course_yoshi_valley_dl_list’ does not match original declaration [-Wlto-type-mismatch]
+   36 |     extern const char *d_course_yoshi_valley_dl_list[124];
+      |                        ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/courses/yoshi_valley/course_offsets.c:23:6: note: ‘d_course_yoshi_valley_dl_list’ was previously declared here
+   23 | Gfx* d_course_yoshi_valley_dl_list[] = {
+      |      ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/courses/yoshi_valley/course_offsets.c:23:6: note: code may be misoptimized unless ‘-fno-strict-aliasing’ is used
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/engine/tracks/WarioStadium.cpp:36:20: warning: type of ‘wario_stadium_dls’ does not match original declaration [-Wlto-type-mismatch]
+   36 | extern const char* wario_stadium_dls[108];
+      |                    ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/courses/wario_stadium/course_offsets.c:5:12: note: ‘wario_stadium_dls’ was previously declared here
+    5 | const Gfx* wario_stadium_dls[] = {
+      |            ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/courses/wario_stadium/course_offsets.c:5:12: note: code may be misoptimized unless ‘-fno-strict-aliasing’ is used
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/engine/tracks/ToadsTurnpike.cpp:40:24: warning: type of ‘d_course_toads_turnpike_dl_list’ does not match original declaration [-Wlto-type-mismatch]
+   40 |     extern const char *d_course_toads_turnpike_dl_list[81];
+      |                        ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/courses/toads_turnpike/course_offsets.c:6:6: note: array types have different bounds
+    6 | Gfx* d_course_toads_turnpike_dl_list[] = {
+      |      ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/courses/toads_turnpike/course_offsets.c:6:6: note: ‘d_course_toads_turnpike_dl_list’ was previously declared here
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/courses/toads_turnpike/course_offsets.c:6:6: note: code may be misoptimized unless ‘-fno-strict-aliasing’ is used
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/engine/tracks/SherbetLand.cpp:35:24: warning: type of ‘sherbet_land_dls’ does not match original declaration [-Wlto-type-mismatch]
+   35 |     extern const char *sherbet_land_dls[72];
+      |                        ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/courses/sherbet_land/course_offsets.c:6:12: note: ‘sherbet_land_dls’ was previously declared here
+    6 | const Gfx* sherbet_land_dls[] = {
+      |            ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/courses/sherbet_land/course_offsets.c:6:12: note: code may be misoptimized unless ‘-fno-strict-aliasing’ is used
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/engine/tracks/SherbetLand.cpp:36:24: warning: type of ‘sherbet_land_dls_2’ does not match original declaration [-Wlto-type-mismatch]
+   36 |     extern const char *sherbet_land_dls_2[72];
+      |                        ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/courses/sherbet_land/course_offsets.c:33:12: note: ‘sherbet_land_dls_2’ was previously declared here
+   33 | const Gfx* sherbet_land_dls_2[] = {
+      |            ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/courses/sherbet_land/course_offsets.c:33:12: note: code may be misoptimized unless ‘-fno-strict-aliasing’ is used
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/engine/tracks/PodiumCeremony.cpp:41:24: warning: type of ‘royal_raceway_dls’ does not match original declaration [-Wlto-type-mismatch]
+   41 |     extern const char *royal_raceway_dls[];
+      |                        ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/engine/tracks/RoyalRaceway.cpp:35:24: warning: type of ‘royal_raceway_dls’ does not match original declaration [-Wlto-type-mismatch]
+   35 |     extern const char *royal_raceway_dls[132];
+      |                        ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/courses/royal_raceway/course_offsets.c:5:12: note: ‘royal_raceway_dls’ was previously declared here
+    5 | const Gfx* royal_raceway_dls[] = {
+      |            ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/courses/royal_raceway/course_offsets.c:5:12: note: code may be misoptimized unless ‘-fno-strict-aliasing’ is used
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/engine/tracks/RainbowRoad.cpp:34:24: warning: type of ‘rainbow_road_dls’ does not match original declaration [-Wlto-type-mismatch]
+   34 |     extern const char *rainbow_road_dls[48];
+      |                        ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/courses/rainbow_road/course_offsets.c:5:6: note: ‘rainbow_road_dls’ was previously declared here
+    5 | Gfx* rainbow_road_dls[] = {
+      |      ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/courses/rainbow_road/course_offsets.c:5:6: note: code may be misoptimized unless ‘-fno-strict-aliasing’ is used
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/engine/tracks/MooMooFarm.cpp:36:24: warning: type of ‘moo_moo_farm_dls’ does not match original declaration [-Wlto-type-mismatch]
+   36 |     extern const char *moo_moo_farm_dls[92];
+      |                        ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/courses/moo_moo_farm/course_offsets.c:5:12: note: ‘moo_moo_farm_dls’ was previously declared here
+    5 | const Gfx* moo_moo_farm_dls[] = {
+      |            ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/courses/moo_moo_farm/course_offsets.c:5:12: note: code may be misoptimized unless ‘-fno-strict-aliasing’ is used
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/engine/tracks/LuigiRaceway.cpp:41:20: warning: type of ‘luigi_raceway_dls’ does not match original declaration [-Wlto-type-mismatch]
+   41 | extern const char* luigi_raceway_dls[120];
+      |                    ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/courses/luigi_raceway/course_offsets.c:5:12: note: ‘luigi_raceway_dls’ was previously declared here
+    5 | const Gfx* luigi_raceway_dls[] = {
+      |            ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/courses/luigi_raceway/course_offsets.c:5:12: note: code may be misoptimized unless ‘-fno-strict-aliasing’ is used
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/engine/tracks/KoopaTroopaBeach.cpp:38:24: warning: type of ‘d_course_koopa_troopa_beach_dl_list1’ does not match original declaration [-Wlto-type-mismatch]
+   38 |     extern const char *d_course_koopa_troopa_beach_dl_list1[148];
+      |                        ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/courses/koopa_troopa_beach/course_offsets.c:6:6: note: ‘d_course_koopa_troopa_beach_dl_list1’ was previously declared here
+    6 | Gfx* d_course_koopa_troopa_beach_dl_list1[] = {
+      |      ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/courses/koopa_troopa_beach/course_offsets.c:6:6: note: code may be misoptimized unless ‘-fno-strict-aliasing’ is used
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/engine/tracks/KoopaTroopaBeach.cpp:39:24: warning: type of ‘koopa_troopa_beach_dls2’ does not match original declaration [-Wlto-type-mismatch]
+   39 |     extern const char *koopa_troopa_beach_dls2[148];
+      |                        ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/courses/koopa_troopa_beach/course_offsets.c:59:6: note: ‘koopa_troopa_beach_dls2’ was previously declared here
+   59 | Gfx* koopa_troopa_beach_dls2[] = {
+      |      ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/courses/koopa_troopa_beach/course_offsets.c:59:6: note: code may be misoptimized unless ‘-fno-strict-aliasing’ is used
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/engine/tracks/KalimariDesert.cpp:36:24: warning: type of ‘kalimari_desert_dls’ does not match original declaration [-Wlto-type-mismatch]
+   36 |     extern const char *kalimari_desert_dls[80];
+      |                        ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/courses/kalimari_desert/course_offsets.c:5:12: note: ‘kalimari_desert_dls’ was previously declared here
+    5 | const Gfx* kalimari_desert_dls[] = {
+      |            ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/courses/kalimari_desert/course_offsets.c:5:12: note: code may be misoptimized unless ‘-fno-strict-aliasing’ is used
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/engine/tracks/FrappeSnowland.cpp:38:24: warning: type of ‘d_course_frappe_snowland_dl_list’ does not match original declaration [-Wlto-type-mismatch]
+   38 |     extern const char *d_course_frappe_snowland_dl_list[68];
+      |                        ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/courses/frappe_snowland/course_offsets.c:5:12: note: ‘d_course_frappe_snowland_dl_list’ was previously declared here
+    5 | const Gfx* d_course_frappe_snowland_dl_list[] = {
+      |            ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/courses/frappe_snowland/course_offsets.c:5:12: note: code may be misoptimized unless ‘-fno-strict-aliasing’ is used
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/engine/tracks/DKJungle.cpp:39:24: warning: type of ‘d_course_dks_jungle_parkway_unknown_dl_list’ does not match original declaration [-Wlto-type-mismatch]
+   39 |     extern const char *d_course_dks_jungle_parkway_unknown_dl_list[105];
+      |                        ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/courses/dks_jungle_parkway/course_offsets.c:5:12: note: array types have different bounds
+    5 | const Gfx* d_course_dks_jungle_parkway_unknown_dl_list[] = {
+      |            ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/courses/dks_jungle_parkway/course_offsets.c:5:12: note: ‘d_course_dks_jungle_parkway_unknown_dl_list’ was previously declared here
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/courses/dks_jungle_parkway/course_offsets.c:5:12: note: code may be misoptimized unless ‘-fno-strict-aliasing’ is used
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/engine/tracks/ChocoMountain.cpp:37:24: warning: type of ‘choco_mountain_dls’ does not match original declaration [-Wlto-type-mismatch]
+   37 |     extern const char *choco_mountain_dls[96];
+      |                        ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/courses/choco_mountain/course_offsets.c:5:12: note: ‘choco_mountain_dls’ was previously declared here
+    5 | const Gfx* choco_mountain_dls[] = {
+      |            ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/courses/choco_mountain/course_offsets.c:5:12: note: code may be misoptimized unless ‘-fno-strict-aliasing’ is used
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/engine/tracks/BowsersCastle.cpp:37:24: warning: type of ‘bowsers_castle_dls’ does not match original declaration [-Wlto-type-mismatch]
+   37 |     extern const char *bowsers_castle_dls[108];
+      |                        ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/courses/bowsers_castle/course_offsets.c:5:12: note: ‘bowsers_castle_dls’ was previously declared here
+    5 | const Gfx* bowsers_castle_dls[] = {
+      |            ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/courses/bowsers_castle/course_offsets.c:5:12: note: code may be misoptimized unless ‘-fno-strict-aliasing’ is used
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/engine/tracks/BansheeBoardwalk.cpp:42:20: warning: type of ‘banshee_boardwalk_dls’ does not match original declaration [-Wlto-type-mismatch]
+   42 | extern const char *banshee_boardwalk_dls[100];
+      |                    ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/courses/banshee_boardwalk/course_offsets.c:12:12: note: ‘banshee_boardwalk_dls’ was previously declared here
+   12 | const Gfx* banshee_boardwalk_dls[] = {
+      |            ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/courses/banshee_boardwalk/course_offsets.c:12:12: note: code may be misoptimized unless ‘-fno-strict-aliasing’ is used
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/replays.c: In function ‘load_course_ghost’:
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/replays.c:85:17: warning: writing 1 byte into a region of size 0 [-Wstringop-overflow=]
+   85 |         dest[i] = ghost[i + 3];
+      |                 ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/buffers/buffers.c:9:27: note: at offset [77824, 85440] into destination object ‘D_802BFB80’ of size 65536
+    9 | ALIGNED8 union_D_802BFB80 D_802BFB80;
+      |                           ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/replays.c:86:21: warning: writing 1 byte into a region of size 0 [-Wstringop-overflow=]
+   86 |         dest[i + 1] = ghost[i + 2];
+      |                     ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/buffers/buffers.c:9:27: note: at offset [77825, 85441] into destination object ‘D_802BFB80’ of size 65536
+    9 | ALIGNED8 union_D_802BFB80 D_802BFB80;
+      |                           ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/replays.c:87:21: warning: writing 1 byte into a region of size 0 [-Wstringop-overflow=]
+   87 |         dest[i + 2] = ghost[i + 1];
+      |                     ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/buffers/buffers.c:9:27: note: at offset [77826, 85442] into destination object ‘D_802BFB80’ of size 65536
+    9 | ALIGNED8 union_D_802BFB80 D_802BFB80;
+      |                           ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/replays.c:88:21: warning: writing 1 byte into a region of size 0 [-Wstringop-overflow=]
+   88 |         dest[i + 3] = ghost[i];
+      |                     ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/buffers/buffers.c:9:27: note: at offset [77827, 85443] into destination object ‘D_802BFB80’ of size 65536
+    9 | ALIGNED8 union_D_802BFB80 D_802BFB80;
+      |                           ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/replays.c:85:17: warning: writing 1 byte into a region of size 0 [-Wstringop-overflow=]
+   85 |         dest[i] = ghost[i + 3];
+      |                 ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/buffers/buffers.c:9:27: note: at offset [77828, 85444] into destination object ‘D_802BFB80’ of size 65536
+    9 | ALIGNED8 union_D_802BFB80 D_802BFB80;
+      |                           ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/replays.c:86:21: warning: writing 1 byte into a region of size 0 [-Wstringop-overflow=]
+   86 |         dest[i + 1] = ghost[i + 2];
+      |                     ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/buffers/buffers.c:9:27: note: at offset [77829, 85445] into destination object ‘D_802BFB80’ of size 65536
+    9 | ALIGNED8 union_D_802BFB80 D_802BFB80;
+      |                           ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/replays.c:87:21: warning: writing 1 byte into a region of size 0 [-Wstringop-overflow=]
+   87 |         dest[i + 2] = ghost[i + 1];
+      |                     ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/buffers/buffers.c:9:27: note: at offset [77830, 85446] into destination object ‘D_802BFB80’ of size 65536
+    9 | ALIGNED8 union_D_802BFB80 D_802BFB80;
+      |                           ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/replays.c:88:21: warning: writing 1 byte into a region of size 0 [-Wstringop-overflow=]
+   88 |         dest[i + 3] = ghost[i];
+      |                     ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/buffers/buffers.c:9:27: note: at offset [77831, 85447] into destination object ‘D_802BFB80’ of size 65536
+    9 | ALIGNED8 union_D_802BFB80 D_802BFB80;
+      |                           ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/replays.c:85:17: warning: writing 1 byte into a region of size 0 [-Wstringop-overflow=]
+   85 |         dest[i] = ghost[i + 3];
+      |                 ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/buffers/buffers.c:9:27: note: at offset [77832, 85448] into destination object ‘D_802BFB80’ of size 65536
+    9 | ALIGNED8 union_D_802BFB80 D_802BFB80;
+      |                           ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/replays.c:86:21: warning: writing 1 byte into a region of size 0 [-Wstringop-overflow=]
+   86 |         dest[i + 1] = ghost[i + 2];
+      |                     ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/buffers/buffers.c:9:27: note: at offset [77833, 85449] into destination object ‘D_802BFB80’ of size 65536
+    9 | ALIGNED8 union_D_802BFB80 D_802BFB80;
+      |                           ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/replays.c:87:21: warning: writing 1 byte into a region of size 0 [-Wstringop-overflow=]
+   87 |         dest[i + 2] = ghost[i + 1];
+      |                     ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/buffers/buffers.c:9:27: note: at offset [77834, 85450] into destination object ‘D_802BFB80’ of size 65536
+    9 | ALIGNED8 union_D_802BFB80 D_802BFB80;
+      |                           ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/replays.c:88:21: warning: writing 1 byte into a region of size 0 [-Wstringop-overflow=]
+   88 |         dest[i + 3] = ghost[i];
+      |                     ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/buffers/buffers.c:9:27: note: at offset [77835, 85451] into destination object ‘D_802BFB80’ of size 65536
+    9 | ALIGNED8 union_D_802BFB80 D_802BFB80;
+      |                           ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/replays.c:85:17: warning: writing 1 byte into a region of size 0 [-Wstringop-overflow=]
+   85 |         dest[i] = ghost[i + 3];
+      |                 ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/buffers/buffers.c:9:27: note: at offset [77836, 85420] into destination object ‘D_802BFB80’ of size 65536
+    9 | ALIGNED8 union_D_802BFB80 D_802BFB80;
+      |                           ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/replays.c:86:21: warning: writing 1 byte into a region of size 0 [-Wstringop-overflow=]
+   86 |         dest[i + 1] = ghost[i + 2];
+      |                     ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/buffers/buffers.c:9:27: note: at offset [77837, 85421] into destination object ‘D_802BFB80’ of size 65536
+    9 | ALIGNED8 union_D_802BFB80 D_802BFB80;
+      |                           ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/replays.c:87:21: warning: writing 1 byte into a region of size 0 [-Wstringop-overflow=]
+   87 |         dest[i + 2] = ghost[i + 1];
+      |                     ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/buffers/buffers.c:9:27: note: at offset [77838, 85422] into destination object ‘D_802BFB80’ of size 65536
+    9 | ALIGNED8 union_D_802BFB80 D_802BFB80;
+      |                           ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/replays.c:88:21: warning: writing 1 byte into a region of size 0 [-Wstringop-overflow=]
+   88 |         dest[i + 3] = ghost[i];
+      |                     ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/buffers/buffers.c:9:27: note: at offset [77839, 85423] into destination object ‘D_802BFB80’ of size 65536
+    9 | ALIGNED8 union_D_802BFB80 D_802BFB80;
+      |                           ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/replays.c:85:17: warning: writing 1 byte into a region of size 0 [-Wstringop-overflow=]
+   85 |         dest[i] = ghost[i + 3];
+      |                 ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/buffers/buffers.c:9:27: note: at offset [77840, 85424] into destination object ‘D_802BFB80’ of size 65536
+    9 | ALIGNED8 union_D_802BFB80 D_802BFB80;
+      |                           ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/replays.c:86:21: warning: writing 1 byte into a region of size 0 [-Wstringop-overflow=]
+   86 |         dest[i + 1] = ghost[i + 2];
+      |                     ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/buffers/buffers.c:9:27: note: at offset [77841, 85425] into destination object ‘D_802BFB80’ of size 65536
+    9 | ALIGNED8 union_D_802BFB80 D_802BFB80;
+      |                           ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/replays.c:87:21: warning: writing 1 byte into a region of size 0 [-Wstringop-overflow=]
+   87 |         dest[i + 2] = ghost[i + 1];
+      |                     ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/buffers/buffers.c:9:27: note: at offset [77842, 85426] into destination object ‘D_802BFB80’ of size 65536
+    9 | ALIGNED8 union_D_802BFB80 D_802BFB80;
+      |                           ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/replays.c:88:21: warning: writing 1 byte into a region of size 0 [-Wstringop-overflow=]
+   88 |         dest[i + 3] = ghost[i];
+      |                     ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/buffers/buffers.c:9:27: note: at offset [77843, 85427] into destination object ‘D_802BFB80’ of size 65536
+    9 | ALIGNED8 union_D_802BFB80 D_802BFB80;
+      |                           ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/replays.c:85:17: warning: writing 1 byte into a region of size 0 [-Wstringop-overflow=]
+   85 |         dest[i] = ghost[i + 3];
+      |                 ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/buffers/buffers.c:9:27: note: at offset [77844, 85428] into destination object ‘D_802BFB80’ of size 65536
+    9 | ALIGNED8 union_D_802BFB80 D_802BFB80;
+      |                           ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/replays.c:86:21: warning: writing 1 byte into a region of size 0 [-Wstringop-overflow=]
+   86 |         dest[i + 1] = ghost[i + 2];
+      |                     ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/buffers/buffers.c:9:27: note: at offset [77845, 85429] into destination object ‘D_802BFB80’ of size 65536
+    9 | ALIGNED8 union_D_802BFB80 D_802BFB80;
+      |                           ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/replays.c:87:21: warning: writing 1 byte into a region of size 0 [-Wstringop-overflow=]
+   87 |         dest[i + 2] = ghost[i + 1];
+      |                     ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/buffers/buffers.c:9:27: note: at offset [77846, 85430] into destination object ‘D_802BFB80’ of size 65536
+    9 | ALIGNED8 union_D_802BFB80 D_802BFB80;
+      |                           ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/replays.c:88:21: warning: writing 1 byte into a region of size 0 [-Wstringop-overflow=]
+   88 |         dest[i + 3] = ghost[i];
+      |                     ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/buffers/buffers.c:9:27: note: at offset [77847, 85431] into destination object ‘D_802BFB80’ of size 65536
+    9 | ALIGNED8 union_D_802BFB80 D_802BFB80;
+      |                           ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/replays.c:85:17: warning: writing 1 byte into a region of size 0 [-Wstringop-overflow=]
+   85 |         dest[i] = ghost[i + 3];
+      |                 ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/buffers/buffers.c:9:27: note: at offset [77848, 85432] into destination object ‘D_802BFB80’ of size 65536
+    9 | ALIGNED8 union_D_802BFB80 D_802BFB80;
+      |                           ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/replays.c:86:21: warning: writing 1 byte into a region of size 0 [-Wstringop-overflow=]
+   86 |         dest[i + 1] = ghost[i + 2];
+      |                     ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/buffers/buffers.c:9:27: note: at offset [77849, 85433] into destination object ‘D_802BFB80’ of size 65536
+    9 | ALIGNED8 union_D_802BFB80 D_802BFB80;
+      |                           ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/replays.c:87:21: warning: writing 1 byte into a region of size 0 [-Wstringop-overflow=]
+   87 |         dest[i + 2] = ghost[i + 1];
+      |                     ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/buffers/buffers.c:9:27: note: at offset [77850, 85434] into destination object ‘D_802BFB80’ of size 65536
+    9 | ALIGNED8 union_D_802BFB80 D_802BFB80;
+      |                           ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/replays.c:88:21: warning: writing 1 byte into a region of size 0 [-Wstringop-overflow=]
+   88 |         dest[i + 3] = ghost[i];
+      |                     ^
+/home/vulto/mnt/nso/repos/n64/spaghettikart-src/src/buffers/buffers.c:9:27: note: at offset [77851, 85435] into destination object ‘D_802BFB80’ of size 65536
+    9 | ALIGNED8 union_D_802BFB80 D_802BFB80;
+      |                           ^
+x86_64-pc-linux-gnu-g++ -shared -o build-rlgl/libspaghettikartmod.so build-rlgl/spaghettimod.o build-rlgl/nsoheap.o build-rlgl/nsorlver.o  @build-rlgl/engine.rsp @build-rlgl/undef.rsp \
+    -Lbuild-rlgl -lmk64game -Wl,-rpath,'$ORIGIN' -Wl,-Bsymbolic -Wl,-z,nodelete -Wl,--build-id=sha1 \
+    -pthread /home/vulto/mnt/nso/repos/n64/spaghettikart-src/build-nso-rlgl/libultraship/src/libultraship.a /home/vulto/mnt/nso/repos/n64/spaghettikart-src/build-nso-rlgl/torch/libtorch.a /home/vulto/mnt/nso/repos/n64/spaghettikart-src/build-nso-rlgl/libultraship/libImGui.a /home/vulto/mnt/nso/repos/n64/spaghettikart-src/build-nso-rlgl/libultraship/libstb.a /usr/lib64/libtinyxml2.so.11.0.0 /usr/lib64/libspdlog.so.1.17.0 /usr/lib64/libfmt.so.12.1.0 /home/vulto/mnt/nso/repos/n64/spaghettikart-src/build-nso-rlgl/_deps/prism-build/libprism.a /usr/lib64/libspdlog.so.1.17.0 /usr/lib64/libfmt.so.12.1.0 /home/vulto/mnt/nso/repos/n64/spaghettikart-src/build-nso-rlgl/libultraship/libmonocypher.a /home/vulto/mnt/nso/repos/n64/spaghettikart-src/build-nso-rlgl/_deps/yaml-cpp-build/libyaml-cpp.a /usr/lib64/libspdlog.so.1.17.0 /usr/lib64/libfmt.so.12.1.0 /home/vulto/mnt/nso/repos/n64/spaghettikart-src/build-nso-rlgl/_deps/tinyxml2-build/libtinyxml2.a /home/vulto/mnt/nso/repos/n64/spaghettikart-src/build-nso-rlgl/torch/lib/n64graphics/libN64Graphics.a /home/vulto/mnt/nso/repos/n64/spaghettikart-src/build-nso-rlgl/torch/lib/binarytools/libBinaryTools.a  -lGL -lX11 -lz -ldl

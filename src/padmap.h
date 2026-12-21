@@ -1,7 +1,8 @@
 /* padmap.h - controller configuration, NES first (Settings > Controller).
  *
  * One mapping for every NES game NSO starts: Up, Down, Left, Right, Select,
- * Start, B, A, each with a keyboard key and a gamepad button. config/nso.cfg:
+ * Start, B, A, each with a keyboard key and a gamepad button. The config files (a system's map in
+ * systems/<id>/config/nso.cfg, a game's own map in its folder):
  *   nes.map.<button>.key = SDL key name ("Z", "Left Shift", "Return"), or "none"
  *   nes.map.<button>.pad = SDL controller button ("a", "dpup", "lefttrigger+"), or "none"
  *   nes.map.<button>.js  = the raw Linux joystick control ("b3", "a2+", "a2-"), or "none"

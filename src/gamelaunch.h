@@ -42,25 +42,9 @@ static bool GameMenuDirectory(char *out, size_t cap, const GameEntry *game)
     return n > 0 && (size_t)n < cap;
 }
 
-static void EnsureDirectoryTree(const char *path)
-{
-    char current[1200];
-    size_t len = strlen(path);
-    if (!len || len >= sizeof(current)) return;
-    memcpy(current, path, len + 1);
-    for (char *p = current + 1; *p; ++p) {
-        if (*p == '/') {
-            *p = '\0';
-            if (!DirectoryExists(current)) MakeDirectory(current);
-            *p = '/';
-        }
-    }
-    if (!DirectoryExists(current)) MakeDirectory(current);
-}
-
 /* CRT Effect fine settings (crtparams.h): a game that can run it gets a session (even with the effect off, so the
- * Suspend Menu can switch it) with its own steps (config/crtgeom/<system>/<title slug>.cfg) over the system defaults
- * (config/crtgeom/<system>/_default.cfg), and its own on / off switch in nso.cfg (crteffect.<system>.<slug>) over
+ * Suspend Menu can switch it) with its own steps (<game folder>/config/crtgeom.cfg) over the system defaults
+ * (config/crtgeom/<system>/_default.cfg), and its own on / off switch in its config file (crteffect.<system>.<slug>) over
  * the system's toggle. runPath: a hooked port's params file, NULL for in-process games. */
 static void CrtSessionEnd(void) {
     float stock[CRTP_COUNT];
@@ -87,14 +71,14 @@ static const char *GameSlug(const GameEntry *game, char *slug, size_t cap) {
     return slug;
 }
 
-/* The NES map the game plays with (padui.h gamePad): its own (Suspend Menu > Controller, nso.cfg
- * nes.game.<slug>.map.*) over the system's. The NES modules; none for the others. */
+/* The NES map the game plays with (padui.h gamePad): its own (Suspend Menu > Controller, the game's config
+ * file, nes.game.<slug>.map.*) over the system's. The NES modules; none for the others. */
 static void Pad_GameBegin(const GameEntry *game) {
     char slug[128], cfg[2112];
     gamePadPrefix[0] = '\0';
     if (!SysIsNes(currentSystem) || !GameHasPadOverride(game)) return;
     snprintf(gamePadPrefix, sizeof(gamePadPrefix), "nes.game.%s", GameSlug(game, slug, sizeof(slug)));
-    Lang_ConfigPath(cfg, sizeof(cfg));
+    snprintf(cfg, sizeof(cfg), "%s/config/nso.cfg", GetDataPath(game->dir));
     char *text = Cfg_ReadAll(cfg);
     PadMap_LoadGame(&PADSYS_NES, gamePadPrefix, &nesPad, &gamePad, text);
     free(text);
@@ -104,7 +88,10 @@ static bool CrtSessionBegin(const GameEntry *game, const char *runPath, bool raw
     char slug[128], gamePath[2048], defPath[2048], cfg[2112], effectKey[160];
     const char *sys = systems[currentSystem].platform->id;
     GameSlug(game, slug, sizeof(slug));
-    snprintf(gamePath, sizeof(gamePath), "%s", GetDataPath(TextFormat("config/crtgeom/%s/%s.cfg", sys, slug)));
+    if (game->dir && game->dir[0])
+        snprintf(gamePath, sizeof(gamePath), "%s", GetDataPath(TextFormat("%s/config/crtgeom.cfg", game->dir)));
+    else
+        snprintf(gamePath, sizeof(gamePath), "%s", GetDataPath(TextFormat("config/crtgeom/%s/%s.cfg", sys, slug)));
     snprintf(defPath, sizeof(defPath), "%s", GetDataPath(TextFormat("config/crtgeom/%s/_default.cfg", sys)));
     CrtSession_Begin(gamePath, defPath, runPath);
     Lang_ConfigPath(cfg, sizeof(cfg));
@@ -228,24 +215,24 @@ static void GameEnvRestore(void)
 
 /* Ports that read their controls from a file beside their executable get the custom controller
  * mapping (padmap.h) written into it before they start; the rest of the file is the port's own.
- *  - the NESRecomp ports (the -recomp folders of repos/nes): config.ini, player 1's
+ *  - the NESRecomp ports (the -recomp folders of systems/nes/repos): config.ini, player 1's
  *    [Keyboard.Player1] and [Gamepad.Player1] sections (SDL names);
- *  - the snesrecomp ports (the -recomp folders of repos/snes): keybinds.ini [player1], keyboard
+ *  - the snesrecomp ports (the -recomp folders of systems/snes/repos): keybinds.ini [player1], keyboard
  *    only (these ports have no pad mapping of their own);
  *  - zelda3 and sm: zelda3.ini / sm.ini, the Controls lines of [KeyMap] and [GamepadMap].
  * OpenMadoola and OpenDana keep their bindings in their own formats and are not touched. */
 static void PadPort_Apply(const GameEntry *game, const char *gameDir) {
     static char oldText[65536], newText[70000];
-    char path[2400], binDir[512], base[64], iniName[96];
+    char path[3072], binDir[512], base[64], iniName[96];   /* gameDir (2048) + binDir + name */
     const char *slash, *name = NULL;
     int mode = 0;   /* 1 NES config.ini, 2 snesrecomp keybinds.ini, 3 zelda3 / sm ini */
     size_t n = 0;
     if (game->embeddedModule || !game->dir || !game->binary) return;
     slash = strrchr(game->binary, '/');
     snprintf(base, sizeof(base), "%s", slash ? slash + 1 : game->binary);
-    if (nesPad.custom && strstr(game->dir, "repos/nes/") && strstr(game->dir, "-recomp")) { mode = 1; name = "config.ini"; }
-    else if (snesPad.custom && strstr(game->dir, "repos/snes/") && strstr(game->dir, "-recomp")) { mode = 2; name = "keybinds.ini"; }
-    else if (snesPad.custom && strstr(game->dir, "repos/snes/") && (!strcmp(base, "zelda3") || !strcmp(base, "sm"))) {
+    if (nesPad.custom && strstr(game->dir, "systems/nes/repos/") && strstr(game->dir, "-recomp")) { mode = 1; name = "config.ini"; }
+    else if (snesPad.custom && strstr(game->dir, "systems/snes/repos/") && strstr(game->dir, "-recomp")) { mode = 2; name = "keybinds.ini"; }
+    else if (snesPad.custom && strstr(game->dir, "systems/snes/repos/") && (!strcmp(base, "zelda3") || !strcmp(base, "sm"))) {
         snprintf(iniName, sizeof(iniName), "%s.ini", base);
         mode = 3;
         name = iniName;
@@ -254,7 +241,7 @@ static void PadPort_Apply(const GameEntry *game, const char *gameDir) {
     snprintf(binDir, sizeof(binDir), "%.*s", slash ? (int)(slash - game->binary) : 0, game->binary);
     snprintf(path, sizeof(path), "%s/%s%s%s", gameDir, binDir, binDir[0] ? "/" : "", name);
     {
-        char dir[2400];
+        char dir[3072];
         snprintf(dir, sizeof(dir), "%s/%s", gameDir, binDir);
         if (!DirectoryExists(dir)) return;
     }

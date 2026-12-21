@@ -56,7 +56,7 @@ int Version_Prefer(const VersionInfo *v, const bool *playable, int n,
 void Version_FormatDisplay(const char *title, const VersionInfo *v,
                            char *dst, size_t n);
 
-/* config/versions-<id>.txt helpers: each line is "groupTitle<TAB>file"
+/* systems/<id>/config/versions.txt helpers: each line is "groupTitle<TAB>file"
  * (the exact ROM file name). Older files stored a version label instead. */
 const char *Version_SelGet(const char *text, const char *groupTitle, const char *groupKey);
 int Version_SelSet(const char *text, const char *groupTitle, const char *label,
@@ -65,10 +65,7 @@ int Version_SelSet(const char *text, const char *groupTitle, const char *label,
 void Version_SelLabelCopy(const char *p, char *dst, size_t n);
 
 
-/* User ROM tree is <NSO>/roms/<System>/ (loose files or one folder per game). */
-#ifndef VERSION_ROM_ROOT
-#define VERSION_ROM_ROOT "roms"
-#endif
+/* User ROM tree is <NSO>/systems/<id>/roms/ (loose files or one folder per game). */
 
 bool Version_IsRomExt(const char *name);
 bool Version_IsPatchExt(const char *name);
@@ -79,13 +76,14 @@ void Version_PrettifyFolder(const char *folder, char *dst, size_t n);
 typedef struct {
     char folder[256]; /* empty = loose file in the system dir */
     char name[256];
-    char rel[768];             /* roms/<System>/[folder/]file */
+    char rel[768];             /* systems/<id>/roms/[folder/]file */
     int isPatch;
 } VersionScanItem;
 
 /* Read-only listing of loose files and one level of per-game folders.
- * sysFolder is "SNES", "NES", ...  Returns the number of items written. */
-int Version_ScanDir(const char *absSysDir, const char *sysFolder,
+ * relRoot is the system's ROM folder relative to the NSO root
+ * ("systems/snes/roms", ...); it prefixes every item's rel. */
+int Version_ScanDir(const char *absSysDir, const char *relRoot,
                     VersionScanItem *out, int cap);
 
 
@@ -1212,14 +1210,14 @@ static int Version_ScanPush(VersionScanItem *out, int cap, int n,
     return n + 1;
 }
 
-int Version_ScanDir(const char *absSysDir, const char *sysFolder,
+int Version_ScanDir(const char *absSysDir, const char *relRoot,
                     VersionScanItem *out, int cap)
 {
     DIR *d;
     struct dirent *de;
     int n = 0;
     if (!absSysDir || !out || cap <= 0) return 0;
-    if (!sysFolder) sysFolder = "";
+    if (!relRoot) relRoot = "";
     d = opendir(absSysDir);
     if (!d) return 0;
     while ((de = readdir(d)) != NULL && n < cap) {
@@ -1244,7 +1242,7 @@ int Version_ScanDir(const char *absSysDir, const char *sysFolder,
                 patch = Version_IsPatchExt(fn);
                 rom = Version_IsRomExt(fn);
                 if (!patch && !rom) continue;
-                snprintf(rel, sizeof(rel), "%s/%s/%s/%s", VERSION_ROM_ROOT, sysFolder, name, fn);
+                snprintf(rel, sizeof(rel), "%s/%s/%s", relRoot, name, fn);
                 n = Version_ScanPush(out, cap, n, name, fn, rel, patch);
             }
             closedir(sub);
@@ -1253,7 +1251,7 @@ int Version_ScanDir(const char *absSysDir, const char *sysFolder,
             int patch = Version_IsPatchExt(name);
             int rom = Version_IsRomExt(name);
             if (!patch && !rom) continue;
-            snprintf(rel, sizeof(rel), "%s/%s/%s", VERSION_ROM_ROOT, sysFolder, name);
+            snprintf(rel, sizeof(rel), "%s/%s", relRoot, name);
             n = Version_ScanPush(out, cap, n, "", name, rel, patch);
         }
     }

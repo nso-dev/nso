@@ -1,0 +1,38 @@
+# Follow-up against nso-dev/libultraship tag nso-20261201d (SpaghettiKart pin, 26928b8).
+# Apply from the libultraship tree root: patch -p1 < this file
+#
+# The window-size change on this tag does not compile: NsoLusEmbedHost was
+# declared with extern "C" inside member functions. Move that declaration
+# to file scope and leave the calls as they are.
+#
+--- a/src/fast/Fast3dGui.cpp
++++ b/src/fast/Fast3dGui.cpp
+@@ -37,6 +37,12 @@
+ IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
+ #endif
+ 
++#if defined(__linux__)
++/* Defined in gfx_sdl2.cpp (and by NSO's module). Must be at file scope:
++ * a linkage specification cannot appear inside a function. */
++extern "C" bool NsoLusEmbedHost(int* w, int* h);
++#endif
++
+ namespace Fast {
+ 
+ Fast3dGui::Fast3dGui() : Ship::Gui() {
+@@ -320,7 +326,6 @@
+     mainPos.y -= mTemporaryWindowPos.y;
+     ImVec2 size = ImGui::GetContentRegionAvail();
+ #if defined(__linux__)
+-    extern "C" bool NsoLusEmbedHost(int* w, int* h);
+     int hostW = 0, hostH = 0;
+     if (NsoLusEmbedHost(&hostW, &hostH)) {
+         if (size.x > (float)hostW) size.x = (float)hostW;
+@@ -385,7 +390,6 @@
+ 
+ #if defined(__linux__)
+     {
+-        extern "C" bool NsoLusEmbedHost(int* w, int* h);
+         int capW = 0, capH = 0;
+         if (NsoLusEmbedHost(&capW, &capH)) {
+             if (interpreter->mCurDimensions.width > (uint32_t)capW)
