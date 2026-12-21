@@ -63,6 +63,8 @@ const RepoEntry nso_repos[] = {
       "systems/nes/games/galaga", "libgalagamod.so", "", "" },
     { "nes", "Magic Carpet", "",
       "systems/nes/games/magiccarpet", "libmagiccarpetmod.so", "", "" },
+    { "nes", "Gradius", "",
+      "systems/nes/games/gradius", "libgradiusmod.so", "", "" },
 };
 const int nso_repo_count = (int)(sizeof(nso_repos) / sizeof(nso_repos[0]));
 

@@ -170,6 +170,15 @@ GameEntry nes_games[] = {
         .stateDir = "systems/nes/games/magiccarpet/saves",
         .embeddedModule = true,
     },
+    {
+        .title = "Gradius",
+        .boxartPath = "systems/nes/games/gradius/gradius.png",
+        .dir = "systems/nes/games/gradius",
+        .binary = "libgradiusmod.so",
+        .orient = SLOT_ORIENT_INHERIT,
+        .stateDir = "systems/nes/games/gradius/saves",
+        .embeddedModule = true,
+    },
 };
 
 const int nes_game_count = (int)(sizeof(nes_games) / sizeof(nes_games[0]));

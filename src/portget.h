@@ -117,6 +117,10 @@ const PortAsset port_assets[] = {
     { "systems/nes/games/magiccarpet", "magiccarpet", "systems/nes/games/magiccarpet", "libmagiccarpetmod.so",
       "systems/nes/roms", 65552,
       "feaa6f40d0fa0468cf7a34a16b0247165a6731a7", 1, "systems/nes/games/magiccarpet/saves", "systems/nes/repos/magiccarpet" },
+    /* Gradius builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/gradius", "gradius", "systems/nes/games/gradius", "libgradiusmod.so",
+      "systems/nes/roms", 65552,
+      "17d740e1e79350e1f0a6565908767e8585606a98", 1, "systems/nes/games/gradius/saves", "systems/nes/repos/gradius" },
 };
 const int port_asset_count = (int)(sizeof(port_assets) / sizeof(port_assets[0]));
 
