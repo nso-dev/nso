@@ -143,6 +143,15 @@ GameEntry nes_games[] = {
         .stateDir = "systems/nes/games/abadox/saves",
         .embeddedModule = true,
     },
+    {
+        .title = "1942",
+        .boxartPath = "systems/nes/games/1942/1942.png",
+        .dir = "systems/nes/games/1942",
+        .binary = "lib1942mod.so",
+        .orient = SLOT_ORIENT_INHERIT,
+        .stateDir = "systems/nes/games/1942/saves",
+        .embeddedModule = true,
+    },
 };
 
 const int nes_game_count = (int)(sizeof(nes_games) / sizeof(nes_games[0]));

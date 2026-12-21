@@ -105,6 +105,10 @@ const PortAsset port_assets[] = {
     { "systems/nes/games/abadox", "abadox", "systems/nes/games/abadox", "libabadoxmod.so",
       "systems/nes/roms", 262160,
       "e20d3f4fefa0ad7de198f957563f70b11410af52", 1, "systems/nes/games/abadox/saves", "systems/nes/repos/abadox" },
+    /* 1942 builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/1942", "1942", "systems/nes/games/1942", "lib1942mod.so",
+      "systems/nes/roms", 40976,
+      "dfb068f72e9eb44e8dbdb181c235da6ccf6fb4bc", 1, "systems/nes/games/1942/saves", "systems/nes/repos/1942" },
 };
 const int port_asset_count = (int)(sizeof(port_assets) / sizeof(port_assets[0]));
 
