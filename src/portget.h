@@ -101,6 +101,10 @@ const PortAsset port_assets[] = {
     { "systems/nes/games/superc", "superc", "systems/nes/games/superc", "libsupercmod.so",
       "systems/nes/roms", 262160,
       "38c4288f31cdacfc5e563a3809cd235127adae7e", 1, "systems/nes/games/superc/saves", "systems/nes/repos/superc" },
+    /* Abadox builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/abadox", "abadox", "systems/nes/games/abadox", "libabadoxmod.so",
+      "systems/nes/roms", 262160,
+      "e20d3f4fefa0ad7de198f957563f70b11410af52", 1, "systems/nes/games/abadox/saves", "systems/nes/repos/abadox" },
 };
 const int port_asset_count = (int)(sizeof(port_assets) / sizeof(port_assets[0]));
 

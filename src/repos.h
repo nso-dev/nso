@@ -55,6 +55,8 @@ const RepoEntry nso_repos[] = {
       "systems/nes/games/ninjagaiden3", "libninjagaiden3mod.so", "", "" },
     { "nes", "Super C", "",
       "systems/nes/games/superc", "libsupercmod.so", "", "" },
+    { "nes", "Abadox", "",
+      "systems/nes/games/abadox", "libabadoxmod.so", "", "" },
 };
 const int nso_repo_count = (int)(sizeof(nso_repos) / sizeof(nso_repos[0]));
 

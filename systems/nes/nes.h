@@ -134,6 +134,15 @@ GameEntry nes_games[] = {
         .stateDir = "systems/nes/games/superc/saves",
         .embeddedModule = true,
     },
+    {
+        .title = "Abadox",
+        .boxartPath = "systems/nes/games/abadox/abadox.png",
+        .dir = "systems/nes/games/abadox",
+        .binary = "libabadoxmod.so",
+        .orient = SLOT_ORIENT_INHERIT,
+        .stateDir = "systems/nes/games/abadox/saves",
+        .embeddedModule = true,
+    },
 };
 
 const int nes_game_count = (int)(sizeof(nes_games) / sizeof(nes_games[0]));
