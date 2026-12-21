@@ -107,6 +107,15 @@ GameEntry nes_games[] = {
         .stateDir = "systems/nes/games/ninjagaiden/saves",
         .embeddedModule = true,
     },
+    {
+        .title = "Ninja Gaiden 2",
+        .boxartPath = "systems/nes/games/ninjagaiden2/ng2.png",
+        .dir = "systems/nes/games/ninjagaiden2",
+        .binary = "libninjagaiden2mod.so",
+        .orient = SLOT_ORIENT_INHERIT,
+        .stateDir = "systems/nes/games/ninjagaiden2/saves",
+        .embeddedModule = true,
+    },
 };
 
 const int nes_game_count = (int)(sizeof(nes_games) / sizeof(nes_games[0]));
