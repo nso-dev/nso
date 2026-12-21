@@ -121,6 +121,10 @@ const PortAsset port_assets[] = {
     { "systems/nes/games/gradius", "gradius", "systems/nes/games/gradius", "libgradiusmod.so",
       "systems/nes/roms", 65552,
       "17d740e1e79350e1f0a6565908767e8585606a98", 1, "systems/nes/games/gradius/saves", "systems/nes/repos/gradius" },
+    /* Super Mario Bros. 3 builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/smb3", "smb3", "systems/nes/games/smb3", "libsmb3mod.so",
+      "systems/nes/roms", 393232,
+      "6bd518e85eb46a4252af07910f61036e84b020d1", 1, "systems/nes/games/smb3/saves", "systems/nes/repos/smb3" },
 };
 const int port_asset_count = (int)(sizeof(port_assets) / sizeof(port_assets[0]));
 

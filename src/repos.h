@@ -17,7 +17,7 @@ extern const RepoEntry nso_repos[];
 extern const int nso_repo_count;
 
 /* Upper bound of nso_repos (statuspanel.h sizes its list with it). */
-#define NSO_REPO_MAX 16
+#define NSO_REPO_MAX 17
 
 /* The ports listed for `system` (PlatformEntry id): their nso_repos indices in list order, at most
  * `max`; returns how many. */
@@ -65,6 +65,8 @@ const RepoEntry nso_repos[] = {
       "systems/nes/games/magiccarpet", "libmagiccarpetmod.so", "", "" },
     { "nes", "Gradius", "",
       "systems/nes/games/gradius", "libgradiusmod.so", "", "" },
+    { "nes", "Super Mario Bros. 3", "",
+      "systems/nes/games/smb3", "libsmb3mod.so", "", "" },
 };
 const int nso_repo_count = (int)(sizeof(nso_repos) / sizeof(nso_repos[0]));
 

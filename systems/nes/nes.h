@@ -179,6 +179,15 @@ GameEntry nes_games[] = {
         .stateDir = "systems/nes/games/gradius/saves",
         .embeddedModule = true,
     },
+    {
+        .title = "Super Mario Bros. 3",
+        .boxartPath = "systems/nes/games/smb3/smb3.png",
+        .dir = "systems/nes/games/smb3",
+        .binary = "libsmb3mod.so",
+        .orient = SLOT_ORIENT_INHERIT,
+        .stateDir = "systems/nes/games/smb3/saves",
+        .embeddedModule = true,
+    },
 };
 
 const int nes_game_count = (int)(sizeof(nes_games) / sizeof(nes_games[0]));
