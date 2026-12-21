@@ -161,6 +161,15 @@ GameEntry nes_games[] = {
         .stateDir = "systems/nes/games/galaga/saves",
         .embeddedModule = true,
     },
+    {
+        .title = "Magic Carpet",
+        .boxartPath = "systems/nes/games/magiccarpet/magiccarpet.png",
+        .dir = "systems/nes/games/magiccarpet",
+        .binary = "libmagiccarpetmod.so",
+        .orient = SLOT_ORIENT_INHERIT,
+        .stateDir = "systems/nes/games/magiccarpet/saves",
+        .embeddedModule = true,
+    },
 };
 
 const int nes_game_count = (int)(sizeof(nes_games) / sizeof(nes_games[0]));

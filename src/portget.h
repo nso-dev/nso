@@ -113,6 +113,10 @@ const PortAsset port_assets[] = {
     { "systems/nes/games/galaga", "galaga", "systems/nes/games/galaga", "libgalagamod.so",
       "systems/nes/roms", 40976,
       "da54c223d79fa59eb95437854b677cf69b5cac8a", 1, "systems/nes/games/galaga/saves", "systems/nes/repos/galaga" },
+    /* Magic Carpet builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/magiccarpet", "magiccarpet", "systems/nes/games/magiccarpet", "libmagiccarpetmod.so",
+      "systems/nes/roms", 65552,
+      "feaa6f40d0fa0468cf7a34a16b0247165a6731a7", 1, "systems/nes/games/magiccarpet/saves", "systems/nes/repos/magiccarpet" },
 };
 const int port_asset_count = (int)(sizeof(port_assets) / sizeof(port_assets[0]));
 
