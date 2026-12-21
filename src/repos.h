@@ -51,6 +51,8 @@ const RepoEntry nso_repos[] = {
       "systems/nes/games/ninjagaiden", "libninjagaidenmod.so", "", "" },
     { "nes", "Ninja Gaiden 2", "",
       "systems/nes/games/ninjagaiden2", "libninjagaiden2mod.so", "", "" },
+    { "nes", "Ninja Gaiden 3", "",
+      "systems/nes/games/ninjagaiden3", "libninjagaiden3mod.so", "", "" },
 };
 const int nso_repo_count = (int)(sizeof(nso_repos) / sizeof(nso_repos[0]));
 

@@ -116,6 +116,15 @@ GameEntry nes_games[] = {
         .stateDir = "systems/nes/games/ninjagaiden2/saves",
         .embeddedModule = true,
     },
+    {
+        .title = "Ninja Gaiden 3",
+        .boxartPath = "systems/nes/games/ninjagaiden3/ng3.png",
+        .dir = "systems/nes/games/ninjagaiden3",
+        .binary = "libninjagaiden3mod.so",
+        .orient = SLOT_ORIENT_INHERIT,
+        .stateDir = "systems/nes/games/ninjagaiden3/saves",
+        .embeddedModule = true,
+    },
 };
 
 const int nes_game_count = (int)(sizeof(nes_games) / sizeof(nes_games[0]));

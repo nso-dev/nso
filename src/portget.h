@@ -93,6 +93,10 @@ const PortAsset port_assets[] = {
     { "systems/nes/games/ninjagaiden2", "ninjagaiden2", "systems/nes/games/ninjagaiden2", "libninjagaiden2mod.so",
       "systems/nes/roms", 262160,
       "b1796660e4a4cefc72181d4bf4f97999bc048a77", 1, "systems/nes/games/ninjagaiden2/saves", "systems/nes/repos/ninjagaiden2" },
+    /* Ninja Gaiden 3 builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/ninjagaiden3", "ninjagaiden3", "systems/nes/games/ninjagaiden3", "libninjagaiden3mod.so",
+      "systems/nes/roms", 262160,
+      "129c1cde2874d0615ea1ed77098bdfcd5adcc0a7", 1, "systems/nes/games/ninjagaiden3/saves", "systems/nes/repos/ninjagaiden3" },
 };
 const int port_asset_count = (int)(sizeof(port_assets) / sizeof(port_assets[0]));
 
