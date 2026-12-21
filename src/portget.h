@@ -97,6 +97,10 @@ const PortAsset port_assets[] = {
     { "systems/nes/games/ninjagaiden3", "ninjagaiden3", "systems/nes/games/ninjagaiden3", "libninjagaiden3mod.so",
       "systems/nes/roms", 262160,
       "129c1cde2874d0615ea1ed77098bdfcd5adcc0a7", 1, "systems/nes/games/ninjagaiden3/saves", "systems/nes/repos/ninjagaiden3" },
+    /* Super C builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/superc", "superc", "systems/nes/games/superc", "libsupercmod.so",
+      "systems/nes/roms", 262160,
+      "38c4288f31cdacfc5e563a3809cd235127adae7e", 1, "systems/nes/games/superc/saves", "systems/nes/repos/superc" },
 };
 const int port_asset_count = (int)(sizeof(port_assets) / sizeof(port_assets[0]));
 

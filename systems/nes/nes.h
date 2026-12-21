@@ -125,6 +125,15 @@ GameEntry nes_games[] = {
         .stateDir = "systems/nes/games/ninjagaiden3/saves",
         .embeddedModule = true,
     },
+    {
+        .title = "Super C",
+        .boxartPath = "systems/nes/games/superc/superc.png",
+        .dir = "systems/nes/games/superc",
+        .binary = "libsupercmod.so",
+        .orient = SLOT_ORIENT_INHERIT,
+        .stateDir = "systems/nes/games/superc/saves",
+        .embeddedModule = true,
+    },
 };
 
 const int nes_game_count = (int)(sizeof(nes_games) / sizeof(nes_games[0]));
