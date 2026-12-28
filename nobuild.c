@@ -2,10 +2,18 @@
 #define _DEFAULT_SOURCE
 #define _POSIX_C_SOURCE 200809L
 #define REBUILD_URSELF(binary_path, source_path) \
-    CMD(getenv("CC") && getenv("CC")[0] ? getenv("CC") : "cc", "-std=c23", "-O2", \
+    CMD(getenv("CC") && getenv("CC")[0] ? getenv("CC") : "clang", "-std=c23", "-O2", \
         "-Wall", "-Wextra", "-Werror", "-o", binary_path, source_path)
 #define NOBUILD_IMPLEMENTATION
 #include "nobuild.h"
+
+/* Shared SNES runtime systems/snes/libsnescore.so (built once for all SNES ports). */
+#include "systems/snes/runtime/snescore_nobuild.h"
+#include "systems/snes/runtime/snescore_cyc_port.h"
+
+/* Shared NES runtime systems/nes/libnescore.so (built once for all NES ports). */
+#include "systems/nes/runtime/nescore_nobuild.h"
+#include "systems/nes/runtime/nescore_cyc_port.h"
 
 #include <ctype.h>
 #include <sys/stat.h>
@@ -25,7 +33,7 @@
 static Cstr cc(void)
 {
     Cstr compiler = getenv("CC");
-    return compiler && compiler[0] ? compiler : "cc";
+    return compiler && compiler[0] ? compiler : "clang";
 }
 
 static void run(Cstr_Array args)
@@ -638,7 +646,6 @@ static void check(void)
             "nm -D --defined-only tests/sharedrl_test | grep -qw rlDrawRenderBatchActive && "
             "nm -D --defined-only tests/sharedrl_test | grep -qw LoadRenderTexture && "
             "! nm -D --defined-only tests/sharedrl_test | grep -qw main");
-        CMD("sh", "-c", "grep -qw NsoLusEmbedHost objs/raylib.dynlist");   /* host symbols modules leave undefined */
         write_signature(stamp, "passed");
         ran++;
     }
@@ -683,6 +690,20 @@ static void build_oracle(void)
     run_if_inputs_changed("tools/oracle", "objs/oracle.flags", args, inputs);
 }
 
+static void build_snescore(void)
+{
+    if (!PATH_EXISTS("systems/snes/runtime/snescore_cyc_port.h")) return;
+    if (!getenv("NSO_DIR")) setenv("NSO_DIR", ".", 1);
+    snescore_build_shared_lib();
+}
+
+static void build_nescore(void)
+{
+    if (!PATH_EXISTS("systems/nes/runtime/nescore_cyc_port.h")) return;
+    if (!getenv("NSO_DIR")) setenv("NSO_DIR", ".", 1);
+    nescore_build_shared_lib();
+}
+
 static void clean(void)
 {
     RM("objs");
@@ -717,7 +738,7 @@ int main(int argc, char **argv)
     (void)shift_args(&argc, &argv);
     Cstr target = argc ? shift_args(&argc, &argv) : "build";
     if (!strcmp(target, "build") || !strcmp(target, "all") || !strcmp(target, "nso") || !strcmp(target, "linux")) {
-        build_dynlist(); build_nso(0, NULL); build_norumble(0);
+        build_dynlist(); build_nso(0, NULL); build_norumble(0); build_snescore(); build_nescore();
     } else if (!strcmp(target, "release")) {
         Cstr version = argc ? shift_args(&argc, &argv) : NULL;
         build_release(version);

@@ -1,4 +1,4 @@
-/* padgame_ui.h - Suspend Menu > Controller: the running NES game's own map (Mednafen NES games, SMBR) on the
+/* padgame_ui.h - Suspend Menu > Controller: the running NES game's own map (NES games) on the
  * Switch Online remap screen. A dark translucent overlay over the paused game, no separator: a top bar
  * ("Button to Change" + a small controller, the prompt centred), the white line-art NES controller of padui.h in
  * the middle, and thin white elbow leader lines from each button to bordered action rows (D-pad on the left,

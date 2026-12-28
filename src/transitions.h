@@ -138,12 +138,6 @@ static void GameEnter_StartGame(void)
     if (live.parked) Live_CloseHidden();
     if (launched->embeddedModule) {
         if (StartEmbeddedGame(launched)) {
-            if (GameIsNesModule(launched)) {   /* its own No Hardware Limits over the system's (sidebar_ui.h) */
-                char slug[128], cfg[2112];
-                Lang_ConfigPath(cfg, sizeof(cfg));
-                Embed_SetNoLimits(cfg, TextFormat("nes.game.%s.nolimits", GameSlug(launched, slug, sizeof(slug))),
-                                  sysSettings[currentSystem].noLimits);
-            }
             currentState = EMBED;
             FrontendArts_Unload(launchingGameIdx);
         } else {
@@ -273,7 +267,6 @@ static void StartEnterMosaic(void) {
     sidebar.open = false;
     sidebar.width = SidebarRailWidth();
     sidebar.targetWidth = sidebar.width;
-    gearSpinAngle = 0.0f;
 
     /* Hide info bars under the slide; intro starts when slide completes. */
     InfoBar_Reset();
@@ -676,7 +669,8 @@ static void UpdateSplash(float dt) {
             enterJinglePending = false;
             int jingle = SystemSelectJingle(ActiveSystem()->platform);
             if (jingle >= 0 && Sfx_Has((SfxId)jingle)) { Sfx_Play((SfxId)jingle); splashJingle = jingle; }
-            if (ActiveSystem()->platform->openSoundPath) { Nes_PlayOpenSound(); }
+            /* systems/<id>/assets/<id>_open.ogg when the system ships one (SNES); else its declared sound (NES) */
+            if (!Sfx_PlayOpen(ActiveSystem()->platform->id) && ActiveSystem()->platform->openSoundPath) { Nes_PlayOpenSound(); }
         }
         return;
     }
@@ -838,7 +832,6 @@ static void SlideEffect(Color mosaicBg, Font font)
                     sbWidthPhase = SB_WIDTH_IDLE;
                     sidebar.width = 0.0f;
                     sidebar.targetWidth = 0.0f;
-                    gearSpinAngle = 0.0f;
                     mosaicIntroPhase = MOSAIC_INTRO_NONE;
                     mosaicExitPhase = MOSAIC_EXIT_NONE;
                     InfoBar_Reset();
@@ -887,7 +880,6 @@ static void BeginLeaveMosaicSlide(void) {
     sbWidthPhase = SB_WIDTH_IDLE;
     sbWidthRest = 0.0f;
     sidebar.targetWidth = 0.0f;
-    gearSpinAngle = 0.0f;
     mosaicIntroPhase = MOSAIC_INTRO_NONE;
     mosaicExitPhase = MOSAIC_EXIT_NONE;
 

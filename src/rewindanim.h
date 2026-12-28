@@ -1,4 +1,4 @@
-/* rewindanim.h - the game-rewind screen (Mednafen NES/SNES) against the reference capture
+/* rewindanim.h - the game-rewind screen (NES/SNES) against the reference capture
  * (59.7 fps, frames 84..111, 1280x720). Pure C, unit-tested in rewindanim_test.c.
  * Measured on the reference, per frame f:
  *   86-92   rewind pressed: the game shrinks (ease-out, 100% -> 74.9% of its width, top
@@ -240,7 +240,7 @@ static inline float RewindStrip_Alpha(float p)
 }
 
 /* A tap's one-thumbnail step: the strip moves one slot like the system row's slot change
- * (SYS_ROW_SCROLL_SEC = 15 frames at 60 fps, cubic ease-in-out), about as long as Mednafen takes to
+ * (SYS_ROW_SCROLL_SEC = 15 frames at 60 fps, cubic ease-in-out), about as long as it takes to
  * run the 60 frames at fast-forward speed. */
 #define REWIND_SNAP_SEC (15.0f / 60.0f)
 static inline float RewindStrip_Ease(float u)

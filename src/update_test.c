@@ -76,7 +76,7 @@ int main(void)
             "NSO 0.3.0 \xe2\x80\x94 intro paragraph that is not a bullet.\n\n"
             "## Changes\n\n"
             "- **Mupen64Plus removed.** NSO no longer builds, ships or launches it.\n"
-            "- **#1** \xe2\x80\x94 Games launch. Mednafen is bundled next to `nso`.\n"
+            "- **#1** \xe2\x80\x94 Games launch.\n"
             "- **Any pad drives the menus at once.** When another\n  connected pad took the menus...\n"
             "  - nested detail, left out\n"
             "- Plain change with a [link](https://example.com) and `code`. Second sentence.\n"

@@ -22,7 +22,6 @@
  *   static void glue_shutdown(void);  release game state
  *   static bool glue_snap_save(void *buf);
  *   static bool glue_snap_load(const void *buf);
- *   static void glue_no_limits(bool on);  NSO's "No Hardware Limits" (nsomod_no_limits); keep it over a reload
  *
  * Optional, for tools/oracle.c only (the nsomod_probe export, see sdk/nsomod.h):
  *   GLUE_PROBE                defined: export nsomod_probe
@@ -108,7 +107,7 @@ GLUE_EXPORT const NsomodApi *nsomod_get_api(void)
         .fb_w = GLUE_W,
         .fb_h = GLUE_H,
         .fps = GLUE_FPS,
-        .channels = 1,
+        .channels = 2,
         .init = glue_mod_init,
         .frame = glue_mod_frame,
         .audio_pull = glue_audio,
@@ -143,11 +142,6 @@ GLUE_EXPORT void nsomod_input_pads(const NsomodInput *pads, int count)
         glue_pads[i] = pads && i < count ? pads[i] : (NsomodInput){0};
 }
 
-GLUE_EXPORT void nsomod_no_limits(bool on)
-{
-    glue_no_limits(on);
-}
-
 GLUE_EXPORT const NsomodSnapshot *nsomod_snapshot(void)
 {
     static const NsomodSnapshot snap = {
@@ -159,14 +153,17 @@ GLUE_EXPORT const NsomodSnapshot *nsomod_snapshot(void)
 }
 
 #ifdef GLUE_PROBE
+bool glue_probe(NsomodProbe *out);
 GLUE_EXPORT bool nsomod_probe(NsomodProbe *out)
 {
     if (!out)
         return false;
     *out = (NsomodProbe){0};
     glue_probe(out);
-    out->writes = glue_writes;
-    out->write_count = glue_write_count;
+    if (!out->writes) {
+        out->writes = glue_writes;
+        out->write_count = glue_write_count;
+    }
     return true;
 }
 #endif

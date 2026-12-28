@@ -6,7 +6,7 @@
  * what the player set, per pad:
  *   ctrl.<id>.player = 1..4                          the slot Change Grip/Order gave it
  *   ctrl.<id>.map    = dpup:b3,b:b1,...              Map Controller: raw js elements (bN, -aN, +aN)
- *   ctrl.<id>.joyid  = Mednafen's id when it was last seen
+ *   ctrl.<id>.joyid  = the pad's joystick id when it was last seen
  * A pad's type (icon, teach prompts, N64 C buttons) is not saved: Ctrl_TypeOfName finds it from the name
  * the pad reports, against words the caller takes from NSO's own system list; no match is generic.
  * A pad's gamepad mapping (GLFW / SDL format) is built from its sysfs capabilities with the Linux
@@ -53,7 +53,7 @@ typedef struct {
     int js;                  /* N of /dev/input/jsN */
     char name[128], uniq[64], phys[128];
     char uid[96];            /* the config id */
-    char joyId[40];          /* Mednafen's id, duplicates numbered as Mednafen does */
+    char joyId[40];          /* the pad's joystick id, duplicates numbered in js order */
     unsigned bus, vendor, product, version;
     CtrlCaps caps;
     int battery;             /* 0..100, -1 when Linux reports none */
@@ -104,8 +104,8 @@ static inline void Ctrl_Uid(const char *uniq, const char *phys, const char *joyI
     snprintf(out, n, "id-%.24s", joyId ? joyId : "");
 }
 
-/* Mednafen gives the second of two equal ids +1 in its low 64 bits (and so on), in js order. */
-static inline void Ctrl_MednafenDupes(char ids[][40], int n)
+/* The second of two equal ids gets +1 in its low 64 bits (and so on), in js order. */
+static inline void Ctrl_NumberDupes(char ids[][40], int n)
 {
     for (int i = 0; i < n; i++) {
         bool again = true;
@@ -254,7 +254,7 @@ static inline void Ctrl_CapsParse(const char *text, unsigned long long *w, int n
     for (int i = 0; i < n && i < nw; i++) w[i] = tmp[n - 1 - i];
 }
 
-/* The connected pads: js numbers and Mednafen ids (jspad.h JsPad_ListDevs, js order) plus sysfs
+/* The connected pads: js numbers and joystick ids (jspad.h JsPad_ListDevs, js order) plus sysfs
  * (root "/sys" or a test tree). Returns the count. */
 static inline int Ctrl_Scan(const char *root, const int *js, char ids[][40], int n, CtrlDev *out)
 {
@@ -262,7 +262,7 @@ static inline int Ctrl_Scan(const char *root, const int *js, char ids[][40], int
     if (!root || !root[0]) root = "/sys";
     if (n > CTRL_MAX) n = CTRL_MAX;
     for (int i = 0; i < n; i++) Ctrl_Copy(tmp[i], sizeof(tmp[i]), ids[i]);
-    Ctrl_MednafenDupes(tmp, n);
+    Ctrl_NumberDupes(tmp, n);
     for (int i = 0; i < n; i++) {
         CtrlDev *d = &out[i];
         memset(d, 0, sizeof(*d));

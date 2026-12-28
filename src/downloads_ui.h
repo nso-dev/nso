@@ -19,6 +19,7 @@ typedef enum { DLG_WAIT = 0, DLG_BUILDING, DLG_READY, DLG_INSTALLED, DLG_NO_ROM,
 
 #define MAX_GAMES_PER_DL PG_MAX
 #define DL_COLS 4             /* the grid's cards per row */
+#define DL_MAX_SYSTEMS 16
 
 static struct {
     bool detail;              /* the system's page is open (else the grid) */
@@ -28,6 +29,8 @@ static struct {
     RenderTexture2D rt;
     Texture2D covers[MAX_GAMES_PER_DL];
     int nCovers;
+    Texture2D previewArt[DL_MAX_SYSTEMS];
+    bool previewTried[DL_MAX_SYSTEMS];
     /* the download */
     DljPhase phase;
     int sys;                  /* dl_systems index of the running / last download */
@@ -47,20 +50,30 @@ static int Dl_SysIndex(int d)
     return -1;
 }
 
-/* A port's game title (the GameEntry with the port's folder), else its id. */
+/* The GameEntry for a port (matched by folder, else by module binary so smbr -> smb). */
+static const GameEntry *Dl_FindGame(int s, const PortAsset *a)
+{
+    if (s < 0 || !a) return NULL;
+    for (int g = 0; g < *systems[s].gameCount; g++)
+        if (systems[s].games[g].dir && !strcmp(systems[s].games[g].dir, a->dir)) return &systems[s].games[g];
+    for (int g = 0; g < *systems[s].gameCount; g++)
+        if (systems[s].games[g].binary && a->file && !strcmp(systems[s].games[g].binary, a->file))
+            return &systems[s].games[g];
+    return NULL;
+}
+
+/* A port's game title, else its id. */
 static const char *Dl_GameTitle(int s, const PortAsset *a)
 {
-    for (int g = 0; s >= 0 && a && g < *systems[s].gameCount; g++)
-        if (systems[s].games[g].dir && !strcmp(systems[s].games[g].dir, a->dir)) return systems[s].games[g].title;
-    return a ? a->id : "";
+    const GameEntry *e = Dl_FindGame(s, a);
+    return e ? e->title : (a ? a->id : "");
 }
 
 /* The cover of a port's game (its GameEntry's boxartPath), or NULL. */
 static const char *Dl_GameCover(int s, const PortAsset *a)
 {
-    for (int g = 0; s >= 0 && a && g < *systems[s].gameCount; g++)
-        if (systems[s].games[g].dir && !strcmp(systems[s].games[g].dir, a->dir)) return systems[s].games[g].boxartPath;
-    return NULL;
+    const GameEntry *e = Dl_FindGame(s, a);
+    return e ? e->boxartPath : NULL;
 }
 
 /* A cover from disk (NULL path or a missing file: none). */
@@ -91,6 +104,26 @@ static void Dl_CoversLoad(int d)
 static bool Dl_SysInstalled(int d);
 
 static bool Dl_Busy(void) { return dl.phase == DLJ_SYSTEM || dl.phase == DLJ_GAMES; }
+
+/* Bundled Downloads cover art from assets/downloads/<id>.png (or the installed system's texture). */
+static Texture2D Dl_SystemTex(int d)
+{
+    int s = Dl_SysIndex(d);
+    if (s >= 0 && systems[s].platform && systems[s].platform->texture.id)
+        return systems[s].platform->texture;
+    if (d < 0 || d >= dl_system_count || d >= DL_MAX_SYSTEMS) return (Texture2D){ 0 };
+    if (!dl.previewArt[d].id && !dl.previewTried[d]) {
+        dl.previewTried[d] = true;
+        char rel[96];
+        snprintf(rel, sizeof(rel), "assets/downloads/%s.png", dl_systems[d].id);
+        const char *path = GetDataPath(rel);
+        if (FileExists(path)) {
+            dl.previewArt[d] = LoadTexture(path);
+            if (dl.previewArt[d].id) SetTextureFilter(dl.previewArt[d], TEXTURE_FILTER_BILINEAR);
+        }
+    }
+    return dl.previewArt[d];
+}
 
 static void Downloads_Open(void)
 {
@@ -206,7 +239,8 @@ static void Downloads_Poll(void)
             Dl_NotifySystem(TextFormat(T(S_DL_FAILED), dl_systems[dl.sys].title));
             return;
         }
-        Home_CountSystems();   /* with its files in systems/<id>/assets/ the system is on the home row */
+        Systems_Discover();    /* with its files in systems/<id>/ the system is on the home row */
+        PlatformArts_Load();   /* its card art, which was not on disk at boot */
         dl.phase = DLJ_GAMES;
     }
     if (dl.phase != DLJ_GAMES) return;
@@ -257,13 +291,25 @@ static void Downloads_Input(bool up, bool down, bool left, bool right, bool ok, 
 static const Color DL_BUTTON = { 230, 64, 64, 255 };   /* the eShop's red button */
 static const Color DL_DIM = { 150, 150, 150, 255 };
 
-/* The system's art in r: its colour, the card art in a centred square (as the home row draws it). */
-static void Dl_DrawArt(int s, Rectangle r, float round)
+/* The system's art in r: installed system tile, else its cached preview art fitted in r. */
+static void Dl_DrawArt(int d, Rectangle r, float round)
 {
+    int s = Dl_SysIndex(d);
     const PlatformEntry *p = s >= 0 ? systems[s].platform : NULL;
-    float side = fminf(r.width, r.height);
-    DrawRectangleRounded(r, round, 12, p && p->texture.id ? p->bg : CTL_CARD);
-    DrawSystemTileBody(p, (Rectangle){ r.x + (r.width - side) * 0.5f, r.y + (r.height - side) * 0.5f, side, side }, 0.0f);
+    if (p && p->texture.id) {
+        float side = fminf(r.width, r.height);
+        DrawRectangleRounded(r, round, 12, p->bg);
+        DrawSystemTileBody(p, (Rectangle){ r.x + (r.width - side) * 0.5f, r.y + (r.height - side) * 0.5f, side, side }, 0.0f);
+        return;
+    }
+    Texture2D t = Dl_SystemTex(d);
+    DrawRectangleRounded(r, round, 12, CTL_CARD);
+    if (!t.id) return;
+    float tw = (float)t.width, th = (float)t.height;
+    Rectangle src = { 0, 0, tw, th };
+    if (tw * r.height > th * r.width) { src.width = th * r.width / r.height; src.x = (tw - src.width) * 0.5f; }
+    else { src.height = tw * r.height / r.width; src.y = (th - src.height) * 0.5f; }
+    DrawTexturePro(t, src, r, (Vector2){ 0 }, 0.0f, WHITE);
 }
 
 /* A cover fitted in r on the card colour; "?" when it has none (the grid's placeholder). */
@@ -328,14 +374,14 @@ static bool Dl_RoundShader(void)
 
 /* The system's art covering r (cropped to r's aspect, centred); rad > 0 rounds its top corners
  * (the image's own alpha, via Dl_RoundShader). Nothing is drawn behind it. */
-static void Dl_DrawArtFill(int s, Rectangle r, float rad)
+static void Dl_DrawArtFill(int d, Rectangle r, float rad)
 {
-    const PlatformEntry *p = s >= 0 ? systems[s].platform : NULL;
-    if (!p || !p->texture.id) {
+    Texture2D t = Dl_SystemTex(d);
+    if (!t.id) {
         DrawRectangleRec(r, CTL_CARD);
         return;
     }
-    float tw = (float)p->texture.width, th = (float)p->texture.height;
+    float tw = (float)t.width, th = (float)t.height;
     Rectangle src = { 0, 0, tw, th };
     if (tw * r.height > th * r.width) { src.width = th * r.width / r.height; src.x = (tw - src.width) * 0.5f; }
     else { src.height = tw * r.height / r.width; src.y = (th - src.height) * 0.5f; }
@@ -348,7 +394,7 @@ static void Dl_DrawArtFill(int s, Rectangle r, float rad)
         SetShaderValue(dlRound.sh, dlRound.srcLoc, sr, SHADER_UNIFORM_VEC4);
         SetShaderValue(dlRound.sh, dlRound.radLoc, &rad, SHADER_UNIFORM_FLOAT);
     }
-    DrawTexturePro(p->texture, src, r, (Vector2){ 0 }, 0.0f, WHITE);
+    DrawTexturePro(t, src, r, (Vector2){ 0 }, 0.0f, WHITE);
     if (rounded) EndShaderMode();
 }
 
@@ -363,7 +409,7 @@ static void Dl_DrawCard(Font f, int d, Rectangle c, float k)
         Rectangle st = { c.x, sy - rad, c.width, sh2 + rad };
         DrawRectangleRounded(st, 2.0f * rad / fminf(st.width, st.height), 12, DL_STRIP);
     }
-    Dl_DrawArtFill(Dl_SysIndex(d), (Rectangle){ c.x, c.y, c.width, ih }, rad);
+    Dl_DrawArtFill(d, (Rectangle){ c.x, c.y, c.width, ih }, rad);
 
     const char *pill = inst ? T(S_DL_INSTALLED) : T(S_DL_NEW);
     float pfs = 24.0f * k, lfs = 31.0f * k, pad = 9.0f * k, ph = 31.0f * k, gap = 12.0f * k;
@@ -379,6 +425,14 @@ static void Dl_DrawCard(Font f, int d, Rectangle c, float k)
     StatusDrawText(f, label, x + pw + gap, mid, lfs, WHITE);
 }
 
+/* BeginScissorMode takes framebuffer pixels; Screen_DrawSmooth draws into a 2x RenderTexture. */
+static void Dl_BeginScissor(float x, float y, float w, float h, float sw, float sh)
+{
+    float sx = sw > 0.0f ? (float)GetRenderWidth() / sw : 1.0f;
+    float sy = sh > 0.0f ? (float)GetRenderHeight() / sh : 1.0f;
+    BeginScissorMode((int)floorf(x * sx), (int)floorf(y * sy), (int)ceilf(w * sx), (int)ceilf(h * sy));
+}
+
 static void Dl_DrawGrid(Font f, float sw, float sh, float k)
 {
     float left = 136.0f * k, gap = 16.0f * k, top = 44.0f * k, pitch = 348.0f * k;
@@ -390,7 +444,8 @@ static void Dl_DrawGrid(Font f, float sw, float sh, float k)
     float scroll = Clamp(top + (float)row * pitch + ch + 14.0f * k - bottom, 0.0f, maxScroll);
     if (row == 0) scroll = 0.0f;
     DrawRectangle(0, 0, (int)sw, (int)sh, DL_GRID_BG);
-    BeginScissorMode(0, (int)top, (int)sw, (int)(bottom - top));
+    float ringPad = 16.0f * k;
+    Dl_BeginScissor(0.0f, top - ringPad, sw, (bottom - top) + ringPad * 2.0f, sw, sh);
     for (int d = 0; d < dl_system_count; d++) {
         Rectangle c = { left + (float)(d % DL_COLS) * (cw + gap), top + (float)(d / DL_COLS) * pitch - scroll, cw, ch };
         if (c.y + ch < top || c.y > bottom) continue;
@@ -462,24 +517,41 @@ static void Dl_DrawDetail(Font f, float sw, float sh, float k)
     Rectangle hero = { left, heroY, heroW, heroH };
     StatusDrawText(f, Ctl_Fit(f, dl_systems[d].title, 52.0f * k, heroW), left, 76.0f * k, 52.0f * k, WHITE);
     StatusDrawText(f, dl_systems[d].maker, left, 132.0f * k, 28.0f * k, DL_DIM);
-    if (dl.thumb == 0) Dl_DrawArt(s, hero, 0.03f);
+    if (dl.thumb == 0) Dl_DrawArt(d, hero, 0.03f);
     else Dl_DrawCover(f, dl.covers[dl.thumb - 1], hero, k);
     Ctl_DrawRing(hero, 14.0f * k, k, 1.0f);
-    {   /* the strip: every picture, the chosen one outlined; L and R either side */
+    {   /* the strip: constrained inside the hero column width; scrolls & clips when wider than heroW */
         int n = 1 + dl.nCovers;
         float tw = 150.0f * k, thh = tw * 9.0f / 16.0f, tg = 14.0f * k, y = heroY + heroH + 34.0f * k;
-        float stripW = (float)n * tw + (float)(n - 1) * tg, x0 = left + (heroW - stripW) * 0.5f;
-        float bs = 40.0f * k, by = y + (thh - bs) * 0.5f;
+        float bs = 40.0f * k, by = y + (thh - bs) * 0.5f, capGap = 16.0f * k;
+        float clipX = left + bs + capGap, clipW = heroW - 2.0f * (bs + capGap);
+        float stripW = (float)n * tw + (float)(n - 1) * tg;
+        float x0, lx, rxCap;
+        if (stripW <= clipW) {
+            x0 = clipX + (clipW - stripW) * 0.5f;
+            lx = x0 - capGap - bs;
+            rxCap = x0 + stripW + capGap;
+        } else {
+            float selCenter = (float)dl.thumb * (tw + tg) + tw * 0.5f;
+            float scroll = Clamp(selCenter - clipW * 0.5f, 0.0f, stripW - clipW);
+            x0 = clipX - scroll;
+            lx = left;
+            rxCap = left + heroW - bs;
+        }
+        float pad = 4.0f * k;
+        Dl_BeginScissor(clipX - pad, y - pad, clipW + pad * 2.0f, thh + pad * 2.0f, sw, sh);
         for (int i = 0; i < n; i++) {
             Rectangle r = { x0 + (float)i * (tw + tg), y, tw, thh };
-            if (i == 0) Dl_DrawArt(s, r, 0.06f);
+            if (r.x + tw < clipX - pad || r.x > clipX + clipW + pad) continue;
+            if (i == 0) Dl_DrawArt(d, r, 0.06f);
             else Dl_DrawCover(f, dl.covers[i - 1], r, k);
             if (i == dl.thumb) DrawRectangleRoundedLinesEx(r, 0.06f, 8, 3.0f * k, WHITE);
             else DrawRectangleRec(r, Fade(MENU_BG, 0.35f));
         }
+        EndScissorMode();
         for (int side = 0; side < 2; side++) {   /* the L / R key caps */
             const char *cap = side ? "R" : "L";
-            float bx = side ? x0 + stripW + 34.0f * k : x0 - 34.0f * k - bs;
+            float bx = side ? rxCap : lx;
             Vector2 m = MeasureTextEx(f, cap, 28.0f * k, 0.0f);
             DrawRectangleRoundedLinesEx((Rectangle){ bx, by, bs, bs }, 0.2f, 8, 2.0f * k, STATUS_INK);
             DrawTextEx(f, cap, (Vector2){ bx + (bs - m.x) * 0.5f, by + (bs - m.y) * 0.5f }, 28.0f * k, 0.0f, STATUS_INK);
@@ -532,9 +604,7 @@ static bool UpdateAll_Busy(void) { return ua.phase == UA_SYSTEMS || ua.phase == 
 
 static bool Dl_SysInstalled(int d)
 {
-    char rel[64];
-    snprintf(rel, sizeof(rel), "systems/%s/assets", dl_systems[d].id);
-    return DirectoryExists(GetDataPath(rel));
+    return Dl_IsInstalled(GetBaseDirectory(), dl_systems[d].id);
 }
 static void *Ua_SysWorker(void *arg)
 {

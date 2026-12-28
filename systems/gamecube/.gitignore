@@ -1,0 +1,6 @@
+roms/
+games/
+repos/*/build/
+repos/*/nobuild
+*.so
+*.o

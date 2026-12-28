@@ -6,20 +6,20 @@
  *   nes.map.<button>.key = SDL key name ("Z", "Left Shift", "Return"), or "none"
  *   nes.map.<button>.pad = SDL controller button ("a", "dpup", "lefttrigger+"), or "none"
  *   nes.map.<button>.js  = the raw Linux joystick control ("b3", "a2+", "a2-"), or "none"
- *   nes.map.joydev       = Mednafen's id of the pad the raw controls were read from
+ *   nes.map.joydev       = the joystick id of the pad the raw controls were read from
  * <button> is up|down|left|right|select|start|b|a. Without any nes.map.* key the
  * mapping is the default (arrows, Z = B, X = A, Enter = Start, Right Shift = Select,
  * the pad as NSO reads it) and nothing is handed to the games.
  *
  * key and pad are raylib values (embedded games and the on-screen controller read
- * them through raylib). The same controls are written for the games NSO does not
- * run itself: Mednafen takes keys by SDL scancode and a pad by the raw js index
- * (+ the device id), the NESRecomp ports take SDL names in their config.ini.
+ * them through raylib). The same controls are also kept as SDL scancodes and as
+ * the raw js index (+ the device id), and the NESRecomp ports take SDL names in
+ * their config.ini.
  *
  * SNES is the same with twelve buttons (snes.map.<button>.*): up|down|left|right|select|
  * start|y|b|x|a|l|r. One PadSys descriptor per system carries its names and defaults; the
- * helpers take it, and PadMap_Nes* are the NES shorthands. Besides Mednafen (snes.input.*)
- * the SNES map reaches the zelda3 / sm ports (zelda3.ini, sm.ini: Controls lists under
+ * helpers take it, and PadMap_Nes* are the NES shorthands. The SNES map reaches
+ * the zelda3 / sm ports (zelda3.ini, sm.ini: Controls lists under
  * [KeyMap] and [GamepadMap]) and the snesrecomp ports (keybinds.ini [player1], keyboard only).
  * N64 (n64.map.<button>.*): up|down|left|right (D-pad), stickup|stickdown|stickleft|stickright,
  * start|a|b|z|l|r, cup|cdown|cleft|cright. It reaches the games NSO runs itself (embed.h) and the
@@ -72,7 +72,7 @@ typedef struct {
     PadBind b[PAD_MAX_BTN];
     char joyId[40];      /* 32 hex digits, "" = unknown */
     bool custom;         /* some <id>.map.* key is in the config: hand the mapping to the games */
-    bool turbo[2];       /* NES: A / B fire rapidly (<prefix>.turbo_a / turbo_b; Mednafen rapid_a / rapid_b) */
+    bool turbo[2];       /* NES: A / B fire rapidly (<prefix>.turbo_a / turbo_b) */
 } PadSysMap;
 typedef PadSysMap NesPadMap;
 
@@ -95,8 +95,7 @@ static const char *const PADMAP_GC_NAMES[GC_BTN_COUNT] = { "up", "down", "left",
                                                             "start", "a", "b", "x", "y", "z", "l", "r", "lanalog", "ranalog",
                                                             "cup", "cdown", "cleft", "cright" };
 
-/* Keys that can be bound: raylib key, SDL scancode (= USB HID usage, what Mednafen
- * stores), SDL name (what the NESRecomp ports store). Escape, Backspace (rewind),
+/* Keys that can be bound: raylib key, SDL scancode (= USB HID usage), SDL name (what the NESRecomp ports store). Escape, Backspace (rewind),
  * End and the function keys are NSO's or the emulator's own. */
 typedef struct { int key; int scan; const char *name; } PadKeyInfo;
 static const PadKeyInfo PADMAP_KEYS[] = {
@@ -399,7 +398,7 @@ static inline bool PadMap_LoadGame(const PadSys *sys, const char *prefix, const 
         *m = *global;
         memcpy(m->turbo, turbo, sizeof(turbo));
     }
-    if (turbo[0] || turbo[1]) m->custom = true;   /* Mednafen gets the map: its rapid_a / rapid_b words come with it */
+    if (turbo[0] || turbo[1]) m->custom = true;   /* the turbo flags come with the map */
     return own;
 }
 
@@ -470,9 +469,9 @@ static inline bool PadMap_Clear(const PadSys *sys, const char *cfgPath) { return
 static inline bool PadMap_NesClear(const char *cfgPath) { return PadMap_Clear(&PADSYS_NES, cfgPath); }
 
 /* ---- The live pad at launch ----
- * Mednafen's joystick id is bus, vendor, product, version, axes, buttons (4 hex digits each).
+ * A pad's joystick id is bus, vendor, product, version, axes, buttons (4 hex digits each).
  * A saved nes.map.joydev / snes.map.joydev is the pad the map was recorded on; at launch the
- * map is bound to the player's pad when it is the same model (bus, version and Mednafen's
+ * map is bound to the player's pad when it is the same model (bus, version and the
  * duplicate number may differ), so the raw indexes mean the same controls. */
 
 /* Point m at liveId if it is the same model (vendor, product, axes, buttons). */

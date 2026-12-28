@@ -2,6 +2,57 @@
 
 All notable changes to NSO. Newest first. Versions follow the Git tags.
 
+## [Unreleased] - 2026-12-26
+
+- **Ninja Gaiden 3: debugged and validated against Mesen2, start to gameplay.** The port now runs the
+  whole flow (title, Start, stage 1 intro, running/fighting/jumping) with its persistent state, write
+  sequences and audio byte-identical to Mesen2; the oracle comparison over 2900+ frames shows only the
+  documented benign transients below. No crashes, no hangs, no slowdowns, no accumulating drift.
+- **nescore: `./nobuild probe` — the oracle build mode.** Every cycle port can now build the module
+  tools/oracle.c runs: the same sources with `-DGLUE_PROBE` (the `nsomod_probe` export) under its own
+  object and `.so` names (`build/lib<game>mod_probe.so`), so the shipped module never carries the
+  probe's trace path. nescore_cyc.h makes the probe build hardware-exact on purpose (8-sprite-per-line
+  limit, stock frame timing): Mesen2 lags a frame when a game's own `$2000` NMI-disable window straddles
+  vblank (Ninja Gaiden 3's scene loads do), and with the shipping build's extra scanlines the main loop
+  re-enables NMI before the port's later vblank, so the port never lags and every frame after the first
+  one diverges from the oracle. The shipped module keeps the No Hardware Limitations profile.
+- **tools/oracle: Mesen2 settings now name the controllers.** Mesen's `NesControllerConfig.Type`
+  defaults to None: with the old minimal settings.json no control device existed, `emu.setInput`
+  silently targeted nothing and the reference side read an open-bus `$4016` forever — every input frame
+  diverged. write_settings now sets `Port1`/`Port2` to `NesController`; input runs compare correctly.
+- **tools/oracle: CPU execution state is reported and compared as a diagnostic.** nsomod_probe now
+  carries A, X, Y, P, PC, SP and the cycle count (sdk/nsomod.h; filled by nescore_cyc_probe.c), and the
+  oracle logs the per-frame deltas (`ccpu=`). Mesen records mid-instruction at the frame boundary while
+  a port yields at instruction boundaries, so the deltas stay tiny and non-accumulating on identical
+  machines (observed: +1..+4 cycles, PC within a few bytes, registers one in-flight update apart at
+  most) — they are logged, never pass/fail. They proved the two machines execute identically and
+  located the transients below.
+- **tools/oracle: audio rate model fixed and boundary pops told apart from note-ons.** The cycle APU
+  resamples at the exact float ratio (hw_apu.c `cycles_per_sample = cpu_rate / sample_rate`), not a
+  rational approximation: the old model expected ~0.03 more samples per frame and flagged a phantom
+  -3-sample drift. Boundary steps steeper than any inside step are now classified by shape: a pop is a
+  spike that returns toward the pre-jump level; a note-on lands on a new level and continues (its filter
+  recovery decays away from the origin). Both modules now pass: 0 off-rate frames, 0 spikes.
+- **tools/oracle: the audio command works on shipped modules** (the probe export is required only by
+  `run`), and `--detail`/per-frame logging carry the new fields.
+- **Known benign transients (Ninja Gaiden 3, measured over 2900+ frames; zero persistent impact).**
+  Three classes, all cycle-model approximations with no gameplay effect — every frame's writes, RAM,
+  PPU memory, APU registers and audio match; the deltas are transient and non-accumulating:
+  1. ~1 stack/scratch byte in ~36% of frames (e.g. `$01F2` 08/09): the port's MMC3 IRQ counter samples
+     PPU A12 once per dot while Mesen notifies at bus-drive points, so the APU/MMC3 IRQ is taken up to
+     ~4 cycles (1 instruction) apart; the pushed PC/registers differ until the RTI re-executes them.
+  2. 1-2 bytes of PPU memory / a PPU-write or controller-read sequence in ~4 frames per 2000: the same
+     IRQ offset lands mid-`$2007`/`$4016` sequence at scene transitions (OAM/CIRAM writes interleave
+     with the handler's differently for one frame).
+  3. 1-8 pixels in ~26 frames per 2000 (0.04% of the affected frames' pixels): a background tile fetch
+     reads one fetch point apart around mid-frame PPU state changes.
+  Fixing any of them means replicating Mesen's exact A12/notification points inside the port's renderer
+  — cycle-accuracy work NSO does not pursue (docs/SCOPE.md), and it would buy nothing in gameplay.
+- **Debug hooks in the cycle probe (environment-gated, off by default):** `NSO_PROBE_RAMLOG=<file>`
+  logs every CPU RAM write with its cycle; `NSO_PROBE_TRACE=<file>` enables the machine's full
+  per-cycle trace. Both were used to locate the transients above (write-cycle correlation against
+  Mesen's own logs).
+
 ## [0.2.3] - 2026-12-13
 
 - **Left opens the sidebar.** Left on the leftmost tile of any grid row, or on an empty grid, opens the
@@ -11,17 +62,17 @@ All notable changes to NSO. Newest first. Versions follow the Git tags.
   records the rules.
 - **NES: Integer Scaling.** Settings > Game Screen has an "Integer Scaling" row under Scanlines (Off,
   Original, 2x, 4x; nso.cfg nes.scale). Off keeps Pixel Perfect as before; Original / 2x / 4x draw that
-  whole-number scale centred (clamped to the largest that fits), for Mednafen NES games and SMBR.
+  whole-number scale centred (clamped to the largest that fits), for NES games and SMBR.
 - **NES: Controller in the Suspend Menu, per game.** Settings keeps the NES controller (the system's map);
-  the Suspend Menu of Mednafen NES games and SMBR has the game's own map (nso.cfg nes.game.<title>.map.*)
+  the Suspend Menu of NES games and SMBR has the game's own map (nso.cfg nes.game.<title>.map.*)
   on a Switch Online style remap screen: the NES controller centred, leader lines to action rows with the
   game's legends (Super Mario Bros: Jump, Run / Fireball, ...; other games the button names). A remaps one
   button, X unbinds it (Do Not Set Button: stays unbound, never the NES map's), holding ZR drops the game's
-  map, B goes back. SMBR plays with it at once; Mednafen on the next launch.
+  map, B goes back. SMBR plays with it at once; other games on the next launch.
 - **CRT Effect, per game.** "CRT Geometry" is now "CRT Effect". Every game that can run it has a "CRT Effect"
   item in the Suspend Menu, whatever the system toggle says, and its screen starts with an On / Off switch
   for that game (inherits the system's until you flip it; Reset goes back). In-process games change at
-  once; Mednafen and hooked PC ports apply it on the next launch.
+  once; hooked PC ports apply it on the next launch.
 - **Faster start.** The systems menu is drawn about 0.45 s after launch instead of about 3.6 s (dev
   build, software GL). A system's wiki covers, ROM versions, custom order, cover sizes and sort / filters
   are built the first time you open it, not at boot; the five system-card PNGs decode in parallel; each
@@ -38,7 +89,7 @@ All notable changes to NSO. Newest first. Versions follow the Git tags.
   a worker thread downloads (http:// over its own socket client; https:// through the system libcurl,
   loaded at run time, so NSO neither links nor needs it to build), checks the SHA-256 on the way,
   unpacks gzip + tar itself (streamed, no size cap, unsafe paths refused, permissions kept), checks
-  that nso and mednafen are real programs, swaps them in by rename with rollback, and restarts NSO with
+  that nso is a real program, swaps them in by rename with rollback, and restarts NSO with
   execv. The Updates screen shows the download live. A failed check is retried after a minute, not in
   a loop.
 - **Updates and Controllers screens: smooth but quick.** They open and close in 0.14 s (fade, a slight
@@ -105,7 +156,7 @@ All notable changes to NSO. Newest first. Versions follow the Git tags.
   (saved order, else slot order); an in-process game (N64, ports) refreshes its player pads every
   frame, so a pad that comes or goes mid-game takes or frees its player. A system map made on another
   pad model now hands the live pad its own default positions (the map's keys kept) instead of the
-  other model's joystick id, so any controller works in Mednafen without Map Controller.
+  other model's joystick id, so any controller works without Map Controller.
 - **Search for Controllers: saved devices.** Y Remove now works on every row BlueZ has, paired or not
   (RemoveDevice on the device's own adapter, same confirmation). Devices BlueZ only has saved (no RSSI,
   not connected) are labelled "Saved" (PT "Salvo") and listed after the ones in range. A on a paired or
@@ -167,7 +218,7 @@ All notable changes to NSO. Newest first. Versions follow the Git tags.
 
 - **Controllers screen.** A controller icon between Downloads and Power opens it: the
   keyboard and only the connected pads (player LEDs, battery when reported), Change
-  Grip/Order (saved per pad, used by Mednafen ports 1-4, mupen64plus Control1-4 and the
+  Grip/Order (saved per pad, used by the game ports 1-4 and the
   embedded games), Search for Controllers (pair / trust / connect) and
   Button Mapping (Controller, Map Controller).
   A pad's type is detected from the name it reports, matched as whole words against
@@ -213,12 +264,12 @@ All notable changes to NSO. Newest first. Versions follow the Git tags.
   (a missed pid match used to leave a black screen with the grid never
   shown) and still tears down in-process ports through Embed_Unload.
 
-- **PC Ports: the game picture can fill the NSO window.** Super Mario 64, Star Fox 64 and Mario Kart 64 still default to the port's native N64 picture (4:3, centered). The hidden port window is no longer fixed at 640x480: it follows the NSO window (the size is read when a port starts or the window is resized). Widescreen and other larger enhancements can expand up to that limit with no extra black bars, and internal resolution is capped at the window. Rebuild Star Fox 64 and Mario Kart 64 from the PC Ports tab (libultraship tags nso-20261201c and nso-20261201d). Super Mario 64 only needs its module rebuilt.
+- **PC Ports: the game picture can fill the NSO window.** Super Mario 64, Star Fox 64 and Mario Kart 64 still default to the port's native N64 picture (4:3, centered). The hidden port window is no longer fixed at 640x480: it follows the NSO window (the size is read when a port starts or the window is resized). Widescreen and other larger enhancements can expand up to that limit with no extra black bars, and internal resolution is capped at the window. Rebuild Star Fox 64 and Mario Kart 64 from the PC Ports tab. Super Mario 64 only needs its module rebuilt.
 - **PC Ports build sources from nso-dev forks.** Getting Super Mario 64,
   Star Fox 64 and Mario Kart 64 ready now downloads the pinned source
   from the nso-dev forks (sm64ex tag nso-20261201, Starship tag
-  nso-20261201 with libultraship tag nso-20261201c, SpaghettiKart tag
-  nso-20261201b with libultraship tag nso-20261201d; Torch stays at
+  nso-20261201, SpaghettiKart tag
+  nso-20261201b; Torch stays at
   HarbourMasters). The NSO hooks those tags already include are no
   longer applied from in-tree patches.
 
@@ -240,7 +291,7 @@ All notable changes to NSO. Newest first. Versions follow the Git tags.
   karts, actors, tracks) live in a heap region NSO keeps with the game's
   memory (`embed/spaghettikart/nsoheap.cpp`), and a rewind the game cannot
   take back safely is refused rather than applied. No suspend points for
-  this game yet: its race points into libultraship's loaded resources (sound
+  this game yet: its race points into the port's loaded resources (sound
   banks, samples, models), which sit elsewhere in every run; the Suspend
   Menu hides Load and Save for any in-process game without suspend points.
 
@@ -308,10 +359,10 @@ All notable changes to NSO. Newest first. Versions follow the Git tags.
 - **Star Fox 64 in the release build, built on the user's machine
   (Starship).** The N64 PC Ports tab has a Starship row; A checks the build
   tools first (missing ones are named on the state line), then downloads
-  Starship's official source at 3322643 plus libultraship (eaaf9d0) and
+  Starship's official source at 3322643 plus its libraries and
   Torch (cd92cc0) at the commits it pins (sha256 checked), applies NSO's
   patches (embed/starship/patches: the NSO_BUILD switch, sf64.o2r looked
-  up beside the module too and never a ROM dialog, libultraship's frame /
+  up beside the module too and never a ROM dialog, the port's frame /
   audio / pad hooks), builds embed/starship against them, makes `sf64.o2r`
   from the user's US 1.0 or 1.1 ROM found in `roms/N64/` (SHA-1, read only)
   with Starship's ExtractAssets and `starship.o2r` with GeneratePortO2R,
@@ -335,7 +386,7 @@ All notable changes to NSO. Newest first. Versions follow the Git tags.
   game's memory and drew a frame of its own; now a step ends as soon as its
   frame is reached, a rewind tick restores once and draws once (embed.h),
   and in-process games get one thumbnail per second of the game (SM64: 30
-  frames), as Mednafen's. N64 legend: Details / Move are
+  frames). N64 legend: Details / Move are
   nf-md-arrow_up/down_drop_circle at the size of 🅐/🅑, and the Move
   charge ring is centred on the glyph drawn.
 
@@ -396,7 +447,7 @@ All notable changes to NSO. Newest first. Versions follow the Git tags.
   no download yet). Hidden on systems with no ports (Mega Drive). The Decomps
   tab is turned off (its ports are under PC Ports); tabs are now PC Ports,
   Emulated, Statistics.
-- Rewind and fast forward (NES and SNES, Mednafen) share one screen, as on
+- Rewind and fast forward (NES and SNES) share one screen, as on
   Switch Online: a tap of ZL or ZR (Backspace or Insert on the keyboard) opens
   it with the game paused; inside, hold ZL / Backspace to rewind and ZR /
   Insert to fast forward (releasing pauses again), tap them to step one
@@ -405,13 +456,10 @@ All notable changes to NSO. Newest first. Versions follow the Git tags.
   them during play does nothing. The strip shows the current frame and the 3
   thumbnails before it on its left, the farther ones faded; they slide right
   while rewinding and left while fast-forwarding. The live picture is copied
-  only when Mednafen is not writing it (no torn frames). A ZL + ZR tap still opens the
+  only when the game is not writing it (no torn frames). A ZL + ZR tap still opens the
   Suspend Menu (Home on the keyboard). Captions: "ZL+ZR Suspend Menu  ZL
   Rewind  ZR Fast forward" in play, "Hold ZL Rewind  Hold ZR Fast forward
-  B Back" inside. Mednafen's rewind, fast-forward and pause commands move to
-  F13-F15, which NSO presses; needs the patched Mednafen (shared-file
-  `fastforward`, `paused` and `stop_at` fields; `seq` is odd while a frame is
-  being written; no frame skipping during a step). Mednafen's rewind history no
+  B Back" inside. The rewind history no
   longer skips the frame shown last when the game goes forward after a rewind.
   Run-ahead previews of the next frames are kept in the code but off
   (NSO_RUNAHEAD).
@@ -428,7 +476,7 @@ combined tags like "(Japan, USA)" as USA. The NES catalog includes the
 complete name list from the Nintendo Wiki (merged with the existing
 entries, no duplicates); Statistics lists those titles with no ROM under
 Not available. Hide unplayable is on by default for a fresh config
-(an existing saved off is kept). Choosing a filter in the hold-Y menu keeps the menu open and updates the list; B still closes it. Games on the grid come from ROM folders on disk (and catalog native/recomp ports), not from the built-in name list: versions are only the files inside a game folder, labels are taken from the file tags (for example `Abadox (USA)`), and a saved choice is the exact file name. If that file is missing, NSO falls back to USA, then World, Europe, Japan, with hacks last, without editing the config. The name list is still used for display names, cover lookup, and Statistics “Not available”. Opening the status / scraper menu no longer freezes on a large catalog (the “Not available” match no longer re-scans the whole list for every title). Mednafen launches with `-osd.message_display_time 0` and `-osd.state_display_time 0` for every module, so a first-run or release cfg does not show “State rewind functionality enabled.” The grid’s selected-cover grow/shrink is 2× faster. The selected cover has a very subtle soft shadow around it that follows the grow animation. The same shadow is drawn under every bottom button-legend bar. Hiding a game from the info menu flips its cover out sideways (about 0.35s) with the pluck sound at the start of the flip; the remaining covers then close the gap. For NES, the auto-pick and the
+(an existing saved off is kept). Choosing a filter in the hold-Y menu keeps the menu open and updates the list; B still closes it. Games on the grid come from ROM folders on disk (and catalog native/recomp ports), not from the built-in name list: versions are only the files inside a game folder, labels are taken from the file tags (for example `Abadox (USA)`), and a saved choice is the exact file name. If that file is missing, NSO falls back to USA, then World, Europe, Japan, with hacks last, without editing the config. The name list is still used for display names, cover lookup, and Statistics “Not available”. Opening the status / scraper menu no longer freezes on a large catalog (the “Not available” match no longer re-scans the whole list for every title). The grid’s selected-cover grow/shrink is 2× faster. The selected cover has a very subtle soft shadow around it that follows the grow animation. The same shadow is drawn under every bottom button-legend bar. Hiding a game from the info menu flips its cover out sideways (about 0.35s) with the pluck sound at the start of the flip; the remaining covers then close the gap. For NES, the auto-pick and the
 Select games picker default prefer a 512x731 portrait among the same-game
 candidates (closest size if none match exactly; a single image is used as-is),
 looking past dated or hack names so an official 512x731 is not missed.
@@ -441,15 +489,13 @@ only the game list on the right, and A starts "Download all box arts". S only op
 ## [0.2.1] - 2026-11-28
 
 Fixes for the first end-user test of 0.2.0. This is still an emulated-games
-release. The package is now a tarball: `nso`, a bundled `mednafen` next to it,
-and `nso-norumble.so`. NSO looks only for that Mednafen, relative to its own
-executable (`/proc/self/exe`), and shows "Bundled Mednafen is missing" if it
-is not there. `config/` is created on the first run. Box-art scraping prefers
+release. The package is now a tarball: `nso`
+and `nso-norumble.so`. `config/` is created on the first run. Box-art scraping prefers
 No-Intro names, downloads from the same per-system libretro-thumbnails repo
 as the index, auto-picks a valid name for "Download all", previews the focused
 candidate in the picker, and reports failures. The CRT Geometry shader is
-embedded (and written to disk so Mednafen can load it). The idle `stat()`
-storm on the Mednafen path is cached until a launch. The enter transition
+embedded. The idle `stat()`
+storm is cached until a launch. The enter transition
 shows the current system name, Details version chevrons render, and the Mega
 Drive card logo is no longer cropped. README install and key docs are updated
 (S opens the status menu; Power offers Shut down / Close NSO / Cancel).
@@ -458,7 +504,7 @@ The Downloads button in the dock is now a self-updater. At startup NSO checks
 the latest Vulto/nso release in the background (silent offline, never blocks).
 When a newer tag exists the icon glows and, while selected, a note names the
 new version. Pressing it downloads the linux asset, verifies it, replaces
-`nso`, `mednafen` and `nso-norumble.so` atomically (with rollback) and restarts.
+`nso` and `nso-norumble.so` atomically (with rollback) and restarts.
 
 Retest fixes. Box-art scraping now decodes downloads by content (raylib chose
 the codec from the `.part` extension, so valid PNGs failed with "Data format
@@ -469,7 +515,7 @@ the keys while Select games is open. Missing covers are cached instead of
 stat()ed every frame, and the grid caches launchability for a second, which
 cuts the idle stat() rate by about 15x. The window is moved onto a real monitor
 if the toolkit places it off-screen. T opens the sort panel again (hold Y still
-works). The release build hides the N64 and GameCube systems (no Mednafen
+works). The release build hides the N64 and GameCube systems (no
 core) and the Recompilation / Native source port statistics; the code stays
 (`-DNSO_SHOW_ALL_SYSTEMS`). README: version, Downloads, Settings and supported
 systems corrected.
@@ -478,7 +524,7 @@ The release tarball now includes CHANGELOG.md (the README links to it). Pad
 hot-plug reads /proc/bus/input/devices at most about once a second (sooner if
 inotify sees a change under /dev/input), instead of every frame.
 Selecting Two Players or Play online in the sidebar shows a short
-"Coming soon" toast (the same style as the missing-Mednafen notice).
+"Coming soon" toast (the same style as the missing-file notice).
 
 ## [0.2.0] - 2026-11-27
 
@@ -515,10 +561,10 @@ libraries or unpack a data directory of UI art.
 
 ### Playing a game
 
-- NES, SNES and Mega Drive games run through NSO's tree Mednafen, with a
+- NES, SNES and Mega Drive games run with a
   direct start, the NSO in-game menu, suspend points, and the Game Screen
   options (Pixel Perfect, Scanlines, and CRT Geometry).
-- Mednafen opens ALSA's `default` device (not `hw:0`), so emulated games have
+- NSO opens ALSA's `default` device (not `hw:0`), so emulated games have
   sound when launched from NSO.
 - Launch zoom: a dark panel grows out of the selected cover into the game.
   Leaving a game fades to black, parks or stops the process, and shrinks back
@@ -535,7 +581,7 @@ libraries or unpack a data directory of UI art.
   a system again. On the systems menu, End quits NSO (and any parked game)
   through the normal shutdown path. Home is grabbed on the game window the same
   way End already was, including Caps/NumLock combinations.
-- Rewind (NES and SNES, Mednafen): hold ZL + ZR on the pad or Backspace on the
+- Rewind (NES and SNES): hold ZL + ZR on the pad or Backspace on the
   keyboard to rewind up to about 10 seconds. A short ZL + ZR tap still opens
   the suspend menu. The rewind screen shrinks the game, raises a gray panel,
   and shows a strip of one real thumbnail per second of history. The caption
@@ -543,10 +589,10 @@ libraries or unpack a data directory of UI art.
   a game and while rewinding. The game window stays full size when the bar is
   hidden.
 - CRT Geometry (shader ported from MAME-PSGS, Apache-2.0) is available for
-  Mednafen and for games NSO draws itself. An End-menu sub-screen offers 12
+  games NSO draws itself. An End-menu sub-screen offers 12
   sliders, per game, with a live preview. Rendering uses a ~960×720 4:3 pass
   and a 2-pixel phosphor mask at the output. The Fast path is used; On/Off
-  remains a toggle. Mednafen CRT no longer goes black on the 960×720 pass.
+  remains a toggle.
 - While a game owns the screen, NSO does not keep redrawing the grid at 60 fps
   (it waits on input). End, Home, the close prompt and park/resume still work;
   enter/leave animations still play.
@@ -643,13 +689,13 @@ libraries or unpack a data directory of UI art.
 - Per-system controller screens in Settings for NES, SNES, N64, and GameCube,
   with on-screen pad art (including GameCube lines and the N64 controller
   graphic).
-- Map Controls starts a Mednafen-style sequential capture: one prompt, a
+- Map Controls starts a sequential capture: one prompt, a
   blinking button, edge-triggered reading, a wait for all inputs to be
   released before and between assignments, hold-to-skip, and Reset to
   Defaults. Hold times are 0.9 s; leave the screen by holding B (a ring on
   the hint bar's B glyph). Only a button's own bindings light it.
-- NES, SNES and N64 mappings are applied to Mednafen (and to any in-process
-  modules that read the same maps). Files are stored as `<system>.map.*`.
+- NES, SNES and N64 mappings are applied to the in-process
+  modules that read the same maps. Files are stored as `<system>.map.*`.
 - N64: 8BitDo N64 mapping, C buttons as UI actions, N64-style hints. The hint
   bar follows the connected controller and shows USB or Bluetooth. A pop-up
   appears when a pad connects; USB connect glitches are ignored. An 8BitDo

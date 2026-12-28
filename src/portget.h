@@ -165,6 +165,98 @@ const PortAsset port_assets[] = {
     { "systems/nes/games/castlevania3", "castlevania3", "systems/nes/games/castlevania3", "libcv3mod.so",
       "systems/nes/roms", 393232,
       "f91281d5d9cc26bcf6fb4de2f5be086bc633d49b", 1, "systems/nes/games/castlevania3/saves", "systems/nes/repos/castlevania3" },
+    /* Chip 'n Dale: Rescue Rangers builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/chipndale", "chipndale", "systems/nes/games/chipndale", "libchipndalemod.so",
+      "systems/nes/roms", 262160,
+      "39a5fdb7efd4425a8769fd3073b00dd85f6cd574", 1, "systems/nes/games/chipndale/saves", "systems/nes/repos/chipndale" },
+    /* Darkwing Duck builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/darkwing", "darkwing", "systems/nes/games/darkwing", "libdarkwingmod.so",
+      "systems/nes/roms", 262160,
+      "7188d8ce3d8d2a0dcd7b10fbc23a6f84fa9c4161", 1, "systems/nes/games/darkwing/saves", "systems/nes/repos/darkwing" },
+    /* Double Dragon builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/doubledragon", "doubledragon", "systems/nes/games/doubledragon", "libdoubledragonmod.so",
+      "systems/nes/roms", 262160,
+      "a242e4d087babcd929e317f2b7c27ce7f75eb68f", 1, "systems/nes/games/doubledragon/saves", "systems/nes/repos/doubledragon" },
+    /* Double Dragon II builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/doubledragon2", "doubledragon2", "systems/nes/games/doubledragon2", "libdoubledragon2mod.so",
+      "systems/nes/roms", 262160,
+      "e4fbbe69b3b539b198ae0e037fdc2558074a283f", 1, "systems/nes/games/doubledragon2/saves", "systems/nes/repos/doubledragon2" },
+    /* Double Dragon III builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/doubledragon3", "doubledragon3", "systems/nes/games/doubledragon3", "libdoubledragon3mod.so",
+      "systems/nes/roms", 262160,
+      "18ecc9cad3b1c36653867ea02a8465f2046aa459", 1, "systems/nes/games/doubledragon3/saves", "systems/nes/repos/doubledragon3" },
+    /* Pac-Man builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/pacman", "pacman", "systems/nes/games/pacman", "libpacmanmod.so",
+      "systems/nes/roms", 40976,
+      "727176933c25de055e7daa92e8b943f67cae4d9b", 1, "systems/nes/games/pacman/saves", "systems/nes/repos/pacman" },
+    /* Ms. Pac-Man builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/mspacman", "mspacman", "systems/nes/games/mspacman", "libmspacmanmod.so",
+      "systems/nes/roms", 57360,
+      "bd16dea7eb7c1bf3fa7e63d977ccc9e29dab3174", 1, "systems/nes/games/mspacman/saves", "systems/nes/repos/mspacman" },
+    /* Duck Hunt builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/duckhunt", "duckhunt", "systems/nes/games/duckhunt", "libduckhuntmod.so",
+      "systems/nes/roms", 40976,
+      "8e18068823635a115e2fc0925ff3bda209ec6a42", 1, "systems/nes/games/duckhunt/saves", "systems/nes/repos/duckhunt" },
+    /* Excitebike builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/excitebike", "excitebike", "systems/nes/games/excitebike", "libexcitebikemod.so",
+      "systems/nes/roms", 24592,
+      "2e9897846e54a4a9865e87de7517c6710bdec255", 1, "systems/nes/games/excitebike/saves", "systems/nes/repos/excitebike" },
+    /* Dr. Mario builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/dr_mario", "dr_mario", "systems/nes/games/dr_mario", "libdr_mariomod.so",
+      "systems/nes/roms", 65552,
+      "cbed8bb73ccc3224f87d787e065b61ecf94e2c0c", 1, "systems/nes/games/dr_mario/saves", "systems/nes/repos/dr_mario" },
+    /* Top Gun builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/top_gun", "top_gun", "systems/nes/games/top_gun", "libtop_gunmod.so",
+      "systems/nes/roms", 131088,
+      "d144a1e16646cc52f0d5ca06dded7ef385cd1ac2", 1, "systems/nes/games/top_gun/saves", "systems/nes/repos/top_gun" },
+    /* Ghosts'n Goblins builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/ghosts_n_goblins", "ghosts_n_goblins", "systems/nes/games/ghosts_n_goblins", "libghosts_n_goblinsmod.so",
+      "systems/nes/roms", 131088,
+      "1e7e0147dd9275737ca2143de2047cbc9bb12698", 1, "systems/nes/games/ghosts_n_goblins/saves", "systems/nes/repos/ghosts_n_goblins" },
+    /* Mega Man 3 builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/megaman3", "megaman3", "systems/nes/games/megaman3", "libmegaman3mod.so",
+      "systems/nes/roms", 393232,
+      "53197445e137e47a73fd4876b87e288ed0fed5c6", 1, "systems/nes/games/megaman3/saves", "systems/nes/repos/megaman3" },
+    /* The Legend of Kage builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/kage", "kage", "systems/nes/games/kage", "libkagemod.so",
+      "systems/nes/roms", 65552,
+      "111854f03bdee7185a4b2c95749edcaf53b13417", 1, "systems/nes/games/kage/saves", "systems/nes/repos/kage" },
+    /* Duck Tales builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/ducktales", "ducktales", "systems/nes/games/ducktales", "libducktalesmod.so",
+      "systems/nes/roms", 131088,
+      "f83191749d019d75eb5ff95d247ef25882c2571a", 1, "systems/nes/games/ducktales/saves", "systems/nes/repos/ducktales" },
+    /* Duck Tales 2 builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/ducktales2", "ducktales2", "systems/nes/games/ducktales2", "libducktales2mod.so",
+      "systems/nes/roms", 131088,
+      "e3d1720dd11456633299f08ea85e9e003b600c95", 1, "systems/nes/games/ducktales2/saves", "systems/nes/repos/ducktales2" },
+    /* Metroid builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/metroid", "metroid", "systems/nes/games/metroid", "libmetroidmod.so",
+      "systems/nes/roms", 131088,
+      "ecf39ec5a33e6a6f832f03e8ffc61c5d53f4f90b", 1, "systems/nes/games/metroid/saves", "systems/nes/repos/metroid" },
+    /* Teenage Mutant Ninja Turtles 2 builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/tmnt2", "tmnt2", "systems/nes/games/tmnt2", "libtmnt2mod.so",
+      "systems/nes/roms", 524304,
+      "40ff068d2a7be1202d843c2a9dc1220f087a094a", 1, "systems/nes/games/tmnt2/saves", "systems/nes/repos/tmnt2" },
+    /* The Legend of Zelda builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/zelda", "zelda", "systems/nes/games/zelda", "libzeldamod.so",
+      "systems/nes/roms", 131088,
+      "3701381a82fc7d52b2dd3e8892047b30a114ab43", 1, "systems/nes/games/zelda/saves", "systems/nes/repos/zelda" },
+    /* Mr. Gimmick builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/gimmick", "gimmick", "systems/nes/games/gimmick", "libgimmickmod.so",
+      "systems/nes/roms", 393232,
+      "7371801fd9dd3888cfea99faa0920aa9863998df", 1, "systems/nes/games/gimmick/saves", "systems/nes/repos/gimmick" },
+    /* Tetris builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/tetris", "tetris", "systems/nes/games/tetris", "libtetrismod.so",
+      "systems/nes/roms", 49168,
+      "34113a102ccfff6a859f8ebb66c24260d43ec7ab", 1, "systems/nes/games/tetris/saves", "systems/nes/repos/tetris" },
+    /* Donkey Kong Classics builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/dkclassics", "dkclassics", "systems/nes/games/dkclassics", "libdkclassicsmod.so",
+      "systems/nes/roms", 65552,
+      "c44b17be729ab8dbfa534d92d931503bb42e56d4", 1, "systems/nes/games/dkclassics/saves", "systems/nes/repos/dkclassics" },
+    /* Road Fighter builds from its checkout with the user's verified ROM embedded. */
+    { "systems/nes/games/roadfighter", "roadfighter", "systems/nes/games/roadfighter", "libroadfightermod.so",
+      "systems/nes/roms", 65552,
+      "69801efc68fd440667dbc8c94f118811dff5e235", 1, "systems/nes/games/roadfighter/saves", "systems/nes/repos/roadfighter" },
 };
 const int port_asset_count = (int)(sizeof(port_assets) / sizeof(port_assets[0]));
 

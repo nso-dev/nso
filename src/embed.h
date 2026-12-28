@@ -33,7 +33,7 @@ enum { EMBED_SCREEN_43 = 0, EMBED_SCREEN_PIXEL = 1, EMBED_SCREEN_CRT = 2 };
 /* crtgeom: shaders/crtgeom.glsl; scale: NES Integer Scaling, 0 = off (pixel decides), 1 = Original, 2 = 2x, 4 = 4x */
 typedef struct { bool pixel; bool scanlines; bool fill43; bool crtgeom; int scale; } EmbedScreen;
 enum { EMBED_MENU_CONTINUE = 0, EMBED_MENU_LOAD, EMBED_MENU_SAVE, EMBED_MENU_RESTART, EMBED_MENU_CRT,
-       EMBED_MENU_PORTSET, EMBED_MENU_PAD, EMBED_MENU_LIMITS, EMBED_MENU_QUIT, EMBED_MENU_CLOSE, EMBED_MENU_COUNT };
+       EMBED_MENU_PORTSET, EMBED_MENU_PAD, EMBED_MENU_QUIT, EMBED_MENU_CLOSE, EMBED_MENU_COUNT };
 /* Embed_Draw texts: the items, then the slot label ("%d"), empty slot, date (strftime), loading, and the
  * CRT Effect sub-screen's twelve slider labels (crtparams.h order), its reset row, and the switch's On / Off
  * values and "next launch" note. */
@@ -93,11 +93,11 @@ static inline Rectangle Embed_DestRectScale(int scale, float sw, float sh, int f
     return (Rectangle){ floorf((sw - w) * 0.5f), floorf((sh - h) * 0.5f), w, h };
 }
 
-/* Mednafen's scanlines (src/drivers/opengl.cpp, OpenGL_Blitter): a texture of alternating rows, the odd
+/* Scanlines: a texture of alternating rows, the odd
  * ones at alpha 255 - 255 * strength / 100, stretched over the picture (srcH rows -> 2 * srcH texture rows,
  * nearest) and multiplied in. Dest row y (0 = the picture's top row) is dark when the texture row its
  * centre samples is odd; no lines unless the picture is taller than its source. Strength: the
- * -<system>.scanlines NSO ran Mednafen with. */
+ * -<system>.scanlines setting. */
 #define EMBED_SCANLINES 90
 static inline bool Embed_ScanlineDark(int y, int srcH, int destH)
 {
@@ -105,7 +105,7 @@ static inline bool Embed_ScanlineDark(int y, int srcH, int destH)
     return ((long long)(2 * y + 1) * srcH / destH) & 1;
 }
 
-/* The black overlay alpha that multiplies a dark row by Mednafen's 255 - 255 * strength / 100 (of 255). */
+/* The black overlay alpha that multiplies a dark row by 255 - 255 * strength / 100 (of 255). */
 static inline unsigned char Embed_ScanlineAlpha(void) { return (unsigned char)(0xFF * EMBED_SCANLINES / 100); }
 
 /* The scanlines over a picture at dst (whole pixels) with srcH source rows: each run of dark rows is one
@@ -147,7 +147,7 @@ static inline NsomodFrame Embed_CallFrameApi(const NsomodApi *api, const NsomodI
  * never the frame's pixel count, so more internal resolution can't shrink the picture:
  *  - aspect of the window: fills it edge to edge, no bars;
  *  - aspect of the native frame: the largest whole-number multiple of nw x nh that fits (sharp,
- *    Mednafen style; below 1x it scales down to fit);
+ *    square pixels; below 1x it scales down to fit);
  *  - another aspect narrower than the window: full height, bars at the sides;
  *  - wider than the window (not offered): full width.
  * Centred, whole pixels. */
@@ -200,26 +200,6 @@ static inline const char *Embed_DataSource(const char *cfgValue, const char *dat
     if (cfgValue && cfgValue[0]) return cfgValue;
     if (dataDefault && dataDefault[0]) return dataDefault;
     return NULL;
-}
-
-/* LUS-based ports (libultraship's Fast3dGui) ask the host for the size they may render at through
- * NsoLusEmbedHost(&w, &h); a module may also carry that function itself, else NSO answers (the
- * implementation part below, exported to modules by nobuild.c (write_dynlist)). The answer is the
- * module's own NsoLusHostSize (the picture's size inside the window) when it has one, else the NSO
- * window; false when there is neither (not embedded). */
-typedef void (*nsolus_host_size_fn)(unsigned int *width, unsigned int *height);
-static inline bool Embed_LusHostSize(nsolus_host_size_fn moduleSize, int hostW, int hostH, int *w, int *h)
-{
-    unsigned int mw = 0, mh = 0;
-    if (moduleSize) moduleSize(&mw, &mh);
-    if (mw == 0 || mh == 0) {
-        if (hostW < 1 || hostH < 1) return false;
-        mw = (unsigned int)hostW;
-        mh = (unsigned int)hostH;
-    }
-    if (w) *w = (int)mw;
-    if (h) *h = (int)mh;
-    return true;
 }
 
 /* Live dest: PC ports that follow the host window use Embed_DestRectWindow;
@@ -368,17 +348,13 @@ float Embed_MenuOpacity(void);
 bool Embed_CrtOpen(void);
 /* The per-port settings sub-screen (below CRT Effect; same legend). */
 bool Embed_PortSetOpen(void);
-/* The Suspend Menu's Controller item (NES games with their own map: Mednafen, SMBR). main.c opens padui.h's
+/* The Suspend Menu's Controller item (NES games with their own map). main.c opens padui.h's
  * screen while Embed_PadOpen and calls Embed_PadDone when it closes (back to the Suspend Menu). */
 void Embed_SetPadItem(bool on);
 bool Embed_PadOpen(void);
 void Embed_PadDone(void);
 /* The port-settings menu row's StrId ("Starship settings", "SpaghettiKart settings"). */
 int Embed_PortsetTitle(void);
-/* NES "No Hardware Limits" (sdk/nsomod.h nsomod_no_limits), after Embed_Start: the game's own on / off at key in
- * the config file cfgPath (unset: sysOn, the system's toggle) goes to the module, and the Suspend Menu gets its
- * switch. A module without the export: nothing. */
-void Embed_SetNoLimits(const char *cfgPath, const char *key, bool sysOn);
 void Embed_Stop(void);
 /* Full teardown: Embed_Stop plus discarding a keep_loaded module (switch game / quit NSO). */
 void Embed_Unload(void);
@@ -524,7 +500,6 @@ void Embed_SetPadItem(bool on) { (void)on; }
 bool Embed_PadOpen(void) { return false; }
 void Embed_PadDone(void) {}
 int Embed_PortsetTitle(void) { return S_EMB_PORTSET; }
-void Embed_SetNoLimits(const char *cfgPath, const char *key, bool sysOn) { (void)cfgPath; (void)key; (void)sysOn; }
 void Embed_Stop(void) {}
 void Embed_Unload(void) {}
 bool Embed_IsActive(void) { return false; }
@@ -597,10 +572,6 @@ static struct {
     bool moduleInitialized;
     const NsomodApi *api;
     nsomod_rumble_fn rumble;               /* optional (nsomod.h) */
-    nsomod_no_limits_fn noLimitsFn;        /* optional: the NES ports' "No Hardware Limits" */
-    signed char noLimitsGame;              /* the game's own switch: -1 unset (the system's), 0 off, 1 on */
-    bool noLimitsSys;
-    char noLimitsCfg[2112], noLimitsKey[160];
     const NsomodSnapshot *snap;            /* optional: the rewind history below (rewind.h local mode) */
     uint8_t *ring;                         /* EMBED_RW_FRAMES snapshots, by frame number */
     uint32_t rwFrame;                      /* the frame on display, as rewind.h counts it */
@@ -627,7 +598,6 @@ static struct {
     nsomod_skip_interp_fn skipInterp;
     nsomod_host_size_fn hostSize;          /* optional: PC ports that follow the NSO window */
     int hostW, hostH;                      /* cached NSO window; set at start and on resize */
-    nsolus_host_size_fn lusHostSize;       /* optional: the module's NsoLusHostSize (NsoLusEmbedHost's answer) */
     int nativeW, nativeH;                  /* the module's declared (native) frame size */
     int aspX, aspY;                        /* display aspect of the last frame (0 = its width:height) */
     bool fillWindow;                       /* dest touches the NSO window, keeping aspect */
@@ -682,18 +652,21 @@ static char embedRetainedPath[2048];
 static bool Embed_BeginLoad(const char *path);
 static void Embed_SetMenu(bool open);
 
-/* Rewind history (rewind.h local mode): the snapshot taken before each frame, 600 frames as Mednafen's
- * -srwframes 600; only for a module exporting nsomod_snapshot. */
+/* Rewind history (rewind.h local mode): the snapshot taken before each frame, 600 frames (or 30 tap
+ * snapshots in tap mode); only for a module exporting nsomod_snapshot. */
 #define EMBED_RW_FRAMES 600
-#define EMBED_FF_SPEED 4   /* Mednafen's default fast-forward speed */
+#define EMBED_RW_SNAPS 30   /* 30 s back, one per thumbnail */
+#define EMBED_FF_SPEED 4   /* default fast-forward speed */
+static bool embedRewindTap = false;
 static void Embed_SnapBind(void)
 {
     nsomod_snapshot_fn get = embed.so ? (nsomod_snapshot_fn)dlsym(embed.so, NSOMOD_SNAPSHOT_ENTRY) : NULL;
     const NsomodSnapshot *sn = get ? get() : NULL;
-    if (sn && (!sn->save || !sn->load || sn->size == 0 || sn->size > (1u << 20))) sn = NULL;
+    if (sn && (!sn->save || !sn->load || sn->size == 0 || sn->size > (2u << 20))) sn = NULL;
     if (sn && (!embed.snap || embed.snap->size != sn->size)) {
         free(embed.ring);
-        embed.ring = malloc(sn->size * EMBED_RW_FRAMES);
+        size_t slots = embedRewindTap ? EMBED_RW_SNAPS : EMBED_RW_FRAMES;
+        embed.ring = malloc(sn->size * slots);
         if (!embed.ring) sn = NULL;
     }
     if (!sn) { free(embed.ring); embed.ring = NULL; }
@@ -710,8 +683,6 @@ static int embedVsyncFast = 0;
  * SpaghettiKart ~4 ms of a 16.7 ms frame), at the rewind thumbnails' frames, the last EMBED_RW_SNAPS kept; the
  * rewind screen goes to the chosen one in one step (rewind.h Rewind_SetTap). Each snapshot is taken whole, in one
  * frame. Snapshot k is the state before game frame k * stride; slot (k % EMBED_RW_SNAPS). */
-#define EMBED_RW_SNAPS 30   /* 30 s back, one per thumbnail */
-static bool embedRewindTap = false;
 void Embed_SetRewindTap(bool on) { embedRewindTap = on; }
 static uint32_t embedSnapFrame[EMBED_RW_SNAPS];   /* the frame each slot holds, 0 = empty */
 static double embedSnapDt[EMBED_RW_SNAPS];
@@ -870,7 +841,6 @@ static void Embed_BindPort(void)
     embed.willLogic = embed.so ? (nsomod_will_logic_fn)dlsym(embed.so, NSOMOD_WILL_LOGIC_ENTRY) : NULL;
     embed.skipInterp = embed.so ? (nsomod_skip_interp_fn)dlsym(embed.so, NSOMOD_SKIP_INTERP_ENTRY) : NULL;
     embed.hostSize = embed.so ? (nsomod_host_size_fn)dlsym(embed.so, NSOMOD_HOST_SIZE_ENTRY) : NULL;
-    embed.lusHostSize = embed.so ? (nsolus_host_size_fn)dlsym(embed.so, "NsoLusHostSize") : NULL;
     embed.fillWindow = (embed.hostSize != NULL);
     embed.frameTexture = embed.so ? (nsomod_frame_texture_fn)dlsym(embed.so, NSOMOD_FRAME_TEXTURE_ENTRY) : NULL;
     embed.setTarget = embed.so ? (nsomod_set_target_fn)dlsym(embed.so, NSOMOD_SET_TARGET_ENTRY) : NULL;
@@ -879,7 +849,6 @@ static void Embed_BindPort(void)
     embed.frameDt = embed.so ? (nsomod_frame_dt_fn)dlsym(embed.so, NSOMOD_FRAME_DT_ENTRY) : NULL;
     embed.raylibVersion = embed.so ? (nsomod_raylib_version_fn)dlsym(embed.so, NSOMOD_RAYLIB_VERSION_ENTRY) : NULL;
     embed.gameFps = embed.so ? (nsomod_game_fps_fn)dlsym(embed.so, NSOMOD_GAME_FPS_ENTRY) : NULL;
-    embed.noLimitsFn = embed.so ? (nsomod_no_limits_fn)dlsym(embed.so, NSOMOD_NO_LIMITS_ENTRY) : NULL;
     Portset_SetGameFps(embed.gameFps != NULL);   /* the HUD toggle is only offered when this exists */
     /* a GPU-drawn port is placed by the window rules too (docs/PORT_CONTRACT.md 3) */
     embed.fillWindow = (embed.hostSize != NULL || embed.frameTexture != NULL);
@@ -976,7 +945,7 @@ Rectangle Embed_Dest(EmbedScreen screen, float sw, float sh, int fw, int fh)
     if (screen.scale > 0 && embed.nativeW > 0 && embed.nativeH > 0)   /* SMBR: whole multiples of its native frame */
         return Embed_DestRectScale(screen.scale, sw, sh, embed.nativeW, embed.nativeH);
     if (embed.fillWindow && Embed_NativePicture(fw, fh) && !Embed_UseCrt(screen) && sw >= fw && sh >= fh)
-        return Embed_DestRectFit(true, sw, sh, fw, fh);   /* Mednafen's integer scale: square pixels, centred */
+        return Embed_DestRectFit(true, sw, sh, fw, fh);   /* integer scale: square pixels, centred */
     if (embed.fillWindow)
         return Embed_DestRectWindow(sw, sh, fw, fh, embed.nativeW, embed.nativeH, embed.aspX, embed.aspY);
     return Embed_DestForScreen(screen, sw, sh, fw, fh);
@@ -1180,14 +1149,6 @@ void Embed_Unload(void)
 
 bool Embed_IsActive(void) { return embed.active; }
 
-/* Host symbol of LUS-based module games (libultraship src/fast/Fast3dGui.cpp calls it every frame):
- * the largest size the game may render at in NSO's window. Exported with the raylib API
- * (nobuild.c (write_dynlist), tools/host-exports.txt), so a module that leaves it undefined still
- * loads. A module built with its own copy (-Bsymbolic) keeps using that one. */
-__attribute__((visibility("default"), used)) bool NsoLusEmbedHost(int *w, int *h)
-{
-    return Embed_LusHostSize(embed.lusHostSize, embed.hostW, embed.hostH, w, h);
-}
 bool Embed_IsLeaving(void) { return embed.active && (embed.quitting || embed.closing); }
 bool Embed_IsClosing(void) { return embed.active && embed.closing; }
 bool Embed_NeedsFastExit(void) { return embedPersistentSeen; }
@@ -1410,21 +1371,6 @@ static void Embed_PumpAudio(void)
 
 /* Reset Game: a fresh copy of the module, so no static of the port survives
  * (smw cannot reset itself without a ROM). */
-static bool Embed_NoLimitsOn(void) { return CrtEffect_Resolve(embed.noLimitsGame, embed.noLimitsSys); }
-static void Embed_SendNoLimits(void)
-{
-    if (embed.noLimitsFn && embed.noLimitsKey[0]) embed.noLimitsFn(Embed_NoLimitsOn());
-}
-
-void Embed_SetNoLimits(const char *cfgPath, const char *key, bool sysOn)
-{
-    snprintf(embed.noLimitsCfg, sizeof(embed.noLimitsCfg), "%s", cfgPath ? cfgPath : "");
-    snprintf(embed.noLimitsKey, sizeof(embed.noLimitsKey), "%s", key ? key : "");
-    embed.noLimitsSys = sysOn;
-    embed.noLimitsGame = (signed char)CrtEffect_Load(embed.noLimitsCfg, embed.noLimitsKey);
-    Embed_SendNoLimits();
-}
-
 static bool Embed_Reload(void)
 {
     if (!embed.so || !embed.api || !embed.moduleInitialized) return false;
@@ -1436,7 +1382,6 @@ static bool Embed_Reload(void)
         if (!embed.api->init(&embed.cfg)) return false;
         embed.moduleInitialized = true;
         Embed_PortsetSyncWideNow();   /* the port's widescreen switch follows its aspect setting */
-        Embed_SendNoLimits();
         embed.pendN = 0;
         embed.last = NULL;
         Embed_RewindClear();
@@ -1475,7 +1420,6 @@ static bool Embed_Reload(void)
     if (!api->init(&embed.cfg)) return false;
     embed.moduleInitialized = true;
     Embed_PortsetSyncWideNow();   /* the port's widescreen switch follows its aspect setting */
-    Embed_SendNoLimits();
     embed.pendN = 0;
     embed.last = NULL;   /* the old copy's buffer */
     Embed_RewindClear();
@@ -2136,7 +2080,6 @@ static bool Embed_MenuItemAvailable(int item)
     if (item == EMBED_MENU_CRT) return crtSession.active;   /* the game can run CRT Effect (on or off: the switch is inside) */
     if (item == EMBED_MENU_PORTSET) return embed.cvar && Portset_TableForPath(embed.data);
     if (item == EMBED_MENU_PAD) return embed.padItem;
-    if (item == EMBED_MENU_LIMITS) return embed.noLimitsFn && embed.noLimitsKey[0];
     if (item != EMBED_MENU_LOAD && item != EMBED_MENU_SAVE) return true;
     if (!embed.external) return embed.stateDir[0] != 0;   /* no suspend points (no state_save): no Load / Save */
     return embed.externalSlots;
@@ -2195,8 +2138,7 @@ static void Embed_SlotsInput(bool gp)
 }
 
 /* ---- CRT Effect sub-screen: the game's On / Off switch, then the sliders and a reset row. Back / End commit:
- * the switch and steps are saved per game and (Mednafen) written to the run file the emulator re-reads when it
- * resumes. ---- */
+ * the switch and steps are saved per game. ---- */
 /* rows: the switch (only when the game has the per-game switch), the sliders, reset */
 static int Embed_CrtSlider0(void) { return crtSession.perGame ? 1 : 0; }
 static int Embed_CrtRows(void) { return CRTP_COUNT + 1 + Embed_CrtSlider0(); }
@@ -2701,12 +2643,6 @@ static bool Embed_MenuInput(float dt, bool gp, bool toggle)
     } else if (embed.menuSel == EMBED_MENU_PAD && (ok || right)) {
         embed.padOpen = true;
         Sfx_Play(SFX_MENU_ENTER);
-    } else if (embed.menuSel == EMBED_MENU_LIMITS && ok) {   /* the game's own switch, saved and live at once */
-        embed.noLimitsGame = Embed_NoLimitsOn() ? 0 : 1;
-        if (!CrtEffect_Save(embed.noLimitsCfg, embed.noLimitsKey, embed.noLimitsGame))
-            fprintf(stderr, "NSO: cannot save %s\n", embed.noLimitsKey);
-        Embed_SendNoLimits();
-        Sfx_Play(SFX_CLICK);
     } else if (slots && Embed_MenuItemAvailable(embed.menuSel) && (ok || right)) {
         if (embed.stateDir[0]) { embed.slotsFocus = true; embed.slotSel = 0; Sfx_Play(SFX_MENU_ENTER); }
     } else if (ok) {
@@ -2918,7 +2854,6 @@ static void Embed_DrawSlots(Font font, const char *const text[EMBED_TXT_COUNT], 
  * CRT Effect, they have no Scanlines toggle). The plain overlay lines are replaced by it. */
 static bool Embed_UseCrt(EmbedScreen sc)
 {
-    /* a hosted Mednafen game's picture already comes out of Mednafen's own CRT shader */
     return sc.crtgeom && CrtGeom_Ready() && (!embed.external || crtSession.rawFrames);
 }
 static bool Embed_CrtScan(EmbedScreen sc) { return sc.scanlines; }
@@ -2927,7 +2862,7 @@ static void DrawTexturePro_OrCrt(bool crt, EmbedScreen sc, Rectangle dst)
 {
     Rectangle src = Embed_TexSrc();
     if (crt) CrtGeom_Draw(embed.tex, src, dst, Embed_CrtScan(sc), WHITE);
-    else if (Embed_NativePicture(embed.tex.width, embed.tex.height)) {   /* no filtering (Mednafen videoip 0) */
+    else if (Embed_NativePicture(embed.tex.width, embed.tex.height)) {   /* no filtering */
         SetTextureFilter(embed.tex, TEXTURE_FILTER_POINT);
         DrawTexturePro(embed.tex, src, dst, (Vector2){ 0 }, 0.0f, WHITE);
         rlDrawRenderBatchActive();   /* drawn now, while the filter is still point */
@@ -2963,7 +2898,7 @@ static void Embed_DrawCrt(Font font, EmbedScreen screen, const char *const text[
             const char *value = text[editOn ? EMBED_TXT_CRT_ON : EMBED_TXT_CRT_OFF];
             Vector2 vm = MeasureTextEx(font, value, fs, 0.0f);
             DrawTextEx(font, value, (Vector2){ x0, roundf(cy - vm.y * 0.5f) }, fs, 0.0f, Fade(ink, a));
-            if (editOn != crtSession.shown && !crtSession.live) {   /* Mednafen / hooked ports: the next launch */
+            if (editOn != crtSession.shown && !crtSession.live) {   /* applied on the next launch */
                 const char *note = text[EMBED_TXT_CRT_NEXT];
                 Vector2 nm = MeasureTextEx(font, note, fs * 0.7f, 0.0f);
                 DrawTextEx(font, note, (Vector2){ x0 + vm.x + roundf(24.0f * k), roundf(cy - nm.y * 0.5f) }, fs * 0.7f, 0.0f,
@@ -3117,7 +3052,7 @@ void Embed_Draw(Font font, EmbedScreen screen, const char *const text[EMBED_TXT_
     Rectangle dst = Embed_Dest(screen, sw, sh, embed.fbw, embed.fbh);
     bool crt = Embed_UseCrt(screen);
     DrawTexturePro_OrCrt(crt, screen, dst);
-    if (screen.scanlines && !crt) Embed_DrawScanlines(dst, embed.fbh, 1.0f - a);   /* Mednafen's */
+    if (screen.scanlines && !crt) Embed_DrawScanlines(dst, embed.fbh, 1.0f - a);
     if (!embed.loadThreadStarted) Embed_DrawGameFps(font, dst);   /* on top of the picture, under the menu */
     if (embed.blackT > 0.0f) DrawRectangle(0, 0, (int)sw, (int)sh, Fade(BLACK, Embed_LoadBlack(embed.blackT)));
     if (embed.loadThreadStarted) {
@@ -3174,8 +3109,7 @@ void Embed_Draw(Font font, EmbedScreen screen, const char *const text[EMBED_TXT_
             DrawRectangleRec((Rectangle){ bx, cy - roundf(36.0f * k), divX - bx, roundf(72.0f * k) },
                              Fade(dimSel ? (Color){ 192, 191, 200, 255 } : panel, aMain));
         }
-        const char *label = i != EMBED_MENU_LIMITS ? text[i]   /* the switch shows its state */
-            : TextFormat("%s: %s", text[i], text[Embed_NoLimitsOn() ? EMBED_TXT_CRT_ON : EMBED_TXT_CRT_OFF]);
+        const char *label = text[i];
         Vector2 m = MeasureTextEx(font, label, fs, 0.0f);
         DrawTextEx(font, label, (Vector2){ roundf(889.0f * k) + ox - m.x, roundf(cy - m.y * 0.5f) },
                    fs, 0.0f, Fade(!sel ? WHITE : dimSel ? BLACK : selInk, aMain));

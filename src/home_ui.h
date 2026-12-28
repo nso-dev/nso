@@ -282,7 +282,6 @@ static void Home_GoToMainMenu(void)
     MenuArts_Reload();
     if (frontendArtsParked) {
         frontendArtsParked = false;
-        frontendKeepCover = -1;
     }
     CoverLoader_Stop();
     UnloadAllBoxarts();

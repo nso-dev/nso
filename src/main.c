@@ -135,6 +135,9 @@ static void Album_Input(bool up, bool down, bool left, bool right, bool ok, bool
 static void Album_CaptureInput(void);
 static void Album_CaptureFrame(void);
 static int HomeCount(void);
+static void Systems_Discover(void);
+const char *GetBaseDirectory(void);
+static void PlatformArts_Load(void);
 static void Ctl_Draw(float sw, float sh);
 static void Ctl_DrawSmooth(float sw, float sh);
 static int Ctl_PlayerOfPad(int gp);
@@ -166,14 +169,73 @@ typedef struct {
     const int     *gameCount;
 } System;
 
-#define MAX_SYSTEMS 1
-#define SYSTEM_COUNT 1
+#define MAX_SYSTEMS 16   /* capacity of systems[]; the systems themselves are discovered on disk */
 
-static System systems[] = {
-    { &nes_platform,      nes_games,      &nes_game_count },
-};
+/* systems[]: the installed systems, discovered by Systems_Discover() from the systems/ folder, never a
+ * hardcoded list. A system is listed only once its download put its own files in systems/<id>/
+ * (Dl_IsInstalled); systems/n64/ with only the user's roms/ is not. Its name, card art and games come
+ * from the systems/<id>/<id>.h that its download ships (Dl_LoadSystemDef), else from the folder itself.
+ * New systems found later (a download finished) are appended, so existing indices stay valid. */
+static System systems[MAX_SYSTEMS];
+static int systemCount = 0;
 
-static const int systemCount = (int)(MAX_SYSTEMS);
+static System sysNone = { .games = (GameEntry[1]){ { .title = NULL } }, .gameCount = &(int){ 0 },
+                          .platform = &(PlatformEntry){ .id = "", .name = "" } };
+
+static char *Sys_Dup(const char *v) { return v ? strdup(v) : NULL; }
+
+static void Systems_Add(const char *id)
+{
+    DlSysDef def = { 0 };
+    bool have = Dl_LoadSystemDef(GetBaseDirectory(), id, &def);
+    PlatformEntry *pl = calloc(1, sizeof *pl);
+    int n = have ? def.gameCount : 0;
+    GameEntry *games = calloc((size_t)n + 1, sizeof *games);
+    int *count = calloc(1, sizeof *count);
+    if (!pl || !games || !count || systemCount >= MAX_SYSTEMS) {
+        free(pl); free(games); free(count);
+        if (have) Dl_FreeSystemDef(&def);
+        return;
+    }
+    pl->id = strdup(have && def.id ? def.id : id);
+    if (have && def.name) pl->name = strdup(def.name);
+    else {   /* no header: the folder name in capitals */
+        char *nm = strdup(id);
+        for (char *c = nm; *c; c++) *c = (char)toupper((unsigned char)*c);
+        pl->name = nm;
+    }
+    pl->imagePath = have && def.imagePath ? strdup(def.imagePath)
+                  : strdup(TextFormat("systems/%s/assets/%s.png", id, id));
+    pl->openSoundPath = have ? Sys_Dup(def.openSoundPath) : NULL;
+    pl->orient = have && def.orient == 1 ? SLOT_ORIENT_JAPAN : SLOT_ORIENT_USA;
+    for (int i = 0; i < n; i++) {
+        const DlGameDef *d = &def.games[i];
+        games[i] = (GameEntry){
+            .title = Sys_Dup(d->title), .boxartPath = Sys_Dup(d->boxartPath), .dir = Sys_Dup(d->dir),
+            .binary = Sys_Dup(d->binary), .stateDir = Sys_Dup(d->stateDir), .orient = d->orient,
+            .embedRomKey = Sys_Dup(d->embedRomKey), .embedDataDefault = Sys_Dup(d->embedDataDefault),
+            .appDir = Sys_Dup(d->appDir), .args = Sys_Dup(d->args), .env = Sys_Dup(d->env),
+            .startKeys = Sys_Dup(d->startKeys), .group = Sys_Dup(d->group), .version = Sys_Dup(d->version),
+            .externalMenu = d->externalMenu, .externalSlots = d->externalSlots, .crtHook = d->crtHook,
+            .embeddedModule = d->embeddedModule,
+        };
+    }
+    *count = n;
+    systems[systemCount++] = (System){ .platform = pl, .games = games, .gameCount = count };
+    if (have) Dl_FreeSystemDef(&def);
+}
+
+static void Systems_Discover(void)
+{
+    char ids[MAX_SYSTEMS][DL_SYS_ID];
+    int n = Dl_InstalledSystems(GetBaseDirectory(), ids, MAX_SYSTEMS);
+    for (int i = 0; i < n; i++) {
+        bool known = false;
+        for (int s = 0; s < systemCount; s++)
+            if (!strcmp(systems[s].platform->id, ids[i])) known = true;
+        if (!known) Systems_Add(ids[i]);
+    }
+}
 
 /* Hide unplayable / Favorites filter (hide.h, fav.h, per system): the games
  * array keeps every title; hidden ones are moved to the back and only the
@@ -287,7 +349,7 @@ static float SidebarOpenWidth(void) {
 
 static System *ActiveSystem(void) {
     if (currentSystem < 0 || currentSystem >= systemCount) {
-        return &systems[0];
+        return systemCount > 0 ? &systems[0] : &sysNone;
     }
     return &systems[currentSystem];
 }
@@ -609,26 +671,10 @@ const char *GetBaseDirectory(void) {
     return baseDir;
 }
 
-/* The home row shows the installed systems: the leading systems[] entries whose systems/<id>/assets/
- * folder is on disk (the system's own files, from its download; systems/<id>/config/ alone is made by
- * any run, so it does not count). Systems are listed in the order they can be downloaded. -1 until
- * counted. A fresh NSO starts on an empty home row. */
-static int homeCount = -1;
-
-static void Home_CountSystems(void)
-{
-    char rel[64];
-    homeCount = 0;
-    while (homeCount < systemCount && systems[homeCount].platform
-           && snprintf(rel, sizeof(rel), "systems/%s/assets", systems[homeCount].platform->id) < (int)sizeof(rel)
-           && DirectoryExists(GetDataPath(rel)))
-        homeCount++;
-}
-
+/* The home row shows systems[]: the installed systems, and only those (Systems_Discover). */
 static int HomeCount(void)
 {
-    if (homeCount < 0) Home_CountSystems();
-    return homeCount;
+    return systemCount;
 }
 
 const char *GetDataPath(const char *relativePath) {
@@ -1149,7 +1195,6 @@ static float sbWidthFrom = 0.0f;  /* width the open curve starts from */
 
 
 /* Settings-icon spin / highlight morph from sidebar width progress (rail→open maps to 0→1). */
-static float gearSpinAngle = 0.0f;
 static const float SIDEBAR_HIGHLIGHT_ROUNDNESS = 0.26f;
 
 /* Blur backdrop RTs + optional shader (recreated on resize). */
@@ -1919,10 +1964,6 @@ static float SidebarExpandProgress(void) {
     return Clamp((w - rail) / span, 0.0f, 1.0f);
 }
 
-static void UpdateGearSpin(void) {
-    gearSpinAngle = SidebarExpandProgress() * 360.0f;
-}
-
 static bool SidebarMenuSettled(void)
 {
     return sidebar.open && !sidebar.closing && sbWidthPhase == SB_WIDTH_IDLE;
@@ -2438,7 +2479,6 @@ static void UpdateSidebarWidth(void) {
                 sbWidthPhase = SB_WIDTH_IDLE;
             }
         }
-        UpdateGearSpin();
         return;
     }
 
@@ -2463,7 +2503,6 @@ static void UpdateSidebarWidth(void) {
         sidebar.width = sidebar.targetWidth;
     }
 
-    UpdateGearSpin();
 }
 
 /* Open menu input. Menu focus: Up/Down pick an item, A/Right on Settings
@@ -2494,7 +2533,6 @@ static void Sidebar_HandleInput(bool gpUp, bool gpDown, bool gpLeft, bool gpRigh
                 return;
             }
             if (sidebar.setRow == SB_RETRO_SCALE) st->scale = NsoScaleNext(st->scale);
-            else if (sidebar.setRow == SB_RETRO_LIMITS) st->noLimits = !st->noLimits;
             else if (SysIsRetro(currentSystem) && sidebar.setRow == SB_RETRO_PIXEL) st->pixel = !st->pixel;
             else if (SysIsRetro(currentSystem) && sidebar.setRow == SB_RETRO_SCANLINES) st->scanlines = !st->scanlines;
             else if (SysIsRetro(currentSystem) && sidebar.setRow == SB_RETRO_CRTGEOM) {
@@ -2827,9 +2865,12 @@ static void HideFlip_Update(float dt)
 
 #include "gamelaunch.h"
 
+/* Moves along the home row's installed systems (systems[]). */
 static void SelectSystem(int direction) {
     int next = currentSystem + direction;
-    if (next >= 0 && next < systemCount) currentSystem = next;
+    if (HomeCount() == 0) return;
+    if (currentSystem < 0 || currentSystem >= HomeCount()) { currentSystem = 0; return; }
+    if (next >= 0 && next < HomeCount()) currentSystem = next;
 }
 
 /* Unload large frontend images once a game is running, keeping the current
@@ -2837,7 +2878,6 @@ static void SelectSystem(int direction) {
  * the user presses the button to leave, during the exit animation: the
  * visible screen first, then the first and last screens, then the middle. */
 static bool frontendArtsParked = false;
-static int frontendKeepCover = -1;
 static bool menuArtsParked = false;
 
 /* System-card textures only: a system's games (System_Prepare) are built once and stay. */
@@ -2859,7 +2899,6 @@ static void FrontendArts_Unload(int keepIdx)
     SidebarIcons_Unload();
     UnloadBlurResources();
     frontendArtsParked = true;
-    frontendKeepCover = keepIdx;
     CoverReload_Stamp("unload");
 }
 
@@ -2874,7 +2913,6 @@ static void FrontendArts_Reload(void)
     CoverReload_Stamp("reveal-wait");
     CoverLoader_Start();
     frontendArtsParked = false;
-    frontendKeepCover = -1;
     CoverReload_Stamp("reload-start");
 }
 
@@ -3082,13 +3120,25 @@ static void Debug_EnvHooks(void)
     static bool autoLaunched = false;
     const char *autoLaunch = getenv("NSO_AUTOLAUNCH");
     if (autoLaunch && !autoLaunched && currentState == MOSAIC && GetTime() > atof(autoLaunch)
-        && ActiveGameCount() > 0 && GameIsLaunchable(&ActiveGames()[0])) {
-        autoLaunched = true;
-        GameIdx = 0;
-        isLaunching = true;
-        launchingGameIdx = GameIdx;
-        currentState = LAUNCHING;
-        GameEnter_Begin();
+        && ActiveGameCount() > 0) {
+        int autoIdx = 0;
+        const char *autoTitle = getenv("NSO_AUTOLAUNCH_TITLE");
+        if (autoTitle && autoTitle[0]) {
+            for (int k = 0; k < ActiveGameCount(); k++)
+                if (ActiveGames()[k].title && strstr(ActiveGames()[k].title, autoTitle)) {
+                    autoIdx = k;
+                    break;
+                }
+            fprintf(stderr, "NSO_AUTOLAUNCH_TITLE=%s -> slot %d (%s)\n", autoTitle, autoIdx, ActiveGames()[autoIdx].title);
+        }
+        if (GameIsLaunchable(&ActiveGames()[autoIdx])) {
+            autoLaunched = true;
+            GameIdx = autoIdx;
+            isLaunching = true;
+            launchingGameIdx = GameIdx;
+            currentState = LAUNCHING;
+            GameEnter_Begin();
+        }
     }
 
     /* Debug: NSO_PORTBUILD=<id> starts that port's get/build job at once (scripted runs). */
@@ -3371,7 +3421,7 @@ static void DrawScreen(Font font, Color Mosaicbg, bool gridHold, bool gameOwnsSc
         DrawEnterTransition();
     } else if (currentState == EMBED) {
         const char *const text[EMBED_TXT_COUNT] = { T(S_EMB_CONTINUE), T(S_EMB_LOAD), T(S_EMB_SAVE),
-            T(S_EMB_RESTART), T(S_EMB_CRT), T(Embed_PortsetTitle()), T(S_PC_ENTRY), T(S_SET_NOLIMITS), T(S_EMB_QUIT), T(S_EMB_CLOSE), T(S_EMB_SLOT), T(S_EMB_NODATA), T(S_EMB_DATE),
+            T(S_EMB_RESTART), T(S_EMB_CRT), T(Embed_PortsetTitle()), T(S_PC_ENTRY), T(S_EMB_QUIT), T(S_EMB_CLOSE), T(S_EMB_SLOT), T(S_EMB_NODATA), T(S_EMB_DATE),
             T(S_EMB_LOADING),
             T(S_CRT_GAMMA), T(S_CRT_MGAMMA), T(S_CRT_OVERSCAN), T(S_CRT_SAT), T(S_CRT_CURV), T(S_CRT_DIST),
             T(S_CRT_ANGLE), T(S_CRT_ASPECT), T(S_CRT_CORNER), T(S_CRT_CSMOOTH), T(S_CRT_HALATION),
@@ -3613,6 +3663,7 @@ int main(int argc, char **argv) {
         Cfg_SetLayout(cfg, Cfg_LayoutOwner, Cfg_LayoutFiles);
     }
     NsoSplitConfig();         /* config/nso.cfg -> systems/<id>/config/ + <game>/config/ */
+    Systems_Discover();   /* the installed systems under systems/, for the home row */
     InitSystems();
     {
         char cfg[2112];

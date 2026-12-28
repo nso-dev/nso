@@ -2,7 +2,7 @@
  * through the menu launcher) when its system's Rumble setting is off. Every
  * SDL2 / SDL3 rumble and haptic-play entry point is answered "done" without
  * touching the device, so a port's own rumble (N64Recomp runtimes, the
- * libultraship ports, sm64ex's SDL haptics) stays silent. Built by `make`
+ * sm64ex's SDL haptics) stays silent. Built by `make`
  * next to nso; needs no SDL headers (the games' SDL resolves everything else). */
 #include <stdbool.h>
 #include <stdint.h>

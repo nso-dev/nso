@@ -91,3 +91,27 @@ systems/*/*/build-rlgl/
 /dist/
 /objs/
 /tools/oracle
+
+# Third-party tools kept locally: never committed
+/tools/nesrecomp/
+/tools/snesrecomp/
+/tools/n64recomp/
+mesen2/
+Mesen2/
+mesen/
+
+# Local debug runs (.scratch/full600/mesen/ is the Mesen2 copy systems/snes/verify.c uses)
+/.scratch/
+
+# Installed games (modules and cover art) and the systems' cover collections
+systems/*/games/
+systems/*/assets/covers/
+
+# System build outputs
+systems/*/*.so
+systems/*/build
+/systems/snes/verify
+/tools/snes_oracle
+/tools/gcrecomp/gcrecomp
+/tools/gcrecomp/nobuild
+/tools/gcrecomp/nobuild.old

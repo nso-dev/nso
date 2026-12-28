@@ -1,0 +1,6 @@
+{
+  global:
+    nsomod_*;
+  local:
+    *;
+};

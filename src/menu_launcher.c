@@ -265,7 +265,7 @@ static void nso_menu_type_keys(Display *dpy, Window w, const char *keys)
 }
 
 /* Emulator windows (NSO_EMU_STATE_DIR set) have a fixed size chosen by NSO, so
- * they are centred in the host window instead of stretched; Mednafen moves and
+ * they are centred in the host window instead of stretched; the game moves and
  * resizes its own window whenever the video mode changes, so this repeats. */
 static void nso_menu_place(Display *dpy, Window w, Window host)
 {
@@ -275,9 +275,9 @@ static void nso_menu_place(Display *dpy, Window w, Window host)
     if (gattr.x != x || gattr.y != y) XMoveWindow(dpy, w, x, y);
 }
 
-/* NSO_EMU_STATE_DIR (Mednafen: <home>/mcs, state file "state.mc<slot>"): NSO's
+/* NSO_EMU_STATE_DIR (the game's save-state dir, state file "state.mc<slot>"): NSO's
  * "Suspend point N" slots are that file copied to/from "<menu dir>/Suspend point
- * N.sav". The game is resumed just long enough to take Mednafen's own
+ * N.sav". The game is resumed just long enough to take its own
  * "select state slot" and save/load keys, then stopped again. */
 static void nso_menu_tap_key(Display *dpy, KeySym sym, unsigned int hold_ms)
 {
@@ -340,7 +340,7 @@ static bool nso_menu_shape_ok(Display *dpy)
 }
 
 /* Empty bounding shape: the window can be viewable (so it can take focus
- * and F5) but has no visible pixels, even if Mednafen recenters it. */
+ * and F5) but has no visible pixels, even if the game recenters it. */
 static void nso_menu_shape_hide(Display *dpy, Window w)
 {
     if (nso_menu_shape_ok(dpy))

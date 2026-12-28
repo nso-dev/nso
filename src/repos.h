@@ -17,7 +17,7 @@ extern const RepoEntry nso_repos[];
 extern const int nso_repo_count;
 
 /* Upper bound of nso_repos (statuspanel.h sizes its list with it). */
-#define NSO_REPO_MAX 32
+#define NSO_REPO_MAX 64
 
 /* The ports listed for `system` (PlatformEntry id): their nso_repos indices in list order, at most
  * `max`; returns how many. */
@@ -87,6 +87,22 @@ const RepoEntry nso_repos[] = {
       "systems/nes/games/castlevania2", "libcv2mod.so", "", "" },
     { "nes", "Castlevania III: Dracula's Curse", "",
       "systems/nes/games/castlevania3", "libcv3mod.so", "", "" },
+    { "nes", "Chip 'n Dale: Rescue Rangers", "",
+      "systems/nes/games/chipndale", "libchipndalemod.so", "", "" },
+    { "nes", "Darkwing Duck", "",
+      "systems/nes/games/darkwing", "libdarkwingmod.so", "", "" },
+    { "nes", "Double Dragon", "",
+      "systems/nes/games/doubledragon", "libdoubledragonmod.so", "", "" },
+    { "nes", "Double Dragon II: The Revenge", "",
+      "systems/nes/games/doubledragon2", "libdoubledragon2mod.so", "", "" },
+    { "nes", "Double Dragon III: The Sacred Stones", "",
+      "systems/nes/games/doubledragon3", "libdoubledragon3mod.so", "", "" },
+    { "nes", "Pac-Man", "",
+      "systems/nes/games/pacman", "libpacmanmod.so", "", "" },
+    { "nes", "Ms. Pac-Man", "",
+      "systems/nes/games/mspacman", "libmspacmanmod.so", "", "" },
+    { "nes", "Duck Hunt", "",
+      "systems/nes/games/duckhunt", "libduckhuntmod.so", "", "" },
 };
 const int nso_repo_count = (int)(sizeof(nso_repos) / sizeof(nso_repos[0]));
 

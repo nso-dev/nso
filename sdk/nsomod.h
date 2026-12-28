@@ -193,12 +193,6 @@ typedef void (*nsomod_input_pads_fn)(const NsomodInput *pads, int count);
 #define NSOMOD_FRAME_DT_ENTRY "nsomod_frame_dt"
 typedef void (*nsomod_frame_dt_fn)(double seconds);
 
-/* Optional (NES ports): NSO's "No Hardware Limits" option (systems/nes/runtime/nes_limits.h). on: every sprite of a
- * line drawn, no lag frames, no DMC pops; off, also when never called: the console exactly. NSO calls it after
- * init() and whenever the player changes the option; it holds across shutdown() and init(). */
-#define NSOMOD_NO_LIMITS_ENTRY "nsomod_no_limits"
-typedef void (*nsomod_no_limits_fn)(bool on);
-
 /* Optional, test only (tools/oracle.c; NSO never calls it): the console state after the last frame(),
  * so the port can be compared with a reference emulator frame by frame. A field is 0/NULL when the
  * port has no such state. */
@@ -218,10 +212,26 @@ typedef struct NsomodProbe {
     const uint8_t *ram;             /* CPU RAM (NES: 2 KB, $0000-$07FF) */
     size_t ram_size;
     const uint32_t *palette;        /* 64 x 0xRRGGBB: the colours frame()'s rgb24 uses for NES colours $00-$3F */
+    const uint32_t *argb;           /* test only: the frame's ARGB pixels, same source as rgb24 */
+    const uint8_t *ppu_palette;     /* test only: 32-byte PPU palette RAM */
+    size_t ppu_palette_len;
+    const uint8_t *ciram;           /* test only: PPU nametable/CIRAM */
+    size_t ciram_len;
+    const uint8_t *oam;             /* test only: 256-byte OAM */
+    size_t oam_len;
+    const uint8_t *rgb;          /* test only: displayed frame (no-hardware-limits redraw) */
+    size_t rgb_len;
     const NsomodApuWrite *writes;   /* this frame's sound register writes, in order */
     size_t write_count;
+    const NsomodApuWrite *reads;    /* this frame's $4016/$4017 reads, in order (test only) */
+    size_t read_count;
     NsomodApuChannel channel[5];
     bool has_channels;
+    const uint8_t *apu_regs;        /* test only: 24-byte APU register state $4000-$4017 */
+    size_t apu_regs_len;
+    uint64_t cpu[7];                /* test only: A, X, Y, P (N V - B D I Z C), PC, SP, CPU cycles since
+                                     * power-on (DMA included); has_cpu false when the port has no such state */
+    bool has_cpu;
 } NsomodProbe;
 #define NSOMOD_PROBE_ENTRY "nsomod_probe"
 typedef bool (*nsomod_probe_fn)(NsomodProbe *out);

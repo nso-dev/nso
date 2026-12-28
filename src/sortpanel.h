@@ -302,11 +302,12 @@ static void SortPanel_Save(int sys) {
 }
 
 /* Startup: the saved sort / filter choices and the favorites / hidden lists. A system applies them
- * to its games when it is first opened (SortPanel_Prepare). */
+ * to its games when it is first opened (SortPanel_Prepare). The keys are split per system, so the
+ * root file is read merged with every owner file (Cfg_ReadAll) or every saved choice is lost. */
 static void SortPanel_LoadAll(void) {
     char cfg[2112], v[32];
     Lang_ConfigPath(cfg, sizeof(cfg));
-    char *text = FileExists(cfg) ? LoadFileText(cfg) : NULL;
+    char *text = Cfg_ReadAll(cfg);   /* the root file plus each system's config: keys are split by owner */
     Fav_LoadAll();
     Hidden_LoadAll();
     /* Fresh configs (or a missing key): Hide unplayable is on. A saved 0 stays off. */

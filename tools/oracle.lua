@@ -65,6 +65,16 @@ emu.addMemoryCallback(function(addr, value)
   writes[#writes + 1] = "W " .. (cycles() - nmi_cycle) .. " " .. addr .. " " .. value
 end, emu.callbackType.write, 0x4000, 0x4017)
 
+emu.addMemoryCallback(function(addr, value)
+  writes[#writes + 1] = "W " .. (cycles() - nmi_cycle) .. " " .. addr .. " " .. value
+end, emu.callbackType.write, 0x2000, 0x2007)
+
+emu.addMemoryCallback(function(addr, value)
+  if addr == 0x4016 or addr == 0x4017 then
+    writes[#writes + 1] = "K " .. (cycles() - nmi_cycle) .. " " .. addr .. " " .. value
+  end
+end, emu.callbackType.read, 0x4016, 0x4017)
+
 emu.addEventCallback(function()
   print("F " .. record)
   local ram = {}
@@ -74,6 +84,15 @@ emu.addEventCallback(function()
   local px = {}
   for k = 1, #buf do px[k] = enc[buf[k] & 0xFFF] end
   print("P " .. table.concat(px))
+  local ppal = {}
+  for i = 0, 31 do ppal[i + 1] = hex[emu.read(i, emu.memType.nesPaletteRam)] end
+  print("Q " .. table.concat(ppal))
+  local cir = {}
+  for i = 0, 0x7FF do cir[i + 1] = hex[emu.read(i, emu.memType.nesNametableRam)] end
+  print("T " .. table.concat(cir))
+  local oam = {}
+  for i = 0, 255 do oam[i + 1] = hex[emu.read(i, emu.memType.nesSpriteRam)] end
+  print("O " .. table.concat(oam))
   for k = 1, #writes do print(writes[k]) end
   writes = {}
   local s = emu.getState()
@@ -87,6 +106,14 @@ emu.addEventCallback(function()
     s["apu.triangle.lengthCounter.counter"], 0, s["apu.triangle.linearCounter"],
     nz[1], nz[2], nz[3], s["apu.dmc.bytesRemaining"], s["apu.dmc.outputLevel"], 0))
   print("C " .. s["cpu.cycleCount"])
+  local a = s["cpu.a"] or 0
+  local x = s["cpu.x"] or 0
+  local y = s["cpu.y"] or 0
+  local ps = s["cpu.ps"] or 0
+  local pc = s["cpu.pc"] or 0
+  local sp = s["cpu.sp"] or 0
+  local cyc = s["cpu.cycleCount"] or 0
+  print(string.format("S %d %d %d %d %d %d %d", a, x, y, ps, pc, sp, cyc))
   if in_nmi then print("N") end
   print("E")
   record = record + 1

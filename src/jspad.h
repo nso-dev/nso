@@ -1,6 +1,6 @@
 /* jspad.h - raw Linux joystick (/dev/input/js*) controls for the controller
- * configuration. Mednafen reads a pad through this same API, so a button or axis
- * recorded here by index is the one its bindings name (padmap.h). Open every js
+ * configuration. A button or axis recorded here by index is the one the bindings
+ * name (padmap.h). Open every js
  * device while a screen needs it; JsPad_Update drains the events. Kinds and
  * indexes are padmap.h's PAD_JS_*. Not Linux: no device, nothing recorded. */
 #ifndef NSO_JSPAD_H
@@ -17,11 +17,11 @@ void JsPad_Update(void);
 bool JsPad_AnyDown(void);              /* is any button held or any axis away from its rest */
 bool JsPad_Down(int kind, int idx);    /* is that button / axis half held on any device */
 /* The first press since the last call (a button down, or an axis moved far from its
- * rest), with Mednafen's 32-hex-digit id of its device. */
+ * rest), with the 32-hex-digit joystick id of its device. */
 bool JsPad_TakePress(int *kind, int *idx, char *devId, size_t n);
-/* Mednafen's id of the first js device, without keeping it open. */
+/* The joystick id of the first js device, without keeping it open. */
 bool JsPad_FirstId(char *out, size_t n);
-/* Mednafen ids of every connected js device, in js order. Returns the count. */
+/* The joystick ids of every connected js device, in js order. Returns the count. */
 int JsPad_ListIds(char ids[][40], int max);
 /* The same with each device's js number (the N of /dev/input/jsN). */
 int JsPad_ListDevs(int js[], char ids[][40], int max);

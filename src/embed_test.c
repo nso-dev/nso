@@ -19,8 +19,6 @@ static const char *FakeRaylibOther(void) { return "0.0-other"; }
 static const char *FakeRaylibNull(void) { return NULL; }
 static double fakeDtSum, fakeDtLast;
 static int fakeDtCalls;
-static void FakeLusSize(unsigned int *w, unsigned int *h) { *w = 1440; *h = 1080; }
-static void FakeLusZero(unsigned int *w, unsigned int *h) { *w = *h = 0; }
 static void FakeFrameDt(double s) { fakeDtSum += s; fakeDtLast = s; fakeDtCalls++; }
 
 /* NSO's run loop as embed.h runs it, without the GL parts: one tick of `loopDt` seconds at game rate
@@ -213,15 +211,6 @@ int main(void)
         CHECK(strcmp(Embed_DataSource(NULL, "saves/y"), "saves/y") == 0);
         CHECK(Embed_DataSource("", NULL) == NULL && Embed_DataSource(NULL, "") == NULL);
     }
-    {   /* NsoLusEmbedHost's answer: the module's own size, else the NSO window, else none */
-        int w = -1, h = -1;
-        CHECK(Embed_LusHostSize(FakeLusSize, 1920, 1080, &w, &h) && w == 1440 && h == 1080);
-        CHECK(Embed_LusHostSize(NULL, 1920, 1080, &w, &h) && w == 1920 && h == 1080);
-        CHECK(Embed_LusHostSize(FakeLusZero, 800, 600, &w, &h) && w == 800 && h == 600);
-        w = h = -1;
-        CHECK(!Embed_LusHostSize(NULL, 0, 0, &w, &h) && w == -1 && h == -1);
-        CHECK(Embed_LusHostSize(FakeLusSize, 0, 0, NULL, NULL));
-    }
     {   /* Suspend Menu -> Rewind: top level only */
         CHECK(Embed_RewindHandoffOk(true, false, false, false, false, false));
         CHECK(!Embed_RewindHandoffOk(false, false, false, false, false, false));   /* menu not open */
@@ -231,7 +220,7 @@ int main(void)
         CHECK(!Embed_RewindHandoffOk(true, false, false, false, true, false));     /* a slot was chosen */
         CHECK(!Embed_RewindHandoffOk(true, false, false, false, false, true));     /* loading */
     }
-    {   /* Mednafen's scanlines (90%): at 4x the lower two of every four rows; none at 1x */
+    {   /* the scanlines (90%): at 4x the lower two of every four rows; none at 1x */
         CHECK(Embed_ScanlineAlpha() == 229);   /* a dark row keeps 255 - 229 = 26 of 255 */
         CHECK(!Embed_ScanlineDark(0, 240, 960) && !Embed_ScanlineDark(1, 240, 960));
         CHECK(Embed_ScanlineDark(2, 240, 960) && Embed_ScanlineDark(3, 240, 960));

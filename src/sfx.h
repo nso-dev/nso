@@ -2,7 +2,9 @@
 #ifndef NSO_SFX_H
 #define NSO_SFX_H
 
+#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "raylib.h"
 
 typedef enum {
@@ -30,6 +32,9 @@ void Sfx_Shutdown(void);
 void Sfx_Play(SfxId id);
 int  Sfx_Has(SfxId id);       /* 1 when the sound is loaded (audio device and file present) */
 int  Sfx_Playing(SfxId id);   /* 1 until the whole sound has actually been heard (see Sfx_StillAudible) */
+/* A system's open sound, systems/<id>/assets/<id>_open.ogg, loaded on first use (a missing file stays
+ * silent). Returns 1 when the sound is loaded, so the caller knows it plays. */
+int  Sfx_PlayOpen(const char *systemId);
 
 /* raylib clears "playing" the moment the mixer has handed the LAST frame to the output device, but
  * the device still holds that audio (period buffers + backend latency): the sound is heard for a
@@ -87,8 +92,35 @@ void Sfx_Init(void)
     }
 }
 
+static struct { char id[32]; Sound sound; bool tried; } sfxOpen[8];
+
+int Sfx_PlayOpen(const char *systemId)
+{
+    if (!systemId || !systemId[0] || !IsAudioDeviceReady()) return 0;
+    for (int i = 0; i < 8; i++) {
+        if (sfxOpen[i].tried && strcmp(sfxOpen[i].id, systemId) != 0) continue;
+        if (!sfxOpen[i].tried) {
+            snprintf(sfxOpen[i].id, sizeof sfxOpen[i].id, "%s", systemId);
+            sfxOpen[i].tried = true;
+            const char *path = GetDataPath(TextFormat("systems/%s/assets/%s_open.ogg", systemId, systemId));
+            if (FileExists(path) && !DirectoryExists(path)) {
+                Sound s = LoadSound(path);
+                if (IsSoundValid(s)) sfxOpen[i].sound = s;
+            }
+        }
+        if (!IsSoundValid(sfxOpen[i].sound)) return 0;
+        PlaySound(sfxOpen[i].sound);
+        return 1;
+    }
+    return 0;
+}
+
 void Sfx_Shutdown(void)
 {
+    for (int i = 0; i < 8; i++) {
+        if (IsSoundValid(sfxOpen[i].sound)) UnloadSound(sfxOpen[i].sound);
+        sfxOpen[i] = (typeof(sfxOpen[i])){ 0 };
+    }
     for (int i = 0; i < SFX_COUNT; i++) {
         if (IsSoundValid(sfxSounds[i])) UnloadSound(sfxSounds[i]);
         sfxSounds[i] = (Sound){ 0 };

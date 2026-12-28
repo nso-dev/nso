@@ -1,6 +1,6 @@
 /* padui.h - Settings > Controller (NES, SNES, Mega Drive, N64 and GameCube): NES, SNES, Mega Drive and N64 are
  * drawn in white line art (raylib primitives); GameCube and Mega Drive use a reference line-art image with a lit white
- * button for every pressed control, and Mednafen-style sequential mapping. Included by main.c after the
+ * button for every pressed control, and sequential mapping. Included by main.c after the
  * settings page; uses its statics.
  *
  * The same screen serves both systems (the PadSys of padmap.h picks the buttons, the drawing, the
@@ -28,8 +28,8 @@
  * mapping starts reads nothing, and before the first press and after every assignment all
  * inputs (keys, pad buttons, js buttons and axes) must be released, so the press that
  * opened the mapping, or a held button, never lands on a prompt. The pad button is read
- * twice: as raylib's standard button (embedded games, the ports) and as the raw js control
- * (Mednafen), see padmap.h. */
+ * twice: as raylib's standard button (embedded games, the ports) and as the raw js control,
+ * see padmap.h. */
 #ifndef NSO_PADUI_H
 #define NSO_PADUI_H
 
@@ -98,7 +98,7 @@ static void Pad_SaveMap(void) {
     if (!PadMap_SaveAs(padSys, padPrefix, padMapP, cfg)) fprintf(stderr, "NSO: cannot save %s\n", cfg);
 }
 
-/* A Mednafen game's turbo flags (Y on its A or B row): saved at once, the map's own keys untouched. */
+/* A game's turbo flags (Y on its A or B row): saved at once, the map's own keys untouched. */
 static void Pad_SaveTurbo(void) {
     char cfg[2112];
     Lang_ConfigPath(cfg, sizeof(cfg));

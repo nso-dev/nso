@@ -1,7 +1,7 @@
 #ifndef _POSIX_C_SOURCE
 #define _POSIX_C_SOURCE 200809L
 #endif
-/* ctrl_test.c - Controllers screen data: ids, Mednafen duplicates, sysfs scan and battery, pad
+/* ctrl_test.c - Controllers screen data: ids, duplicate joystick ids, sysfs scan and battery, pad
  * matching, player order, ctrl.* config, mappings from capabilities, Bluetooth game pad classes. Fake sysfs trees under mkdtemp. */
 #define LANG_IMPLEMENTATION
 #include "ctrl.h"
@@ -68,11 +68,11 @@ int main(void)
     CHECK(!strcmp(uid, "id-00035678ef0101140008000b"));
     CHECK(JsPad_IdField("00051234abcd00010004000d00000000", 1) == 0x1234 && JsPad_IdField("short", 1) == 0);
 
-    /* Mednafen numbers equal ids in order: +1, +2 in the low 64 bits */
+    /* equal ids are numbered in order: +1, +2 in the low 64 bits */
     {
         char ids[3][40] = { "00051234abcd00010004000d00000000", "00051234abcd00010004000d00000000",
                             "00051234abcd00010004000d00000000" };
-        Ctrl_MednafenDupes(ids, 3);
+        Ctrl_NumberDupes(ids, 3);
         CHECK(!strcmp(ids[0], "00051234abcd00010004000d00000000"));
         CHECK(!strcmp(ids[1], "00051234abcd00010004000d00000001"));
         CHECK(!strcmp(ids[2], "00051234abcd00010004000d00000002"));
@@ -123,7 +123,7 @@ int main(void)
         CHECK(n == 3);
         CHECK(!strcmp(devs[0].name, "Pad One") && !strcmp(devs[0].uid, "aabbcc001122") && devs[0].battery == 75);
         CHECK(!strcmp(devs[1].uid, "aabbcc003344") && devs[1].battery == 25);
-        CHECK(!strcmp(devs[1].joyId, "00051234abcd00010004000d00000001"));   /* Mednafen's second one */
+        CHECK(!strcmp(devs[1].joyId, "00051234abcd00010004000d00000001"));   /* the second one */
         CHECK(!strcmp(devs[0].joyId, "00051234abcd00010004000d00000000"));
         CHECK(devs[2].js == 3 && devs[2].battery == -1 && !strcmp(devs[2].uid, "usb-0000-05-00-3-2-input0-5678ef01"));
         CHECK(devs[0].bus == 5 && devs[0].vendor == 0x1234 && devs[0].product == 0xabcd && devs[0].version == 1);

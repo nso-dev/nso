@@ -20,7 +20,7 @@ int main(void)
         }
         CHECK(ok && n == all);
         CHECK(Repo_ListForSystem("megadrive", idx, NSO_REPO_MAX) == 0);
-        CHECK(Repo_ListForSystem("nes", idx, NSO_REPO_MAX) == 26);
+        CHECK(Repo_ListForSystem("nes", idx, NSO_REPO_MAX) == 35);
         CHECK(Repo_ListForSystem("nes", idx, 1) == 1);   /* at most max */
         CHECK(Repo_ListForSystem(NULL, idx, NSO_REPO_MAX) == 0);
     }

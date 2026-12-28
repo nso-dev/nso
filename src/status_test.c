@@ -80,11 +80,11 @@ int main(void)
     (void)Nes_PlayOpenSound;   /* defined by nes.h for main.c */
     int counts[ST_COUNT] = { 0 }, total;
     /* NES "none" comes from the catalog at run time, not a fixed number */
-    check_sys("NES", nes_games, nes_game_count, (int[ST_COUNT]){ 0, 27, count_none(nes_games, nes_game_count) }, counts);
+    check_sys("NES", nes_games, nes_game_count, (int[ST_COUNT]){ 0, 50, count_none(nes_games, nes_game_count) }, counts);
     total = 0;
     for (int i = 0; i < nes_game_count; i++) if (!nes_games[i].group || !nes_games[i].group[0]) total++;
     expect("sum of categories", counts[0] + counts[1] + counts[2], total);
-    expect("NES native", counts[ST_NATIVE], 27);   /* the NES catalog: SMBR, Contra, Mega Man 1-6, Ninja Gaiden 1-3, Super C, Abadox, 1942, Galaga, Magic Carpet, Gradius, Super Mario Bros. 3, Super Mario Bros. 2, Batman: Return of the Joker, Alpha Mission, Tiger-Heli, Gun Smoke, Battletoads, Battletoads Double Dragon, Castlevania and Castlevania II, all native ports */
+    expect("NES native", counts[ST_NATIVE], 50);   /* the NES catalog: SMBR, Contra, Mega Man 1-6, Metroid, Teenage Mutant Ninja Turtles 2, Ninja Gaiden 1-3, Super C, Abadox, 1942, Galaga, Magic Carpet, Gradius, Super Mario Bros. 3, Super Mario Bros. 2, Batman: Return of the Joker, Alpha Mission, Tiger-Heli, Gun Smoke, Battletoads, Battletoads Double Dragon, Castlevania, Castlevania II, Castlevania III, Chip 'n Dale, Darkwing Duck, Double Dragon, Double Dragon II, Double Dragon III, Pac-Man, Ms. Pac-Man, Duck Hunt, Duck Tales, Duck Tales 2, Excitebike, Dr. Mario, Top Gun, The Legend of Kage, The Legend of Zelda, Mr. Gimmick, Tetris, Donkey Kong Classics, Road Fighter, and Ghosts'n Goblins, all native ports */
 
     type_of(nes_games, nes_game_count, "Super Mario Bros", ST_NATIVE);
     type_of(nes_games, nes_game_count, "Contra", ST_NATIVE);

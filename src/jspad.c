@@ -51,7 +51,7 @@ static unsigned SysHex(int js, const char *file)
     return (unsigned)strtoul(v, NULL, 16);
 }
 
-/* Mednafen's Joystick_Linux id: bus, vendor, product, version, axes, buttons (16 bits
+/* The joystick id: bus, vendor, product, version, axes, buttons (16 bits
  * each, big-endian), then 32 zero bits. */
 static bool DevId(int fd, int js, char *out, size_t n, int *axes, int *buttons)
 {
