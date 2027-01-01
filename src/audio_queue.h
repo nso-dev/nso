@@ -94,39 +94,18 @@ static void AudioQueue_Read(AudioQueue *q, void *buffer, unsigned int frames)
     pthread_mutex_unlock(&q->lock);
 }
 
-/* Existing NES modules return individual samples rather than stereo frames.
- * Read their shared core directly; this works with old and rebuilt modules. */
-typedef struct {
-    NsomodApi api;
-    size_t (*read)(int16_t *, size_t);
-} AudioAdapter;
-
+/* The NES audio adapter (NES modules return individual samples) is NES-only code in the NES module
+ * library; NSO calls it through that module's descriptor (src/sysmod.h). */
 static size_t AudioAdapter_Read(AudioAdapter *a, int16_t *out, size_t max)
 {
-    size_t total = 0;
-    while (total < max) {
-        int16_t mono[512];
-        size_t want = max - total;
-        if (want > 512) want = 512;
-        size_t n = a->read(mono, want);
-        for (size_t i = 0; i < n; i++) out[2 * (total + i)] = out[2 * (total + i) + 1] = mono[i];
-        total += n;
-        if (n < want) break;
-    }
-    return total;
+    const NsomodSystemDesc *d = SysMod_AudioAdapter();
+    return d ? d->audio_read(a, out, max) : 0;
 }
 
 static const NsomodApi *AudioAdapter_Bind(AudioAdapter *a, void *dl, const NsomodApi *api,
                                           size_t (*pull)(int16_t *, size_t))
 {
-    a->read = NULL;
-    if (!api || !dl || api->version < NSOMOD_API_VERSION_MIN || api->version > NSOMOD_API_VERSION || api->channels != 2)
-        return api;
-    size_t (*read)(int16_t *, size_t) = (size_t (*)(int16_t *, size_t))dlsym(dl, "cyc_audio_read");
-    if (!read) return api;
-    a->read = read;
-    a->api = *api;
-    a->api.audio_pull = pull;
-    return &a->api;
+    const NsomodSystemDesc *d = SysMod_AudioAdapter();
+    return d ? d->audio_bind(a, dl, api, pull) : api;
 }
 #endif

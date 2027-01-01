@@ -11,18 +11,21 @@
 
 typedef enum { THEME_MOVE, THEME_SELECT, THEME_BACK, THEME_START, THEME_EDGE, THEME_SFX_COUNT } ThemeSfx;
 
-typedef struct {
-    const char *id;
-    Color background, sidebar;
-    bool light;          /* light sidebar: dark icons and highlight */
-} ThemeDef;
+static Color Theme_Color(const unsigned char c[4]) { return (Color){ c[0], c[1], c[2], c[3] }; }
 
-static const ThemeDef themeDefs[] = {
-    { "nes",      { 0xEB, 0xEB, 0xEB, 255 }, { 0xFF, 0xFF, 0xFF, 255 }, true },
-    { "snes",     { 0xEB, 0xEB, 0xEB, 255 }, { 0xFF, 0xFF, 0xFF, 255 }, true },
-    { "n64",      { 0x26, 0x26, 0x26, 255 }, { 0x33, 0x33, 0x33, 255 }, false },
-    { "gamecube", { 0x26, 0x26, 0x26, 255 }, { 0x33, 0x33, 0x33, 255 }, false },
-};
+/* Each system's theme colors come from that system's module descriptor (src/sysmod.h); NULL when
+ * the system or its module library is missing. Order: the Theme_PadSystem() indices. */
+#include "../sdk/nsomod.h"
+
+static const NsomodThemeDesc *themeDefs[4];
+
+static void Theme_LoadDefs(void) {
+    static const char *const ids[4] = { "nes", "snes", "n64", "gamecube" };
+    for (int i = 0; i < 4; i++) {
+        const NsomodSystemDesc *d = SysMod_Find(ids[i]);
+        themeDefs[i] = d ? d->theme : NULL;
+    }
+}
 #define THEME_COUNT ((int)(sizeof themeDefs / sizeof themeDefs[0]))
 
 static bool themeConnected[THEME_COUNT];
@@ -104,7 +107,7 @@ static int Theme_Current(void) {
     if (mc == 1) return -1;   /* Standard: always the default look and sounds */
     const char *id = ActiveSystem()->platform ? ActiveSystem()->platform->id : "";
     for (int i = 0; i < THEME_COUNT; i++)
-        if ((mc == 2 || themeConnected[i]) && !strcmp(themeDefs[i].id, id)) return i;
+        if ((mc == 2 || themeConnected[i]) && themeDefs[i] && !strcmp(themeDefs[i]->id, id)) return i;
     return -1;
 }
 
@@ -154,7 +157,7 @@ static int Theme_Shown(void) {
     if (currentState == SYSTEMS || currentState == SPLASH) return -1;
     const char *id = ActiveSystem()->platform ? ActiveSystem()->platform->id : "";
     for (int i = 0; i < THEME_COUNT; i++)
-        if (!strcmp(themeDefs[i].id, id)) return i;
+        if (themeDefs[i] && !strcmp(themeDefs[i]->id, id)) return i;
     return -1;
 }
 
@@ -165,22 +168,22 @@ static Color Theme_Blend(Color def, Color themed, int t) {
 
 static Color Theme_Background(Color def) {
     int t = Theme_Shown();
-    return t < 0 ? def : Theme_Blend(def, themeDefs[t].background, t);
+    return t < 0 ? def : Theme_Blend(def, Theme_Color(themeDefs[t]->background), t);
 }
 
 static Color Theme_Sidebar(Color def) {
     int t = Theme_Shown();
-    return t < 0 ? def : Theme_Blend(def, themeDefs[t].sidebar, t);
+    return t < 0 ? def : Theme_Blend(def, Theme_Color(themeDefs[t]->sidebar), t);
 }
 
 static Color Theme_Text(void) {
     int t = Theme_Shown();
-    return t >= 0 && themeDefs[t].light ? Theme_Blend(WHITE, THEME_DARK_TEXT, t) : WHITE;
+    return t >= 0 && themeDefs[t]->light ? Theme_Blend(WHITE, THEME_DARK_TEXT, t) : WHITE;
 }
 
 static Color Theme_SelectedIcon(Color sidebar) {
     int t = Theme_Shown();
-    return t >= 0 && themeDefs[t].light ? Theme_Blend(GetColor(0xEE0010FF), WHITE, t) : sidebar;
+    return t >= 0 && themeDefs[t]->light ? Theme_Blend(GetColor(0xEE0010FF), WHITE, t) : sidebar;
 }
 
 static Color Theme_Border(Color def) {
@@ -193,7 +196,7 @@ static Sound Theme_Load(int t, ThemeSfx s) {
     themeSoundTried[t][s] = true;
     if (!IsAudioDeviceReady()) { themeSoundTried[t][s] = false; return (Sound){ 0 }; }
     for (size_t e = 0; e < sizeof ext / sizeof ext[0]; e++) {
-        const char *path = GetDataPath(TextFormat("assets/sounds/%s/%s.%s", themeDefs[t].id, slot[s], ext[e]));
+        const char *path = GetDataPath(TextFormat("assets/sounds/%s/%s.%s", themeDefs[t]->id, slot[s], ext[e]));
         if (!FileExists(path) || DirectoryExists(path)) continue;
         Sound snd = LoadSound(path);
         if (IsSoundValid(snd)) return snd;

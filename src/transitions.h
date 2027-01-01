@@ -675,7 +675,7 @@ static void UpdateSplash(float dt) {
             int jingle = SystemSelectJingle(ActiveSystem()->platform);
             if (jingle >= 0 && Sfx_Has((SfxId)jingle)) { Sfx_Play((SfxId)jingle); splashJingle = jingle; }
             /* systems/<id>/assets/<id>_open.ogg when the system ships one (SNES); else its declared sound (NES) */
-            if (!Sfx_PlayOpen(ActiveSystem()->platform->id) && ActiveSystem()->platform->openSoundPath) { Nes_PlayOpenSound(); }
+            if (!Sfx_PlayOpen(ActiveSystem()->platform->id) && ActiveSystem()->platform->openSoundPath) { Sfx_Play((SfxId)SFX_NES); }
         }
         return;
     }

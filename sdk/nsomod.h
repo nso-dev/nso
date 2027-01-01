@@ -244,6 +244,75 @@ typedef struct NsomodProbe {
 typedef bool (*nsomod_probe_fn)(NsomodProbe *out);
 
 
+/* ---- System-owned data descriptors ----------------------------------------------------------
+ * Data that belongs to exactly one system (its theme colors, its music track lists and catalog
+ * entries, its controller line art) lives in that system's own files under systems/<id>/ and is
+ * described with the types below. NSO keeps all the logic, once, and reads the data from there
+ * (src/theme.h, src/music_ui.h, src/padui.h). Descriptors are data only: no functions. */
+typedef struct NsomodThemeDesc {
+    const char *id;                  /* system id, e.g. "nes" */
+    unsigned char background[4];     /* RGBA */
+    unsigned char sidebar[4];        /* RGBA */
+    bool light;                      /* light sidebar: dark icons and highlight */
+} NsomodThemeDesc;
+
+typedef enum {
+    MUS_TRIG_NES_RAM = 0,
+    MUS_TRIG_SNES_SPC,
+    MUS_TRIG_SNES_RAM,
+    MUS_TRIG_NES_CALL
+} MusicTrigKind;
+
+typedef struct {
+    const char *name;
+    uint32_t addr;
+    uint8_t val;
+} MusicTrackDef;
+
+typedef struct {
+    const char *sysId;       /* "nes" or "snes" */
+    const char *sysName;     /* "NES" or "SNES" */
+    const char *dir;         /* e.g. "systems/nes/games/smb" */
+    const char *binary;      /* e.g. "libsmbrmod.so" */
+    const char *title;
+    MusicTrigKind kind;
+    int bootFrames;
+    bool pressStart;
+    const MusicTrackDef *tracks;
+    int trackCount;
+} MusicGameDef;
+
+typedef struct NsomodVec2 { float x, y; } NsomodVec2;   /* same layout as raylib's Vector2 */
+typedef struct NsomodPolyline { const NsomodVec2 *p; int n; } NsomodPolyline;
+
+/* ---- System module data (sdk/nsomod.h) ---------------------------------------------------------
+ * Each system's own module library (systems/<id>/lib<id>core.so) exports nsomod_system(), which
+ * returns that system's data descriptor. NSO loads the installed systems' module libraries at
+ * startup (src/sysmod.h) and reads the data from the descriptors. NSO never includes system files.
+ * A system whose library is missing contributes nothing. */
+typedef struct NsomodAudioAdapter {
+    NsomodApi api;
+    size_t (*read)(int16_t *, size_t);
+} AudioAdapter;
+
+typedef struct NsomodSystemDesc {
+    int version;
+    const char *id;                          /* system id, e.g. "nes" */
+    const NsomodThemeDesc *theme;            /* NULL: no theme */
+    const MusicGameDef *music;               /* NULL: no music catalog */
+    int music_count;
+    const NsomodPolyline *pad_lines;         /* controller line art; NULL: none */
+    int pad_line_count;
+    /* NES audio adapter (NES modules return individual samples); NULL: none */
+    size_t (*audio_read)(AudioAdapter *a, int16_t *out, size_t max);
+    const NsomodApi *(*audio_bind)(AudioAdapter *a, void *dl, const NsomodApi *api,
+                                   size_t (*pull)(int16_t *, size_t));
+} NsomodSystemDesc;
+
+#define NSOMOD_SYSTEM_VERSION 1
+#define NSOMOD_SYSTEM_ENTRY "nsomod_system"
+typedef const NsomodSystemDesc *(*nsomod_system_fn)(void);
+
 #ifdef __cplusplus
 }
 #endif

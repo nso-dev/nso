@@ -240,6 +240,7 @@ static void Downloads_Poll(void)
             return;
         }
         Systems_Discover();    /* with its files in systems/<id>/ the system is on the home row */
+        SysMod_LoadAll();
         PlatformArts_Load();   /* its card art, which was not on disk at boot */
         dl.phase = DLJ_GAMES;
     }

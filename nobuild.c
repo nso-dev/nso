@@ -7,13 +7,21 @@
 #define NOBUILD_IMPLEMENTATION
 #include "nobuild.h"
 
+/* System modules are separate repositories: build them only when their folder is present, so NSO
+ * builds with no systems/ folder at all. */
+#if __has_include("systems/snes/runtime/snescore_cyc_port.h")
 /* Shared SNES runtime systems/snes/libsnescore.so (built once for all SNES ports). */
 #include "systems/snes/runtime/snescore_nobuild.h"
 #include "systems/snes/runtime/snescore_cyc_port.h"
+#define NSO_HAVE_SNESCORE 1
+#endif
 
+#if __has_include("systems/nes/runtime/nescore_cyc_port.h")
 /* Shared NES runtime systems/nes/libnescore.so (built once for all NES ports). */
 #include "systems/nes/runtime/nescore_nobuild.h"
 #include "systems/nes/runtime/nescore_cyc_port.h"
+#define NSO_HAVE_NESCORE 1
+#endif
 
 #include <ctype.h>
 #include <sys/stat.h>
@@ -692,16 +700,60 @@ static void build_oracle(void)
 
 static void build_snescore(void)
 {
+#ifdef NSO_HAVE_SNESCORE
     if (!PATH_EXISTS("systems/snes/runtime/snescore_cyc_port.h")) return;
     if (!getenv("NSO_DIR")) setenv("NSO_DIR", ".", 1);
     snescore_build_shared_lib();
+#endif
 }
 
 static void build_nescore(void)
 {
+#ifdef NSO_HAVE_NESCORE
     if (!PATH_EXISTS("systems/nes/runtime/nescore_cyc_port.h")) return;
     if (!getenv("NSO_DIR")) setenv("NSO_DIR", ".", 1);
     nescore_build_shared_lib();
+#endif
+}
+
+/* Data-only system module libraries, for systems without a shared runtime library of their own
+ * (N64, GameCube): systems/<id>/lib<id>core.so, built from systems/<id>/[runtime/]<id>_system.c,
+ * exporting the system's data descriptor (sdk/nsomod.h nsomod_system). */
+static bool data_sysmod_headers_newer(const char *dir, const char *lib)
+{
+    static const char *const suffixes[] = { "_theme.h", "_padart.h", NULL };
+    for (int i = 0; suffixes[i]; i++) {
+        char h[512];
+        /* systems/<id>/...: the id is the folder name before an optional /runtime */
+        char d[256];
+        snprintf(d, sizeof d, "%s", dir);
+        size_t n = strlen(d);
+        if (n > 8 && !strcmp(d + n - 8, "/runtime")) d[n - 8] = '\0';
+        const char *base = strrchr(d, '/');
+        snprintf(h, sizeof h, "%s/%s%s", dir, base ? base + 1 : d, suffixes[i]);
+        if (PATH_EXISTS(h) && is_path1_modified_after_path2(h, lib)) return true;
+    }
+    return false;
+}
+
+static void build_data_sysmod(const char *id)
+{
+    char src[256], lib[256], soname[128], dir[256];
+    snprintf(dir, sizeof dir, "systems/%s/runtime", id);
+    snprintf(src, sizeof src, "%s/%s_system.c", dir, id);
+    if (!PATH_EXISTS(src)) {
+        snprintf(dir, sizeof dir, "systems/%s", id);
+        snprintf(src, sizeof src, "%s/%s_system.c", dir, id);
+    }
+    if (!PATH_EXISTS(src)) return;
+    snprintf(lib, sizeof lib, "systems/%s/lib%score.so", id, id);
+    snprintf(soname, sizeof soname, "-Wl,-soname,lib%score.so", id);
+    if (PATH_EXISTS(lib) && !is_path1_modified_after_path2(src, lib) &&
+        !is_path1_modified_after_path2("sdk/nsomod.h", lib) && !data_sysmod_headers_newer(dir, lib))
+        return;
+    Cstr_Array args = cstr_array_make(cc(), "-std=c23", "-O2", "-Wall", "-Wextra", "-Werror",
+                                      "-fPIC", "-shared", soname, "-o", lib, src, "-ldl", NULL);
+    run(args);
 }
 
 static void clean(void)
@@ -738,7 +790,7 @@ int main(int argc, char **argv)
     (void)shift_args(&argc, &argv);
     Cstr target = argc ? shift_args(&argc, &argv) : "build";
     if (!strcmp(target, "build") || !strcmp(target, "all") || !strcmp(target, "nso") || !strcmp(target, "linux")) {
-        build_dynlist(); build_nso(0, NULL); build_norumble(0); build_snescore(); build_nescore();
+        build_dynlist(); build_nso(0, NULL); build_norumble(0); build_snescore(); build_nescore(); build_data_sysmod("n64"); build_data_sysmod("gamecube");
     } else if (!strcmp(target, "release")) {
         Cstr version = argc ? shift_args(&argc, &argv) : NULL;
         build_release(version);

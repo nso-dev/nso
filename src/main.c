@@ -60,8 +60,6 @@
 
 #define NSO_IMPLEMENTATION
 #include "nso.h"
-#define NES_IMPLEMENTATION
-#include "../systems/nes/nes.h"
 #define SFX_IMPLEMENTATION
 #include "sfx.h"
 #define ENTERANIM_IMPLEMENTATION
@@ -74,6 +72,7 @@
 #include "crtgeom.h"
 #define EMBED_IMPLEMENTATION
 static bool Ctl_GuidePressed(bool raylibPressed);   /* ctl_ui.h: Home / guide from raylib or raw js; embed.h calls it */
+#include "sysmod.h"
 #include "embed.h"
 #define REWIND_IMPLEMENTATION
 #include "rewind.h"
@@ -86,7 +85,7 @@ static bool Ctl_GuidePressed(bool raylibPressed);   /* ctl_ui.h: Home / guide fr
  * wiki-live display rows one system can add (SYSLIST_MAX). Adding games to a
  * system header raises this automatically. */
 #define NSO_COUNT(a) (sizeof(a) / sizeof((a)[0]))
-#define MAX_GAMES ((int)(NSO_COUNT(nes_games) + SYSLIST_MAX))
+#define MAX_GAMES (50 + SYSLIST_MAX)   /* 50: the NES catalog size nes_games[] used to give */
 
 #define ORDER_IMPLEMENTATION
 #include "order.h"
@@ -1107,6 +1106,26 @@ static State currentState = SYSTEMS;
 
 static int Modes_MenuColors(void);   /* Settings > Menu colors (modes.h) */
 #include "theme.h"
+
+/* Loads the module library of each discovered system (systems/<id>/lib<id>core.so) and keeps the
+ * data descriptor it exports (src/sysmod.h). A system without one contributes nothing. */
+static void SysMod_LoadAll(void) {
+    for (int i = 0; i < systemCount && sysModCount < SYSMOD_MAX; i++) {
+        const char *id = systems[i].platform ? systems[i].platform->id : NULL;
+        if (!id || !id[0] || SysMod_Find(id)) continue;   /* loaded already */
+        char path[2304];
+        snprintf(path, sizeof path, "%s/systems/%s/lib%score.so", GetBaseDirectory(), id, id);
+        void *h = dlopen(path, RTLD_NOW | RTLD_LOCAL);
+        if (!h) continue;
+        nsomod_system_fn get = (nsomod_system_fn)dlsym(h, NSOMOD_SYSTEM_ENTRY);
+        const NsomodSystemDesc *d = get ? get() : NULL;
+        if (!d || d->version != NSOMOD_SYSTEM_VERSION) { dlclose(h); continue; }
+        sysModHandles[sysModCount] = h;
+        sysMods[sysModCount++] = d;
+    }
+    Theme_LoadDefs();
+}
+
 /* Menu sounds go through the per-system controller theme (theme.h) when it has a sound for them. */
 static void Theme_SfxPlay(SfxId id) {
     ThemeSfx s;
@@ -3794,6 +3813,7 @@ int main(int argc, char **argv) {
     }
     NsoSplitConfig();         /* config/nso.cfg -> systems/<id>/config/ + <game>/config/ */
     Systems_Discover();   /* the installed systems under systems/, for the home row */
+    SysMod_LoadAll();     /* their data descriptors (theme, music, pad art, audio adapter) */
     InitSystems();
     {
         char cfg[2112];
