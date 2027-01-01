@@ -7,17 +7,19 @@
 static int fails = 0;
 #define CHECK(c) do { if (!(c)) { fprintf(stderr, "FAIL %s:%d %s\n", __FILE__, __LINE__, #c); fails++; } } while (0)
 
-/* The grid's original inline navigation, kept here as the reference. */
+/* Reference grid navigation; selection stops at the list boundaries. */
 static int OldNav(int idx, int count, int cols, OrderNav d)
 {
     int row = idx / cols, col = idx % cols, rows = (count + cols - 1) / cols;
     if (d == ORDER_NAV_RIGHT) {
         if (col < cols - 1 && idx + 1 < count) return idx + 1;
-        int t = ((row + 1) % rows) * cols;
+        int t = (row + 1) * cols;
         return t < count ? t : idx;
     }
     if (d == ORDER_NAV_LEFT) return col > 0 ? idx - 1 : idx;
-    int t = (d == ORDER_NAV_DOWN ? (row + 1) % rows : (row - 1 + rows) % rows) * cols + col;
+    int target = d == ORDER_NAV_DOWN ? row + 1 : row - 1;
+    if (target < 0 || target >= rows) return idx;
+    int t = target * cols + col;
     return t >= count ? count - 1 : t;
 }
 
@@ -30,9 +32,11 @@ int main(void)
                     CHECK(Order_GridNav(i, count, cols, (OrderNav)d) == OldNav(i, count, cols, (OrderNav)d));
     CHECK(Order_GridNav(0, 0, 5, ORDER_NAV_RIGHT) == 0);
     CHECK(Order_GridNav(3, 5, 0, ORDER_NAV_RIGHT) == 3);
-    CHECK(Order_GridNav(4, 5, 5, ORDER_NAV_RIGHT) == 0);  /* one row: wraps to start */
+    CHECK(Order_GridNav(4, 5, 5, ORDER_NAV_RIGHT) == 4);  /* one row: stops at end */
     CHECK(Order_GridNav(7, 8, 5, ORDER_NAV_UP) == 2);
     CHECK(Order_GridNav(3, 8, 5, ORDER_NAV_DOWN) == 7);   /* clamped to last */
+    CHECK(Order_GridNav(0, 8, 5, ORDER_NAV_UP) == 0);
+    CHECK(Order_GridNav(7, 8, 5, ORDER_NAV_DOWN) == 7);
 
     int a[5] = { 0, 1, 2, 3, 4 };
     Order_Move(a, sizeof(int), 5, 1, 3);

@@ -24,6 +24,7 @@ typedef enum {
     SFX_SIDE_MOVE,     /* side menu / its panel: moving the focus (registered; main.c still plays navigate) */
     SFX_SIDE_ACCEPT,   /* side menu: opening the Settings panel (registered; main.c still plays the click) */
     SFX_SIDE_BACK,     /* side menu: leaving the Settings panel back to the menu */
+    SFX_EDGE,          /* blocked movement at the end of a list */
     SFX_COUNT
 } SfxId;
 
@@ -74,6 +75,7 @@ void Sfx_Init(void)
         [SFX_SIDE_MOVE]   = "assets/sounds/side_nav.ogg",
         [SFX_SIDE_ACCEPT] = "assets/sounds/side_accept.ogg",
         [SFX_SIDE_BACK]   = "assets/sounds/side_back.ogg",
+        [SFX_EDGE]        = "assets/sounds/click.ogg",
     };
 
     if (!IsAudioDeviceReady()) {
@@ -135,6 +137,7 @@ void Sfx_Play(SfxId id)
 {
     if ((int)id < 0 || id >= SFX_COUNT) return;
     if (!IsSoundValid(sfxSounds[id])) return;
+    if (id == SFX_EDGE) SetSoundPitch(sfxSounds[id], 0.6f);   /* short low thud */
     PlaySound(sfxSounds[id]);
     sfxStartedAt[id] = GetTime() + 1e-9;   /* never exactly 0 */
 }

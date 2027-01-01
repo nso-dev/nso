@@ -34,9 +34,8 @@ static bool GameMenuDirectory(char *out, size_t cap, const GameEntry *game)
     if (game->stateDir && game->stateDir[0]) {
         snprintf(relative, sizeof(relative), "%s", game->stateDir);
     } else {
-        const char *system = ActiveSystem() && ActiveSystem()->platform
-            ? ActiveSystem()->platform->id : "games";
-        snprintf(relative, sizeof(relative), "saves/menu/%s/%d", system, launchingGameIdx);
+        if (!game->dir || !game->dir[0]) return false;
+        if (snprintf(relative, sizeof(relative), "%s/saves", game->dir) >= (int)sizeof(relative)) return false;
     }
     n = snprintf(out, cap, "%s", GetDataPath(relative));
     return n > 0 && (size_t)n < cap;
@@ -482,7 +481,6 @@ static bool StartEmbeddedGame(const GameEntry *game) {
     /* Rumble: NSO plays the module's motor (n64pad.h); AeroGauge drives its own pad. */
     N64Pad_SetEnabled(sysSettings[currentSystem].rumble);
     NsoSetEnv("AERO_RUMBLE", sysSettings[currentSystem].rumble ? "1" : "0");
-    Embed_SetRewindTap(true);   /* every in-process game: a snapshot a second, the rewind screen jumps to one */
     bool ok = Embed_Start(module, dataPath, game->stateDir ? GetDataPath(game->stateDir) : NULL, stateLoadPath);
     stateLoadPath[0] = '\0';
     Embed_SetPadItem(ok && gamePadPrefix[0]);
@@ -495,7 +493,6 @@ static bool StartEmbeddedGame(const GameEntry *game) {
         Rewind_BeginLocal(sysSettings[currentSystem].pixel || ActiveEmbedScreen().scale > 0, sysSettings[currentSystem].scanlines,
                           crtSession.shown && CrtGeom_Ready(), sysSettings[currentSystem].showControls,
                           Embed_Dest(ActiveEmbedScreen(), sw, sh, fw, fh), fw, fh);
-        Rewind_SetLocalFps(Embed_Fps());   /* one thumbnail per second of the game (SM64: 30 frames) */
         rewindN64 = SysIsN64(currentSystem);
         Rewind_SetN64(rewindN64);
         Rewind_SetTap(true);   /* a snapshot a second (embed.h): the chosen thumbnail is one jump */

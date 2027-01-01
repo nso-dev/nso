@@ -334,7 +334,6 @@ bool Embed_Start(const char *modulePath, const char *dataPath, const char *state
 void Embed_SetPadMap(const PadSysMap *map, int kind);   /* kind: 0 NES, 1 SNES, 2 N64 */
 /* One NSO frame: input, game frames, audio. false = the player chose Quit. */
 bool Embed_Update(float dt);
-void Embed_SetRewindTap(bool on);
 /* blur/blurDirLoc: main.c's separable 5-tap shader (id 0 = downscale only). */
 void Embed_Draw(Font font, EmbedScreen screen, const char *const text[EMBED_TXT_COUNT], Shader blur, int blurDirLoc);
 /* After Embed_Update returned false: the frozen frame at t (0..1) of the way into card. */
@@ -445,7 +444,6 @@ void Rewind_LocalShow(const unsigned char *rgb24, int w, int h);
 void Rewind_LocalClear(void);
 void Rewind_LocalSetOldest(bool any, uint32_t frame);
 uint32_t Rewind_LocalStopAt(void);
-uint32_t Rewind_LocalStride(void);
 
 /* Screen dimmed by dim, then tex (id 0: a black panel) at p of the way from card to game. */
 void Embed_DrawZoomCrt(Texture2D tex, Rectangle game, Rectangle card, float p, float alpha, float dim, bool crt, bool scan, bool flip_y)
@@ -486,7 +484,6 @@ void Embed_ExternalSetChildVisible(bool visible) { (void)visible; }
 void Embed_ShowExternalWindow(unsigned long window) { (void)window; }
 int Embed_ExternalResult(void) { return EMBED_EXTERNAL_NONE; }
 bool Embed_Update(float dt) { (void)dt; return false; }
-void Embed_SetRewindTap(bool on) { (void)on; }
 void Embed_Draw(Font font, EmbedScreen screen, const char *const text[EMBED_TXT_COUNT], Shader blur, int blurDirLoc)
 { (void)font; (void)screen; (void)text; (void)blur; (void)blurDirLoc; }
 void Embed_DrawBack(EmbedScreen screen, Rectangle card, float t) { (void)screen; (void)card; (void)t; }
@@ -543,6 +540,11 @@ void Embed_FocusWindow(unsigned long window) { (void)window; }
 
 #define EMBED_SAMPLE_RATE 48000
 #define EMBED_AUDIO_CHUNK 1024
+#include "audio_queue.h"
+static AudioQueue embedAudio = AUDIO_QUEUE_INIT;
+static AudioAdapter embedAudioAdapter;
+static void Embed_AudioCallback(void *buffer, unsigned int frames) { AudioQueue_Read(&embedAudio, buffer, frames); }
+static size_t Embed_AudioPull(int16_t *out, size_t max) { return AudioAdapter_Read(&embedAudioAdapter, out, max); }
 /* Menu backdrop: the frozen frame at half resolution plus a black
  * margin (so the blur bleeds into the bars), blurred once per opening. */
 #define EMBED_BLUR_W (embed.fbw / 2)
@@ -573,7 +575,7 @@ static struct {
     const NsomodApi *api;
     nsomod_rumble_fn rumble;               /* optional (nsomod.h) */
     const NsomodSnapshot *snap;            /* optional: the rewind history below (rewind.h local mode) */
-    uint8_t *ring;                         /* EMBED_RW_FRAMES snapshots, by frame number */
+    uint8_t *ring;                         /* EMBED_RW_SNAPS snapshots, one every EMBED_RW_INTERVAL frames */
     uint32_t rwFrame;                      /* the frame on display, as rewind.h counts it */
     NsomodConfig cfg;
     char data[2048], module[2048];
@@ -582,8 +584,6 @@ static struct {
     Texture2D tex;
     bool audio, ownAudioDevice;
     AudioStream stream;
-    int16_t pend[2 * EMBED_AUDIO_CHUNK];   /* up to stereo */
-    size_t pendN;                          /* sample frames */
     double acc;
     bool menuOpen;
     int menuSel;
@@ -644,6 +644,7 @@ static struct {
     _Atomic bool loadDone, loadOk;
     char loadPath[1200];
 } embed;
+static void Embed_ClearAudio(void) { AudioQueue_Reset(&embedAudio, embed.channels); }
 static void *embedRetainedSo;
 /* A keep_loaded engine leaves worker threads whose static destructors block at exit(). */
 static bool embedPersistentSeen;
@@ -652,12 +653,10 @@ static char embedRetainedPath[2048];
 static bool Embed_BeginLoad(const char *path);
 static void Embed_SetMenu(bool open);
 
-/* Rewind history (rewind.h local mode): the snapshot taken before each frame, 600 frames (or 30 tap
- * snapshots in tap mode); only for a module exporting nsomod_snapshot. */
-#define EMBED_RW_FRAMES 600
-#define EMBED_RW_SNAPS 30   /* 30 s back, one per thumbnail */
+/* Rewind history (rewind.h local mode): one snapshot every 60 frames, the last 3 kept. */
+#define EMBED_RW_INTERVAL 60
+#define EMBED_RW_SNAPS 3
 #define EMBED_FF_SPEED 4   /* default fast-forward speed */
-static bool embedRewindTap = false;
 static void Embed_SnapBind(void)
 {
     nsomod_snapshot_fn get = embed.so ? (nsomod_snapshot_fn)dlsym(embed.so, NSOMOD_SNAPSHOT_ENTRY) : NULL;
@@ -665,7 +664,7 @@ static void Embed_SnapBind(void)
     if (sn && (!sn->save || !sn->load || sn->size == 0 || sn->size > (2u << 20))) sn = NULL;
     if (sn && (!embed.snap || embed.snap->size != sn->size)) {
         free(embed.ring);
-        size_t slots = embedRewindTap ? EMBED_RW_SNAPS : EMBED_RW_FRAMES;
+        size_t slots = EMBED_RW_SNAPS;
         embed.ring = malloc(sn->size * slots);
         if (!embed.ring) sn = NULL;
     }
@@ -679,14 +678,10 @@ static int embedLoopFps = 60;   /* NSO's loop rate while a game runs (main.c's F
  * a jittery dt). embedVsyncOff: the swap interval had no effect (e.g. Xvfb): the timer again. */
 static bool embedVsync = false, embedVsyncOff = false;
 static int embedVsyncFast = 0;
-/* In-process games: a module snapshot every second of the game (not every frame: that cost SM64 ~13 ms and
- * SpaghettiKart ~4 ms of a 16.7 ms frame), at the rewind thumbnails' frames, the last EMBED_RW_SNAPS kept; the
- * rewind screen goes to the chosen one in one step (rewind.h Rewind_SetTap). Each snapshot is taken whole, in one
- * frame. Snapshot k is the state before game frame k * stride; slot (k % EMBED_RW_SNAPS). */
-void Embed_SetRewindTap(bool on) { embedRewindTap = on; }
+/* One whole snapshot before every EMBED_RW_INTERVAL-th game frame; the rewind screen jumps to the chosen one.
+ * Snapshot k is the state before game frame k * EMBED_RW_INTERVAL; slot (k % EMBED_RW_SNAPS). */
 static uint32_t embedSnapFrame[EMBED_RW_SNAPS];   /* the frame each slot holds, 0 = empty */
 static double embedSnapDt[EMBED_RW_SNAPS];
-static bool embedSnapPrimed;   /* the module's first snapshot (it copies the whole state, 0.1-0.3 s) is taken at once */
 /* Tell rewind.h which snapshots exist (its thumbnails and how far back a tap can go). */
 static void Embed_SnapWindow(void)
 {
@@ -700,7 +695,6 @@ static void Embed_SnapWindow(void)
 static void Embed_RewindClear(void)
 {
     memset(embedSnapFrame, 0, sizeof(embedSnapFrame));
-    embedSnapPrimed = false;
     Rewind_LocalClear();
 }
 
@@ -855,8 +849,7 @@ static void Embed_BindPort(void)
 }
 
 
-/* The real time the next frame() covers (nsomod_frame_dt); rewind keeps each frame's step. */
-static double embedRwDt[EMBED_RW_FRAMES];
+/* The real time the next frame() covers (nsomod_frame_dt); rewind keeps each snapshot's step. */
 static inline void Embed_SendDt(double seconds)
 {
     if (embed.frameDt && seconds > 0.0) embed.frameDt(seconds);
@@ -990,6 +983,7 @@ static void Embed_DropAudio(void)
 {
     int16_t tmp[2 * EMBED_AUDIO_CHUNK];
     while (embed.api->audio_pull(tmp, EMBED_AUDIO_CHUNK) > 0) {}
+    Embed_ClearAudio();
 }
 
 static void Embed_DiscardRetainedModule(void)
@@ -1015,7 +1009,6 @@ bool Embed_Start(const char *modulePath, const char *dataPath, const char *state
     if (embed.active) return false;
     memset(&embed, 0, sizeof(embed));
     memset(embedSnapFrame, 0, sizeof(embedSnapFrame));
-    embedSnapPrimed = false;
     if (embedRetainedSo && strcmp(embedRetainedPath, modulePath) != 0)
         Embed_DiscardRetainedModule();
     if (embedRetainedSo && strcmp(embedRetainedPath, modulePath) == 0) {
@@ -1026,7 +1019,7 @@ bool Embed_Start(const char *modulePath, const char *dataPath, const char *state
     }
     if (!embed.so) return false;
     nsomod_get_api_fn get = (nsomod_get_api_fn)dlsym(embed.so, NSOMOD_ENTRY);
-    embed.api = get ? get() : NULL;
+    embed.api = AudioAdapter_Bind(&embedAudioAdapter, embed.so, get ? get() : NULL, Embed_AudioPull);
     embed.rumble = (nsomod_rumble_fn)dlsym(embed.so, NSOMOD_RUMBLE_ENTRY);
     Embed_SnapBind();
     Embed_BindPort();
@@ -1073,11 +1066,13 @@ bool Embed_Start(const char *modulePath, const char *dataPath, const char *state
         embed.ownAudioDevice = IsAudioDeviceReady();
     }
     if (IsAudioDeviceReady()) {
-        SetAudioStreamBufferSizeDefault(EMBED_AUDIO_CHUNK);
         embed.stream = LoadAudioStream(EMBED_SAMPLE_RATE, 16, (unsigned int)embed.channels);
-        SetAudioStreamBufferSizeDefault(0);
         embed.audio = IsAudioStreamValid(embed.stream);
-        if (embed.audio) PlayAudioStream(embed.stream);
+        if (embed.audio) {
+            Embed_ClearAudio();
+            SetAudioStreamCallback(embed.stream, Embed_AudioCallback);
+            PlayAudioStream(embed.stream);
+        }
     } else {
         embed.audio = false;
     }
@@ -1348,24 +1343,11 @@ static void Embed_PerfSave(void *buf)
 static void Embed_PumpAudio(void)
 {
     if (!embed.audio) return;
+    int16_t tmp[2 * EMBED_AUDIO_CHUNK];
     for (;;) {
-        embed.pendN += embed.api->audio_pull(embed.pend + embed.pendN * embed.channels,
-                                             EMBED_AUDIO_CHUNK - embed.pendN);
-        if (embed.pendN == 0) return;   /* no more audio available */
-        if (!IsAudioStreamProcessed(embed.stream)) return;
-        /* Push whatever we have immediately, whatever size.  Waiting for a
-         * full EMBED_AUDIO_CHUNK causes burst-pushing (crackling) when the
-         * stream alternates between full and empty. */
-        {
-            int pushed = embed.pendN;
-            UpdateAudioStream(embed.stream, embed.pend, pushed);
-            embed.pendN = 0;
-            if (embedPerf) {
-                const double now = GetTime(), chunk = (double)pushed / 48000.0;
-                if (embedPerfPlayEnd > 0.0 && now > embedPerfPlayEnd + 0.002) Embed_PerfLine('U', now, (now - embedPerfPlayEnd) * 1000.0, 0);
-                embedPerfPlayEnd = (now > embedPerfPlayEnd ? now : embedPerfPlayEnd) + chunk;
-            }
-        }
+        size_t n = embed.api->audio_pull(tmp, EMBED_AUDIO_CHUNK);
+        if (!n) return;
+        AudioQueue_Write(&embedAudio, tmp, n);
     }
 }
 
@@ -1382,7 +1364,7 @@ static bool Embed_Reload(void)
         if (!embed.api->init(&embed.cfg)) return false;
         embed.moduleInitialized = true;
         Embed_PortsetSyncWideNow();   /* the port's widescreen switch follows its aspect setting */
-        embed.pendN = 0;
+        Embed_ClearAudio();
         embed.last = NULL;
         Embed_RewindClear();
         return true;
@@ -1415,12 +1397,12 @@ static bool Embed_Reload(void)
         embed.api = NULL;
         return false;
     }
-    embed.api = api;
+    embed.api = AudioAdapter_Bind(&embedAudioAdapter, embed.so, api, Embed_AudioPull);
     Embed_CacheHostSize();
     if (!api->init(&embed.cfg)) return false;
     embed.moduleInitialized = true;
     Embed_PortsetSyncWideNow();   /* the port's widescreen switch follows its aspect setting */
-    embed.pendN = 0;
+    Embed_ClearAudio();
     embed.last = NULL;   /* the old copy's buffer */
     Embed_RewindClear();
     return true;
@@ -2444,7 +2426,7 @@ static void Embed_RewindShow(NsomodFrame *f)
  * True when the screen moved. */
 static bool Embed_RewindTap(NsomodFrame *f, size_t sz)
 {
-    const uint32_t stride = Rewind_LocalStride(), to = Rewind_LocalStopAt();
+    const uint32_t stride = EMBED_RW_INTERVAL, to = Rewind_LocalStopAt();
     const int slot = (int)((to / stride) % EMBED_RW_SNAPS);
     if (!(to > 0 && to < embed.rwFrame && to % stride == 0 && embedSnapFrame[slot] == to && Rewind_LocalHistory() > 0))
         return false;
@@ -2466,56 +2448,21 @@ static bool Embed_RewindTap(NsomodFrame *f, size_t sz)
     return true;
 }
 
-/* Every frame back this tick allows (counted one by one, so a step stops at its frame), then one jump to the
- * last one's snapshot and that frame again: one restore and one game frame per tick, not one per frame.
- * i is the first frame of the tick still to run; true when the screen moved. */
-static bool Embed_RewindBack(int i, int n, NsomodFrame *f, size_t sz)
-{
-    bool rwPaused, rwBack, rwFf;
-    uint32_t from = embed.rwFrame;
-    for (; i < n; i++) {
-        Rewind_LocalCtl(&rwPaused, &rwBack, &rwFf);
-        if (rwPaused || !rwBack || Rewind_LocalHistory() == 0) break;
-        embed.rwFrame--;
-        Rewind_LocalPublish(NULL, 0, 0, true);
-    }
-    if (embed.rwFrame == from) return false;
-    NsomodInput none = { 0 };
-    if (embed.snap->load(embed.ring + (size_t)(embed.rwFrame % EMBED_RW_FRAMES) * sz)) {
-        Embed_SendDt(embedRwDt[embed.rwFrame % EMBED_RW_FRAMES]);   /* the step it had */
-        *f = Embed_CallFrame(&none);
-        Embed_RewindShow(f);
-    } else {   /* older than the game's history: stay here, nothing more to rewind */
-        embed.rwFrame = from;
-        Rewind_LocalClear();
-    }
-    return true;
-}
-
 /* One forward frame with rewind on: keep the snapshots and thumbnails the rewind screen needs. */
 static void Embed_PlayRecorded(double stepDt, size_t sz, NsomodInput *p1, NsomodFrame *f)
 {
     bool logic = !embed.willLogic || embed.willLogic();
     const bool rec = logic;
     bool snapped = false;
-    if (rec && embedRewindTap) {   /* one whole snapshot a second, in this frame */
-        const uint32_t stride = Rewind_LocalStride(), next = embed.rwFrame + 1;
-        if (!embedSnapPrimed && next % stride != 0) {   /* not kept: the first one is the slow one, so it comes
-                                                          * with the game's first frame, not a second later */
-            Embed_PerfSave(embed.ring);
-            embedSnapPrimed = true;
-        }
-        if (next % stride == 0) {
-            embedSnapPrimed = true;
-            const int slot = (int)((next / stride) % EMBED_RW_SNAPS);
+    if (rec) {
+        const uint32_t next = embed.rwFrame + 1;
+        if (next % EMBED_RW_INTERVAL == 0) {
+            const int slot = (int)((next / EMBED_RW_INTERVAL) % EMBED_RW_SNAPS);
             Embed_PerfSave(embed.ring + (size_t)slot * sz);
             embedSnapFrame[slot] = next;
             embedSnapDt[slot] = stepDt;
             snapped = true;
         }
-    } else if (rec) {
-        Embed_PerfSave(embed.ring + (size_t)((embed.rwFrame + 1) % EMBED_RW_FRAMES) * sz);
-        embedRwDt[(embed.rwFrame + 1) % EMBED_RW_FRAMES] = stepDt;
     }
     Embed_SendDt(stepDt);
     *f = Embed_CallFrame(p1);
@@ -2542,8 +2489,7 @@ static bool Embed_RunFrames(int n, double stepDt, NsomodInput *p1, NsomodFrame *
         Rewind_LocalCtl(&rwPaused, &rwBack, &rwFf);   /* a step stops by itself */
         if (rwPaused) break;
         size_t sz = embed.snap->size;
-        if (rwBack && embedRewindTap) { if (Embed_RewindTap(f, sz)) fast = true; break; }
-        if (rwBack) { if (Embed_RewindBack(i, n, f, sz)) fast = true; break; }
+        if (rwBack) { if (Embed_RewindTap(f, sz)) fast = true; break; }
         Embed_PlayRecorded(stepDt, sz, p1, f);
         fast |= rwFf;
     }
@@ -2584,7 +2530,7 @@ static bool Embed_MenuExit(float st)
         if (embed.rewindHandoff) {   /* the rewind screen follows: nothing the menu paused may play out */
             StopAudioStream(embed.stream);
             PlayAudioStream(embed.stream);
-            embed.pendN = 0;
+            Embed_ClearAudio();
         } else ResumeAudioStream(embed.stream);
     }
     if (embed.menuT <= 0.0f) embed.rewindHandoff = false;
@@ -2729,7 +2675,28 @@ bool Embed_Update(float dt)
     double paceFps = (embed.presentFps && !rwFf && !rwBack && !rwPaused) ? embed.presentFps() : embed.fps;
     if (paceFps < 1.0) paceFps = embed.fps;
     dt = Embed_LoopPace(dt, paceFps);
-    int n = Embed_PaceFramesMax(&embed.acc, dt, paceFps, Embed_PaceMax(paceFps, embedLoopFps ? embedLoopFps : (embed.refreshHz >= 30 ? embed.refreshHz : 60)));
+    int n;
+    if (embedAudioAdapter.read) {
+        /* Keep elapsed time through short stalls so NES audio catches up under load. */
+        double elapsed = dt;
+        float actual = GetFrameTime();
+        if (elapsed >= 0.05f && actual > elapsed) elapsed = actual;
+        if (elapsed > 0.5) elapsed = 0.5;
+        /* Correct slow drift between the game clock and the audio device. */
+        if (embed.audio) {
+            size_t queued = AudioQueue_Count(&embedAudio);
+            if (queued > AQ_PREBUFFER + 4800) elapsed *= 0.99;
+            else if (queued < AQ_PREBUFFER / 2 && queued > 0) elapsed *= 1.01;
+        }
+        embed.acc += elapsed;
+        const double step = 1.0 / paceFps;
+        n = 0;
+        int limit = Embed_PaceMax(paceFps, embedLoopFps ? embedLoopFps : (embed.refreshHz >= 30 ? embed.refreshHz : 60));
+        if (limit < 12) limit = 12;
+        while (embed.acc >= step - 1e-9 && n < limit) { embed.acc -= step; n++; }
+        if (embed.acc > 0.5) embed.acc = 0.5;
+    } else
+        n = Embed_PaceFramesMax(&embed.acc, dt, paceFps, Embed_PaceMax(paceFps, embedLoopFps ? embedLoopFps : (embed.refreshHz >= 30 ? embed.refreshHz : 60)));
     if (rwPaused) n = 0;
     const double stepDt = Embed_FrameDt(&embed.dtPend, dt, n);   /* before fast forward multiplies n */
     if (rwPaused) { embed.acc = 0.0; embed.dtPend = 0.0; }

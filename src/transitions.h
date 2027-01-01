@@ -121,6 +121,11 @@ static void GameEnter_StartGame(void)
         return;
     }
     launched = &ActiveGames()[launchingGameIdx];
+    if (!Modes_Allows(currentSystem, launched)) {   /* Borrow / Completionist modes */
+        gameEnterFailed = true;
+        currentState = MOSAIC;
+        return;
+    }
     if (Live_IsSame(currentSystem, launchingGameIdx)) {
         Live_Resume();
         liveShowAfterFrame = false;
@@ -727,7 +732,8 @@ static void DrawMosaicSlots(Color background, Font font) {
                             : favOn[currentSystem] ? S_NO_FAVORITES : S_NO_PLAYABLE);
         float x0 = SidebarRailWidth(), w = (float)GetScreenWidth() - x0, size = (float)font.baseSize * 1.2f;
         float tw = fminf(MeasureTextEx(font, msg, size, 1.0f).x, w * 0.8f);
-        DrawFitText(font, msg, (Vector2){ x0 + (w - tw) * 0.5f, (float)GetScreenHeight() * 0.5f }, size, w * 0.8f, WHITE);
+        DrawFitText(font, msg, (Vector2){ x0 + (w - tw) * 0.5f, (float)GetScreenHeight() * 0.5f }, size, w * 0.8f,
+                    Theme_Text());
     }
 }
 
@@ -746,14 +752,15 @@ static void MosaicBlur_HoldBegin(void)
         BeginTextureMode(mosaicRT);
         /* Same grey as the mosaic (Mosaicbg in main). Font is only used when
          * a filter has emptied the grid; the pre-toggle list usually has tiles. */
-        DrawMosaicSlots(GetColor(0x303030FF), slotFont);
+        DrawMosaicSlots(Theme_Background(GetColor(0x303030FF)), slotFont);
         EndTextureMode();
     }
     mosaicBlurHeld = true;
 }
 
 static void DrawMosaic(Color background, Font font) {
-    Color SystemBG = GetColor(0xEE0010FF);
+    Color SystemBG = Theme_Sidebar(GetColor(0xEE0010FF));
+    background = Theme_Background(background);
 
     Live_ConfirmStep();
     float overlayT = fmaxf(fmaxf(detailsT, statusT), liveConfirmT);
@@ -906,6 +913,7 @@ static void RequestLeaveMosaic(void) {
         return;
     }
 
+    if (!Theme_Play(THEME_BACK)) { /* default: leaving the grid is silent */ }
     mosaicIntroPhase = MOSAIC_INTRO_NONE;
     mosaicExitPhase = MOSAIC_EXIT_INFO;
     InfoBar_Request(INFO_BAR_NONE);

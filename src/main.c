@@ -127,6 +127,7 @@ static bool PadUi_SwallowBack(void);
 static const char *Status_LegendText(void);
 static float StatusHudK(float sw, float sh);
 static float SystemTileScale(int i);
+static float SysNudgeX(void);
 static void Downloads_DrawSmooth(float sw, float sh);
 static void Album_DrawSmooth(float sw, float sh);
 static void Album_Close(void);
@@ -538,10 +539,20 @@ GridLayout GetGridLayout(void) {
     GridLayout g;
     g.screenW = GetScreenWidth();
     g.screenH = GetScreenHeight();
-    g.originX = (int)SidebarRailWidth();
+    /* Any window shape (monitor resolution, fullscreen, free resize): lay the covers out on the largest
+     * 16:9 area that fits the window, centred, so the grid keeps its 1920x1080 arrangement (the 10%
+     * stretch / shrink limit and at least 4 covers per row). At 16:9 this is the whole window. */
+    float layK = fminf((float)g.screenW / (float)SCREEN_WIDTH, (float)g.screenH / (float)SCREEN_HEIGHT);
+    int layW = (int)lroundf((float)SCREEN_WIDTH * layK), layH = (int)lroundf((float)SCREEN_HEIGHT * layK);
+    if (layW < 1) layW = 1;
+    if (layH < 1) layH = 1;
+    float layOffX = (float)(g.screenW - layW) * 0.5f;
+    g.originX = (int)((float)layW * SIDEBAR_RAIL_FRAC);
     if (g.originX < 0) g.originX = 0;
-    g.contentW = g.screenW - g.originX;
+    g.contentW = layW - g.originX;
     if (g.contentW < 1) g.contentW = 1;
+    int layOriginX = g.originX;   /* rail offset inside the 16:9 area; Grid_Pack places covers from it */
+    g.originX += (int)layOffX;
 
     int count = ActiveGameCount();
     if (count > MAX_GAMES) count = MAX_GAMES;
@@ -564,11 +575,12 @@ GridLayout GetGridLayout(void) {
     for (int i = 0; i < count; i++) {
         aspects[i] = mixSys ? GridItemAspect(i) : GridItemKnownAspect(i);
     }
-    Grid_Pack(sysId, g.screenW, g.screenH, g.originX, g.contentW,
+    Grid_Pack(sysId, layW, layH, layOriginX, g.contentW,
               aspects, count, MOSAIC_GAP, MOSAIC_VISIBLE_ROWS,
               laid, MAX_GAMES, &g.totalH, &g.rowCount);
+    g.contentW = g.screenW - g.originX;
     for (int i = 0; i < count; i++) {
-        Rectangle slot = { laid[i].x, laid[i].y, laid[i].w, laid[i].h };
+        Rectangle slot = { laid[i].x + layOffX, laid[i].y, laid[i].w, laid[i].h };
         g.slots[i] = slot;
         g.items[i] = slot;
         g.itemRows[i] = laid[i].row;
@@ -608,8 +620,7 @@ static int GridNavigate(const GridLayout *g, int idx, int count, OrderNav dir) {
     if (dir == ORDER_NAV_LEFT) return idx > 0 ? idx - 1 : idx;
     if (dir == ORDER_NAV_RIGHT) return idx + 1 < count ? idx + 1 : idx;
     if (g->rowCount <= 1) return idx;
-    int targetRow = dir == ORDER_NAV_UP ? (row + g->rowCount - 1) % g->rowCount
-                                        : (row + 1) % g->rowCount;
+    int targetRow = dir == ORDER_NAV_UP ? row - 1 : row + 1;
     float center = g->items[idx].x + g->items[idx].width * 0.5f;
     int best = idx;
     float bestDistance = INFINITY;
@@ -1007,6 +1018,12 @@ static bool GameBinaryPresent(const GameEntry *game) {
 }
 
 
+/* Borrow / Completionist modes (modes.h, included later with the UI). */
+static bool Modes_Allows(int sys, const GameEntry *g);
+typedef enum { MODES_OPEN = 0, MODES_BLOCK_BORROW, MODES_BLOCK_LENT, MODES_BLOCK_LOCKED } ModesBlock;
+static ModesBlock Modes_BlockOf(int sys, const GameEntry *g);
+static const char *Modes_BlockText(ModesBlock b);
+
 /* Grid tint: games that cannot launch yet are dimmed. */
 static Color GameTint(int gameIdx) {
     /* Launchability costs several stat() calls; the grid asks for every
@@ -1028,6 +1045,7 @@ static Color GameTint(int gameIdx) {
     } else {
         launchable = GameIsLaunchable(g);
     }
+    if (launchable && !Modes_Allows(currentSystem, g)) launchable = false;   /* Borrow / Completionist modes */
     return launchable ? WHITE : (Color){ 110, 110, 110, 255 };
 }
 
@@ -1086,6 +1104,23 @@ typedef enum State {
 } State;
 
 static State currentState = SYSTEMS;
+
+static int Modes_MenuColors(void);   /* Settings > Menu colors (modes.h) */
+#include "theme.h"
+/* Menu sounds go through the per-system controller theme (theme.h) when it has a sound for them. */
+static void Theme_SfxPlay(SfxId id) {
+    ThemeSfx s;
+    switch (id) {
+        case SFX_NAVIGATE: case SFX_SIDE_MOVE: case SFX_MENU_TICK: s = THEME_MOVE; break;
+        case SFX_CLICK: case SFX_SIDE_ACCEPT: case SFX_MENU_ENTER: case SFX_SIDE_ENTER: s = THEME_SELECT; break;
+        case SFX_SIDE_BACK: case SFX_SIDE_LEAVE: s = THEME_BACK; break;
+        case SFX_GAME_OPEN: s = THEME_START; break;
+        case SFX_EDGE: s = THEME_EDGE; break;
+        default: Sfx_Play(id); return;
+    }
+    if (!Theme_Play(s)) Sfx_Play(id);
+}
+#define Sfx_Play Theme_SfxPlay
 
 /* GameIdx, launchingGameIdx, isLaunching, viewportY: declared with the cover loader. */
 
@@ -1489,9 +1524,16 @@ static bool Live_IsSame(int sys, int game)
 }
 
 static bool liveShowAfterFrame;
+static void Notify_Show(const char *text, Texture2D img, bool own);
+
 static void Live_Resume(void)
 {
     if (!live.parked) return;
+    if (live.sys >= 0 && live.sys < systemCount && live.game >= 0 && live.game < *systems[live.sys].gameCount
+        && !Modes_Allows(live.sys, &systems[live.sys].games[live.game])) {   /* Borrow / Completionist modes */
+        Notify_Show(Modes_BlockText(Modes_BlockOf(live.sys, &systems[live.sys].games[live.game])), (Texture2D){ 0 }, false);
+        return;
+    }
     if (live.embedded) {
         Embed_Unpark();
         live.parked = false;
@@ -1531,7 +1573,11 @@ static void Live_ConfirmInput(bool gpUp, bool gpDown, bool gpConfirm, bool gpBac
             int next = liveConfirmGame;
             liveConfirm = 0;
             liveConfirmT = 0.0f;
-            if (next >= 0 && next < ActiveGameCount() && GameIsLaunchable(&ActiveGames()[next])) {
+            if (next >= 0 && next < ActiveGameCount() && GameIsLaunchable(&ActiveGames()[next])
+                && !Modes_Allows(currentSystem, &ActiveGames()[next])) {
+                Notify_Show(Modes_BlockText(Modes_BlockOf(currentSystem, &ActiveGames()[next])), (Texture2D){ 0 }, false);
+                liveConfirm = 0;
+            } else if (next >= 0 && next < ActiveGameCount() && GameIsLaunchable(&ActiveGames()[next])) {
                 isLaunching = true;
                 launchingGameIdx = next;
                 GameIdx = next;
@@ -1831,7 +1877,7 @@ static const float SYS_TILE_Y         = 300.0f;
 static const float SYS_ROW_LEFT       = 164.0f;   /* tile 0's left edge at rest */
 static const float SYS_ROW_EDGE_L     = 112.0f;   /* the focused tile stays this far from the left edge... */
 static const float SYS_ROW_EDGE_R     = 112.0f;   /* ...and from the right edge (the row pans to keep it) */
-static const float SYS_ROW_SCROLL_SEC = 0.30f;    /* edge pan, ease-out */
+static const float SYS_ROW_SCROLL_SEC = 0.18f;    /* edge pan, ease-out */
 
 static float sysScrollX    = 0.0f;   /* 1920-space x of tile 0 */
 static float sysScrollFrom = 0.0f;
@@ -1908,6 +1954,7 @@ static Rectangle SystemTileRect(int i, float *radius) {
     SystemRowLayout L = SystemRow((float)GetScreenWidth(), (float)GetScreenHeight());
     float s = SystemTileScale(i), c = L.card * s;
     float x = L.x0 + (float)i * (L.card + L.gap) - (c - L.card) * 0.5f;
+    if (i == currentSystem) x += SysNudgeX() * L.card / SYS_TILE;
     if (radius) *radius = c * MENU_CARD_ROUNDNESS * 0.5f;
     return (Rectangle){ x, L.y - (c - L.card) * 0.5f, c, c };
 }
@@ -1930,8 +1977,9 @@ static Rectangle SystemTileRect(int i, float *radius) {
 #define MENU_BAR_POWER        0xF0425  /* nf-md-power */
 #define MENU_BAR_CLOUD        0xF0ED   /* nf-fa-cloud_download: the Downloads screen */
 #define MENU_BAR_IMAGE        0xF03E   /* nf-fa-image: the Screenshots album */
-#define MENU_BAR_ICON_COUNT   5
-enum { MENU_BAR_DL = 0, MENU_BAR_GET = 1, MENU_BAR_SHOT = 2, MENU_BAR_CTL = 3, MENU_BAR_PWR = 4 };   /* menuBarFocus */
+#define MENU_BAR_MUSIC        0xF075A  /* nf-md-music: the Music player */
+#define MENU_BAR_ICON_COUNT   7
+enum { MENU_BAR_DL = 0, MENU_BAR_GET = 1, MENU_BAR_SHOT = 2, MENU_BAR_CTL = 3, MENU_BAR_MUS = 4, MENU_BAR_SET = 5, MENU_BAR_PWR = 6 };   /* menuBarFocus */
 static bool ctlOpen;   /* the Controllers screen (ctl_ui.h) */
 static bool dlOpen;    /* the Downloads screen (downloads_ui.h) */
 static bool albumOpen; /* the Screenshots album (album_ui.h) */
@@ -1986,6 +2034,9 @@ static void Lang_ConfigPath(char *dst, size_t n) {
 #include "upd_ui.h"
 #include "padgame_ui.h"
 #include "notify.h"
+#include "modes.h"
+#include "music_ui.h"
+#include "modes_ui.h"
 
 /* The map of a system (padmap.h) is the games' buttons; NSO's own menus do not read it (one input on
  * every screen: the nav pad, ctl_ui.h). */
@@ -2098,7 +2149,7 @@ static void DrawSidebar(Color systemBg, Font font) {
     /* Icon textures first: render-texture passes cannot run inside the scissor. */
     Texture2D iconTex[SB_ITEM_COUNT];
     for (int i = 0; i < SB_ITEM_COUNT; i++) {
-        Color fg = (i == sidebar.item) ? systemBg : WHITE;
+        Color fg = (i == sidebar.item) ? Theme_SelectedIcon(systemBg) : Theme_Text();
         iconTex[i] = SidebarIcon_Render(i, iconBox, iconS, fg, SidebarAnim_Progress(i), sbAnimDir[i]);
     }
 
@@ -2118,7 +2169,7 @@ static void DrawSidebar(Color systemBg, Font font) {
     for (int i = 0; i < SB_ITEM_COUNT; i++) {
         float y = SidebarRowY(i);
         bool sel = (i == sidebar.item);
-        Color fg = WHITE;
+        Color fg = Theme_Text();
         if (sel) {
             /* Morph like the old gear strip: rail = padded rounded square,
              * open = full-width sharp bar (pink while the panel has focus). */
@@ -2126,10 +2177,10 @@ static void DrawSidebar(Color systemBg, Font font) {
             float roundness = SIDEBAR_HIGHLIGHT_ROUNDNESS * (1.0f - t);
             Rectangle bar = { pad, y - boxS * 0.5f, boxS + (sidebar.width - boxS) * t, boxS };
             if (t <= 0.0f) bar.width = boxS;
-            Color bc = ColorLerp(WHITE, pink, sbPanelA);
+            Color bc = ColorLerp(Theme_Text(), pink, sbPanelA);
             if (roundness < 0.001f) DrawRectangleRec(bar, bc);
             else DrawRectangleRounded(bar, roundness, 8, bc);
-            fg = systemBg;
+            fg = Theme_SelectedIcon(systemBg);
         }
         {
             float ts = (float)iconTex[i].width;
@@ -2358,6 +2409,7 @@ static void DrawSlotImages_Selected(const GridLayout *layout, Texture2D *images,
     unsigned char b = (unsigned char)(255 * (1.0f - pulse));
     unsigned char a = (unsigned char)(255 * (1.0f - pulse * 0.95f));
     Color line_color = {r, g, b, a};
+    line_color = Theme_Border(line_color);   /* themed: the red selection border */
 
     if (!hideFlip && !coverRevealFlip[GameIdx]) {
         if (gridLifted) {
@@ -2573,7 +2625,8 @@ static bool OverlayActive(void) {
         || sbWidthPhase != SB_WIDTH_IDLE
         || mosaicExitPhase != MOSAIC_EXIT_NONE
         || liveConfirm != 0
-        || powerDialogOpen || ctlOpen || dlOpen || albumOpen;
+        || powerDialogOpen || ctlOpen || dlOpen || albumOpen
+        || modesUi.open || modesUi.confirm || musicUi.open;
 }
 
 /* A game is launchable once its configured binary exists. */
@@ -2870,7 +2923,13 @@ static void SelectSystem(int direction) {
     int next = currentSystem + direction;
     if (HomeCount() == 0) return;
     if (currentSystem < 0 || currentSystem >= HomeCount()) { currentSystem = 0; return; }
-    if (next >= 0 && next < HomeCount()) currentSystem = next;
+    if (next >= 0 && next < HomeCount()) {
+        currentSystem = next;
+        Sfx_Play(SFX_NAVIGATE);
+    } else {
+        HomeAnim_Nudge(direction);
+        Sfx_Play(SFX_EDGE);
+    }
 }
 
 /* Unload large frontend images once a game is running, keeping the current
@@ -2977,6 +3036,27 @@ static int Window_EnsureOnScreen(void)
         SetWindowPosition(x, y);
     }
     return 1;
+}
+
+/* Borderless fullscreen at the current monitor's resolution: the window takes the monitor's size. */
+static void Window_FitMonitor(void)
+{
+    if (IsWindowState(FLAG_BORDERLESS_WINDOWED_MODE)) return;
+    ToggleBorderlessWindowed();
+}
+
+/* F11: leave borderless fullscreen for a resizable window, or go back to it. */
+static void Window_FullscreenKey(void)
+{
+    if (!IsKeyPressed(KEY_F11)) return;
+    if (IsWindowState(FLAG_BORDERLESS_WINDOWED_MODE)) {
+        int m = GetCurrentMonitor();
+        ToggleBorderlessWindowed();
+        SetWindowSize(GetMonitorWidth(m) * 3 / 4, GetMonitorHeight(m) * 3 / 4);
+        Window_EnsureOnScreen();
+    } else {
+        Window_FitMonitor();
+    }
 }
 
 /* The Suspend Menu -> Rewind half of the handoff: ZL / Backspace / the N64 Star button, pressed on the top
@@ -3163,6 +3243,18 @@ static void HandleSystemsInput(const NavInput *in, bool canNavigate, bool overla
         nsoQuit = true;
         return;
     }
+    if (musicUi.open) {
+        Music_Input(IsKeyPressed(KEY_UP) || gpUp, IsKeyPressed(KEY_DOWN) || gpDown,
+                    IsKeyPressed(KEY_LEFT) || gpLeft, IsKeyPressed(KEY_RIGHT) || gpRight,
+                    IsKeyPressed(KEY_A) || gpConfirm, IsKeyPressed(KEY_B) || gpBack);
+        return;
+    }
+    if (modesUi.open) {
+        Modes_ScreenInput(IsKeyPressed(KEY_UP) || gpUp, IsKeyPressed(KEY_DOWN) || gpDown,
+                          IsKeyPressed(KEY_LEFT) || gpLeft, IsKeyPressed(KEY_RIGHT) || gpRight,
+                          IsKeyPressed(KEY_A) || gpConfirm, IsKeyPressed(KEY_B) || gpBack);
+        return;
+    }
     if (albumOpen) {
         Album_Input(IsKeyPressed(KEY_UP) || gpUp, IsKeyPressed(KEY_DOWN) || gpDown,
                     IsKeyPressed(KEY_LEFT) || gpLeft, IsKeyPressed(KEY_RIGHT) || gpRight,
@@ -3198,7 +3290,15 @@ static void HandleSystemsInput(const NavInput *in, bool canNavigate, bool overla
         }
         return;
     }
-    if (canNavigate && menuBarFocus < 0 && HomeCount() > 1) {
+    /* X on the system whose game is parked in the background closes that game. */
+    if (canNavigate && menuBarFocus < 0 && live.parked && currentSystem == live.sys
+        && (IsKeyPressed(KEY_X) || padCUp
+            || (IsGamepadAvailable(nsoNavPad) && IsGamepadButtonPressed(nsoNavPad, NSO_BTN_X)))) {
+        Live_Close();
+        Sfx_Play(SFX_CLICK);
+        return;
+    }
+    if (canNavigate && menuBarFocus < 0 && HomeCount() > 0) {
         if (IsKeyPressed(KEY_LEFT) || gpLeft) {
             SelectSystem(-1);
         }
@@ -3240,6 +3340,12 @@ static void HandleSystemsInput(const NavInput *in, bool canNavigate, bool overla
         } else if (menuBarFocus == MENU_BAR_CTL && okBar) {
             Ctl_Open();
             Sfx_Play(SFX_CLICK);
+        } else if (menuBarFocus == MENU_BAR_MUS && okBar) {
+            Music_Open();         /* the Music player (music_ui.h) */
+            Sfx_Play(SFX_CLICK);
+        } else if (menuBarFocus == MENU_BAR_SET && okBar) {
+            Modes_OpenScreen();   /* the Settings screen (modes_ui.h) */
+            Sfx_Play(SFX_CLICK);
         } else if (menuBarFocus == MENU_BAR_PWR && okBar) {
             powerDialogOpen = true;
             powerDialogRow = 2;   /* Cancel */
@@ -3271,6 +3377,21 @@ static void HandleMosaicInput(const NavInput *in, bool canNavigate, bool overlay
         && !HideFlip_Active();
     SortY_Update(canNavigate && mosaicIdle,
                  canNavigate && mosaicIdle && gameCount > 0 && GameIdx < gameCount);
+    if (modesUi.confirm) {
+        Modes_ConfirmInput(IsKeyPressed(KEY_LEFT) || gpLeft, IsKeyPressed(KEY_RIGHT) || gpRight,
+                           IsKeyPressed(KEY_A) || gpConfirm, IsKeyPressed(KEY_B) || gpBack);
+        return;
+    }
+    if (modesUi.open) {
+        Modes_ScreenInput(IsKeyPressed(KEY_UP) || gpUp, IsKeyPressed(KEY_DOWN) || gpDown,
+                          IsKeyPressed(KEY_LEFT) || gpLeft, IsKeyPressed(KEY_RIGHT) || gpRight,
+                          IsKeyPressed(KEY_A) || gpConfirm, IsKeyPressed(KEY_B) || gpBack);
+        return;
+    }
+    if (mosaicIdle && modes.borrowOn && !Modes_Borrowed() && Modes_SelectPressed()) {
+        Modes_GridSelect();
+        return;
+    }
     if (liveConfirm != 0) {
         Live_ConfirmInput(gpUp, gpDown, gpConfirm, gpBack);
         return;
@@ -3330,6 +3451,7 @@ static void HandleMosaicInput(const NavInput *in, bool canNavigate, bool overlay
         if (dir >= 0) {
             int next = GridNavigate(grid, GameIdx, gameCount, (OrderNav)dir);
             if (next != GameIdx) Sfx_Play(SFX_NAVIGATE);
+            else if (grid && GameIdx >= 0 && GameIdx < gameCount) Sfx_Play(SFX_EDGE);
             Grid_MoveLifted(next);
         }
         return;
@@ -3369,6 +3491,7 @@ static void HandleMosaicInput(const NavInput *in, bool canNavigate, bool overlay
         if (dir >= 0) {
             int next = GridNavigate(grid, GameIdx, gameCount, (OrderNav)dir);
             if (next != GameIdx) Sfx_Play(SFX_NAVIGATE);
+            else if (canNavigate && grid && GameIdx >= 0 && GameIdx < gameCount) Sfx_Play(SFX_EDGE);
             GameIdx = next;
         }
     }
@@ -3380,7 +3503,10 @@ static void HandleMosaicInput(const NavInput *in, bool canNavigate, bool overlay
             /* First A on a newly installed, not yet revealed NEW tile
              * only plays the flip; the next A opens the game. */
         } else if (gameCount > 0 && GameIdx < gameCount) {
-            if (GameIsLaunchable(&ActiveGames()[GameIdx])) {
+            if (GameIsLaunchable(&ActiveGames()[GameIdx])
+                && !Modes_Allows(currentSystem, &ActiveGames()[GameIdx])) {
+                Notify_Show(Modes_BlockText(Modes_BlockOf(currentSystem, &ActiveGames()[GameIdx])), (Texture2D){ 0 }, false);
+            } else if (GameIsLaunchable(&ActiveGames()[GameIdx])) {
                 if (live.parked && !Live_IsSame(currentSystem, GameIdx)) {
                     Sfx_Play(SFX_CLICK);
                     liveConfirm = 1;
@@ -3615,6 +3741,8 @@ static void App_Shutdown(Font font)
     SortPanel_Unload();
     SidebarIcons_Unload();
     UnloadSystems();
+    Theme_Unload();
+    Music_Close();
     Sfx_Shutdown();
     CloseWindow();
 }
@@ -3641,8 +3769,10 @@ int main(int argc, char **argv) {
     AssetPack_Install();
 #endif
     if (!getenv("NSO_PERF_NOMSAA")) SetConfigFlags(FLAG_MSAA_4X_HINT);   /* tools/perfgate off-screen: software GL */
+    SetConfigFlags(FLAG_WINDOW_RESIZABLE);   /* free resize; the layout follows the window */
     InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "NSO");
     Window_EnsureOnScreen();
+    Window_FitMonitor();   /* borderless fullscreen at the monitor's resolution; F11 leaves / returns */
     N64Pad_CButtonsHook = Ctl_PadUsesCButtons;   /* pads get their mappings from ctl_ui.h (Ctl_Tick) */
     SetWindowTitle("NSO");
     SetTargetFPS(FPS);
@@ -3671,6 +3801,7 @@ int main(int argc, char **argv) {
         Lang_Set(Lang_Load(cfg));
     }
     SysSettings_LoadAll();
+    Modes_Load();
     Pad_LoadMaps();
     CoverReveal_LoadAll();
     SortPanel_LoadAll();
@@ -3711,6 +3842,7 @@ int main(int argc, char **argv) {
     bool lateInitDone = false;   /* what only games need waits for the first frame */
     int winFixFrames = 120;   /* a window manager may move the window right after it maps */
     while (!WindowShouldClose() && !nsoQuit && !nsoQuitSignal) {
+        Window_FullscreenKey();
         if (winFixFrames > 0 && (--winFixFrames % 10) == 0) Window_EnsureOnScreen();
 
         N64Pad_Poll();   /* rumble devices */
@@ -4113,6 +4245,9 @@ int main(int argc, char **argv) {
         }
 
         SortPanel_Play(Live_Busy() || currentState == EMBED);
+        Modes_Tick();
+        Music_Update();
+        Modes_PollCompletion();
 
         if (!trans.sliding) UpdateSplash(dt);
 
@@ -4149,6 +4284,7 @@ int main(int argc, char **argv) {
 #endif
 
         BeginDrawing();
+        Theme_Update();
 
         DrawScreen(font, Mosaicbg, gridHold, gameOwnsScreen, externalResumeAfterFrame);
 
@@ -4162,6 +4298,11 @@ int main(int argc, char **argv) {
 
         Album_CaptureCleanup();
         Album_CaptureInput();
+        if (modesUi.open) Modes_ScreenDraw(font, (float)GetScreenWidth(), (float)GetScreenHeight());
+        if (musicUi.open) Music_Draw(font, (float)GetScreenWidth(), (float)GetScreenHeight());
+        Modes_ConfirmDraw(font, (float)GetScreenWidth(), (float)GetScreenHeight());
+        Modes_SelectedNoteDraw(font);
+        Modes_IndicatorDraw(font);
         Notify_Draw();   /* the floating notification, over everything */
         Album_CaptureFrame();
         Debug_Screenshot();

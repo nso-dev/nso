@@ -60,7 +60,6 @@ void Rewind_SetCrt(bool on);
 void Rewind_LocalSetOldest(bool any, uint32_t frame);
 /* The frame a step in progress stops at (0 = none), and the game's frames per thumbnail / snapshot. */
 uint32_t Rewind_LocalStopAt(void);
-uint32_t Rewind_LocalStride(void);
 /* The font holding nf-fa-star (U+F005), for the N64 captions' Star button. */
 void Rewind_SetStarFont(Font font);
 /* Local mode (in-process games): pic = where the game is drawn on screen; fw x fh = its frame size. */
@@ -82,8 +81,6 @@ void Rewind_LocalPublishCount(void);
 bool Rewind_LocalPixelsDue(void);
 /* The picture of the frame on display, without counting a frame. */
 void Rewind_LocalShow(const unsigned char *rgb24, int w, int h);
-/* The game's frame rate: one thumbnail per second of the game (60 frames at 60 fps). */
-void Rewind_SetLocalFps(double fps);
 /* The game jumped (suspend point, restart): the history no longer leads to it. */
 void Rewind_LocalClear(void);
 
@@ -97,7 +94,7 @@ void Rewind_LocalClear(void);
 #include <string.h>
 #if defined(__linux__)
 
-enum { RW_MAGIC = 0x3157524E, RW_FW = 256, RW_FH = 240, RW_SLOTS = 64, RW_HEAD = 4096,
+enum { RW_MAGIC = 0x3157524E, RW_FW = 256, RW_FH = 240, RW_SLOTS = 3,  RW_HEAD = 4096,
        RW_FRAME_BYTES = RW_FW * RW_FH * 4,
        RW_KC_REWIND = 191, RW_KC_FF = 192, RW_KC_PAUSE = 193 };   /* X keycodes of F13-F15 (evdev) */
 typedef struct {   /* the rewind header, in memory for in-process games */
@@ -579,7 +576,7 @@ void Rewind_BeginLocal(bool pixel, bool scanlines, bool crtgeom, bool showContro
     rw.shm->enabled = 1;
     rw.shm->stride = 60;
     rw.shm->nslots = RW_SLOTS;
-    rw.shm->maxhist = 599;   /* 600 frames of history */
+    rw.shm->maxhist = 3 * 60;   /* the last 3 snapshots, one every 60 frames */
     rw.pixel = pixel;
     rw.scanlines = scanlines;
     rw.crtgeom = crtgeom;
@@ -605,7 +602,6 @@ void Rewind_LocalCtl(bool *paused, bool *rewind, bool *ff)
 
 unsigned Rewind_LocalHistory(void) { return (rw.session && rw.local && rw.shm) ? rw.shm->history : 0; }
 uint32_t Rewind_LocalStopAt(void) { return (rw.session && rw.local && rw.shm) ? rw.shm->stop_at : 0; }
-uint32_t Rewind_LocalStride(void) { return (rw.session && rw.local && rw.shm && rw.shm->stride) ? rw.shm->stride : 60; }
 
 void Rewind_LocalSetOldest(bool any, uint32_t frame)
 {
@@ -616,12 +612,6 @@ void Rewind_LocalSetOldest(bool any, uint32_t frame)
     s->history = any && s->frame > frame ? s->frame - frame : 0;
     for (int i = 0; i < RW_SLOTS; i++)   /* a thumbnail before the oldest snapshot cannot be stepped to */
         if (!any || s->slot_frame[i] < frame) s->slot_frame[i] = 0;
-}
-
-void Rewind_SetLocalFps(double fps)
-{
-    if (!rw.session || !rw.local || !rw.shm || fps < 1.0 || fps > 240.0) return;
-    rw.shm->stride = (uint32_t)(fps + 0.5);
 }
 
 static void Rewind_LocalPixels(const unsigned char *rgb24, int w, int h)
@@ -892,7 +882,6 @@ void Rewind_SetTap(bool on) { (void)on; }
 void Rewind_SetCrt(bool on) { (void)on; }
 void Rewind_LocalSetOldest(bool any, uint32_t frame) { (void)any; (void)frame; }
 uint32_t Rewind_LocalStopAt(void) { return 0; }
-uint32_t Rewind_LocalStride(void) { return 60; }
 void Rewind_SetStarFont(Font font) { (void)font; }
 void Rewind_BeginLocal(bool a, bool b, bool c, bool d, Rectangle e, int fw, int fh)
 { (void)a; (void)b; (void)c; (void)d; (void)e; (void)fw; (void)fh; }
@@ -904,7 +893,6 @@ void Rewind_LocalPublish(const unsigned char *a, int w, int h, bool r) { (void)a
 void Rewind_LocalPublishCount(void) {}
 bool Rewind_LocalPixelsDue(void) { return false; }
 void Rewind_LocalShow(const unsigned char *a, int w, int h) { (void)a; (void)w; (void)h; }
-void Rewind_SetLocalFps(double fps) { (void)fps; }
 void Rewind_LocalClear(void) {}
 void Rewind_Draw(Font f, const char *a, const char *b, const char *c, const char *d, const char *e)
 { (void)f; (void)a; (void)b; (void)c; (void)d; (void)e; }

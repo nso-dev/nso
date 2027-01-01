@@ -226,9 +226,12 @@ static const float MENU_BAR_SCALE = 0.85f;
  * dips on A, the dock cursor glides between icons and scales in
  * when focus moves down from the row, and the Power dialog zooms in/out. Input never waits on these. */
 static const float SYS_RING_GLIDE_SEC = 0.13f;
-static const float SYS_FOCUS_LIFT     = 0.025f;   /* focused tile scale: 1 + this */
+static const float SYS_FOCUS_LIFT     = 0.0f;     /* focused tile scale: 1 + this */
 static const float SYS_PRESS_SEC      = 0.16f;
 static const float SYS_PRESS_DIP      = 0.04f;
+static const float SYS_NUDGE_SEC      = 0.18f;    /* end-of-row bump: out and back */
+static const float SYS_NUDGE_PX       = 10.0f;    /* bump distance, px at 1920 */
+static const float SYS_BREATH_SEC     = 1.8f;     /* ring brightness pulse while resting */
 static const float HOME_TITLE_SEC     = 0.18f;
 static const float HOME_FOCUS_SWAP_SEC = 0.12f;   /* ring <-> dock cursor fade */
 static const float POWER_DLG_SEC      = 0.16f;
@@ -238,6 +241,8 @@ static float sysRingI, sysRingFrom, sysRingTo, sysRingT = 1.0f;
 static bool sysRingInited;
 static float sysFocus[MAX_SYSTEMS];
 static float sysPressT = 1.0f;
+static float sysNudgeT = 1.0f;
+static float sysNudgeDir = 0.0f;
 static float sysRowFocusA = 1.0f;     /* 1 = the row has focus (ring + title shown) */
 static float barFocusA = 0.0f;        /* 1 = the dock has focus */
 static float barCurI, barCurFrom, barCurTo, barCurT = 1.0f;
@@ -265,6 +270,15 @@ static void HomeGlide(float *cur, float *from, float *to, float *t, float want, 
 
 static void HomeAnim_Press(void) { sysPressT = 0.0f; }
 
+/* End of the row: the selected tile and its ring bump a few px in the pressed direction and come back. */
+static void HomeAnim_Nudge(int dir) { sysNudgeDir = (float)dir; sysNudgeT = 0.0f; }
+
+static float SysNudgeX(void)
+{
+    if (sysNudgeT >= 1.0f) return 0.0f;
+    return sysNudgeDir * SYS_NUDGE_PX * sinf(sysNudgeT * 3.14159265f);
+}
+
 static void HomeAnim_Update(float dt)
 {
     bool row = menuBarFocus < 0;
@@ -277,6 +291,7 @@ static void HomeAnim_Update(float dt)
     for (int i = 0; i < systemCount; i++)
         HomeApproach(&sysFocus[i], (row && i == currentSystem) ? 1.0f : 0.0f, 0.14f, dt);
     if (sysPressT < 1.0f) { sysPressT += dt / SYS_PRESS_SEC; if (sysPressT > 1.0f) sysPressT = 1.0f; }
+    if (sysNudgeT < 1.0f) { sysNudgeT += dt / SYS_NUDGE_SEC; if (sysNudgeT > 1.0f) sysNudgeT = 1.0f; }
     HomeApproach(&sysRowFocusA, row ? 1.0f : 0.0f, HOME_FOCUS_SWAP_SEC, dt);
     HomeApproach(&barFocusA, row ? 0.0f : 1.0f, HOME_FOCUS_SWAP_SEC, dt);
     if (!row) {
@@ -334,7 +349,7 @@ static void DrawSystemMenuBar(float offsetX, float sw, float sh, SystemRowLayout
     midY = by + bh * 0.5f;
     icon = MENU_BAR_ICON * k;
     firstCx = bx + pad;
-    const int cps[MENU_BAR_ICON_COUNT] = { MENU_BAR_DOWNLOAD, MENU_BAR_CLOUD, MENU_BAR_IMAGE, MENU_BAR_CONTROLLERS, MENU_BAR_POWER };
+    const int cps[MENU_BAR_ICON_COUNT] = { MENU_BAR_DOWNLOAD, MENU_BAR_CLOUD, MENU_BAR_IMAGE, MENU_BAR_CONTROLLERS, MENU_BAR_MUSIC, SB_NERD_GEAR, MENU_BAR_POWER };
     Rectangle bar = { bx, by, bw, bh };
 
     DrawRectangleRounded(bar, 1.0f, 64, MENU_BAR_FILL);
@@ -383,7 +398,7 @@ static void DrawSystemMenuBar(float offsetX, float sw, float sh, SystemRowLayout
                 }
             }
             if (sel) {   /* the focused icon's name floats under it, fading/rising in on each move */
-                const char *lab = T(i == MENU_BAR_PWR ? S_BAR_SHUTDOWN : i == MENU_BAR_CTL ? S_BAR_CONTROLLERS
+                const char *lab = i == MENU_BAR_MUS ? "Music" : i == MENU_BAR_SET ? "Settings" : T(i == MENU_BAR_PWR ? S_BAR_SHUTDOWN : i == MENU_BAR_CTL ? S_BAR_CONTROLLERS
                                     : i == MENU_BAR_SHOT ? S_SHOT_TITLE
                                     : i == MENU_BAR_GET ? S_BAR_DOWNLOADS : S_UPD_TITLE);
                 float lfs = 36.0f * kHud, u = HomeEaseOut(barLabelT);
@@ -468,6 +483,38 @@ static void DrawSystemCardArt(const PlatformEntry *p, Rectangle dst, float r, Co
 }
 
 
+/* Neutral round avatar: NSO has no user avatar yet. Swap this drawing when one exists. */
+static void DrawPlayingAvatar(Vector2 c, float radius)
+{
+    Color body = { 196, 196, 200, 255 };
+    DrawCircleV(c, radius, (Color){ 108, 108, 114, 255 });
+    DrawCircleV((Vector2){ c.x, c.y - radius * 0.28f }, radius * 0.30f, body);
+    DrawCircleSector((Vector2){ c.x, c.y + radius * 0.62f }, radius * 0.52f, 180.0f, 360.0f, 32, body);
+}
+
+/* "Playing" badge on the main-menu tile of the system whose game is parked (running, suspended) in the
+ * background, after the Switch home: a round avatar with a thin white ring at the bottom-left corner,
+ * overlapping the tile's lower-left edge, and a black fully rounded pill with white "Playing" that
+ * reaches about 85% of the tile width. */
+static void DrawPlayingBadge(Rectangle tile)
+{
+    Font f = slotFont.texture.id != 0 ? slotFont : GetFontDefault();
+    const char *text = "Playing";
+    float d = tile.width * 0.16f, ar = d * 0.5f;
+    Vector2 ac = { tile.x + d * 0.30f, tile.y + tile.height - d * 0.10f };
+    float pillH = d * 0.74f;
+    float pillL = ac.x + ar * 0.25f, pillR = tile.x + tile.width * 0.85f;
+    Rectangle pill = { pillL, ac.y - pillH * 0.5f, pillR - pillL, pillH };
+    DrawRectangleRounded(pill, 1.0f, 20, BLACK);
+
+    float textL = ac.x + ar, fs = pillH * 0.58f;
+    Vector2 m = MeasureTextEx(f, text, fs, 0.0f);
+    DrawTextEx(f, text, (Vector2){ textL + (pillR - textL - m.x) * 0.5f, pill.y + (pillH - m.y) * 0.5f }, fs, 0.0f, WHITE);
+
+    DrawPlayingAvatar(ac, ar);
+    DrawRing(ac, ar - fmaxf(1.5f, d * 0.045f), ar, 0.0f, 360.0f, 48, WHITE);
+}
+
 static void DrawSystemMenu(float offsetX) {
     float sw = (float)GetScreenWidth();
     float sh = (float)GetScreenHeight();
@@ -487,16 +534,19 @@ static void DrawSystemMenu(float offsetX) {
     for (int i = 0; i < HomeCount(); i++) {
         float s = SystemTileScale(i), c = card * s;
         Rectangle dst = { x0 + (float)i * pitch - (c - card) * 0.5f, y - (c - card) * 0.5f, c, c };
+        if (i == currentSystem) dst.x += SysNudgeX() * card / SYS_TILE;
         if (dst.x > offsetX + sw || dst.x + c < offsetX) continue;
         DrawSystemTileBody(systems[i].platform, dst, r * s);
+        if (live.parked && live.sys == i) DrawPlayingBadge(dst);
     }
 
     /* The ring glides between tiles (sysRingI) and fades over to the dock cursor when the dock has focus. */
     if (sysRowFocusA > 0.001f && HomeCount() > 0) {
         float gapT, ringT, a = HomeEaseOut(sysRowFocusA), s = SystemTileScale(currentSystem);
-        float ringX = x0 + sysRingI * pitch;
+        float ringX = x0 + sysRingI * pitch + SysNudgeX() * card / SYS_TILE;
+        float breath = 0.70f + 0.30f * (0.5f + 0.5f * sinf((float)GetTime() * 2.0f * 3.14159265f / SYS_BREATH_SEC));
         MenuSelectRingParams(card, &gapT, &ringT);
-        DrawMenuSelectRing((Rectangle){ ringX, y, card, card }, r, gapT, ringT, s * (0.97f + 0.03f * a), a);
+        DrawMenuSelectRing((Rectangle){ ringX, y, card, card }, r, gapT, ringT, s * (0.97f + 0.03f * a), a * breath);
     }
 
     DrawSystemMenuBar(offsetX, sw, sh, L);

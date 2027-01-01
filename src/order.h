@@ -26,9 +26,9 @@ static inline size_t Order_LineLen(const char *p, const char **next)
 
 typedef enum { ORDER_NAV_LEFT, ORDER_NAV_RIGHT, ORDER_NAV_UP, ORDER_NAV_DOWN } OrderNav;
 
-/* Grid cursor step (same rules the grid always used): Right wraps to the
- * next row start, Left stops at column 0, Up/Down wrap rows and clamp to
- * the last game. Returns idx unchanged when count/cols are invalid. */
+/* Grid cursor step: Right continues to the next row start, Left stops at
+ * column 0, Up/Down stop at the first and last rows. Returns idx unchanged
+ * when count/cols are invalid. */
 int Order_GridNav(int idx, int count, int cols, OrderNav dir);
 /* Move element `from` to slot `to`, shifting the ones between (size <= 256). */
 void Order_Move(void *base, size_t size, int count, int from, int to);
@@ -56,16 +56,16 @@ int Order_GridNav(int idx, int count, int cols, OrderNav dir)
     switch (dir) {
         case ORDER_NAV_RIGHT:
             if (col < cols - 1 && idx + 1 < count) t = idx + 1;
-            else if (((row + 1) % rows) * cols < count) t = ((row + 1) % rows) * cols;
+            else if (row + 1 < rows) t = (row + 1) * cols;
             break;
         case ORDER_NAV_LEFT:
             if (col > 0) t = idx - 1;
             break;
         case ORDER_NAV_DOWN:
-            t = ((row + 1) % rows) * cols + col;
+            if (row + 1 < rows) t = (row + 1) * cols + col;
             break;
         case ORDER_NAV_UP:
-            t = ((row - 1 + rows) % rows) * cols + col;
+            if (row > 0) t = (row - 1) * cols + col;
             break;
     }
     return t >= count ? count - 1 : t;

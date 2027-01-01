@@ -1,5 +1,5 @@
-/* padui.h - Settings > Controller (NES, SNES, Mega Drive, N64 and GameCube): NES, SNES, Mega Drive and N64 are
- * drawn in white line art (raylib primitives); GameCube and Mega Drive use a reference line-art image with a lit white
+/* padui.h - Settings > Controller (NES, SNES, N64 and GameCube): NES, SNES, N64, GameCube and Mega Drive are
+ * drawn in white line art (raylib primitives) with a lit white
  * button for every pressed control, and sequential mapping. Included by main.c after the
  * settings page; uses its statics.
  *
@@ -1033,10 +1033,87 @@ static void PadGcFillBetween(PadView v, const Vector2 *cap, int nc, const Vector
 }
 
 
+/* GameCube line art, traced from the reference picture assets/ui/gamecube-lines.png (its centre lines),
+ * in the same reference units as the button fills below (picture pixel + (PADGC_OX, PADGC_OY)). */
+static const Vector2 gcLine1[42] = {
+    {357, 287}, {407, 294}, {448, 310}, {483, 333}, {518, 369}, {545, 416}, {557, 462}, {559, 497},
+    {555, 545}, {562, 572}, {580, 597}, {607, 617}, {631, 640}, {647, 664}, {657, 686}, {665, 720},
+    {666, 747}, {655, 793}, {638, 823}, {618, 846}, {583, 870}, {564, 878}, {528, 887}, {497, 886},
+    {462, 877}, {425, 855}, {399, 828}, {384, 802}, {375, 776}, {368, 735}, {355, 710}, {333, 691},
+    {281, 671}, {226, 634}, {190, 591}, {163, 539}, {159, 473}, {167, 433}, {183, 395}, {210, 356},
+    {259, 313}, {308, 294},
+};
+static const Vector2 gcLine2[39] = {
+    {674, 205}, {775, 207}, {853, 218}, {923, 235}, {984, 255}, {1029, 277}, {1025, 288}, {1008, 289},
+    {980, 297}, {950, 310}, {925, 325}, {893, 353}, {868, 386}, {855, 412}, {842, 450}, {838, 484},
+    {842, 543}, {838, 564}, {827, 585}, {820, 586}, {770, 573}, {716, 567}, {644, 571}, {577, 586},
+    {569, 583}, {561, 568}, {555, 542}, {559, 500}, {557, 459}, {546, 417}, {524, 376}, {491, 339},
+    {449, 310}, {407, 293}, {362, 287}, {360, 277}, {402, 256}, {453, 240}, {563, 215},
+};
+static const Vector2 gcLine3[44] = {
+    {1050, 287}, {1096, 295}, {1143, 313}, {1177, 341}, {1196, 361}, {1223, 403}, {1238, 449}, {1242, 473},
+    {1238, 534}, {1209, 594}, {1191, 618}, {1169, 640}, {1130, 666}, {1071, 690}, {1047, 710}, {1034, 733},
+    {1027, 771}, {1017, 801}, {1001, 829}, {979, 852}, {941, 875}, {899, 887}, {867, 887}, {823, 875},
+    {779, 847}, {757, 822}, {742, 795}, {732, 765}, {729, 742}, {731, 718}, {738, 691}, {749, 667},
+    {768, 639}, {789, 618}, {818, 597}, {835, 573}, {842, 545}, {838, 488}, {842, 454}, {856, 411},
+    {883, 366}, {918, 331}, {964, 304}, {1011, 289},
+};
+static const Vector2 gcLine4[27] = {
+    {1234, 542}, {1242, 546}, {1243, 550}, {1260, 675}, {1267, 776}, {1267, 839}, {1263, 887}, {1248, 956},
+    {1228, 1003}, {1214, 1022}, {1199, 1035}, {1184, 1042}, {1164, 1044}, {1146, 1038}, {1127, 1022}, {1114, 1003},
+    {1101, 974}, {1082, 908}, {1060, 769}, {1053, 746}, {1041, 722}, {1050, 707}, {1067, 693}, {1132, 666},
+    {1170, 640}, {1190, 620}, {1209, 595},
+};
+static const Vector2 gcLine5[24] = {
+    {159, 551}, {169, 550}, {192, 595}, {213, 622}, {232, 640}, {270, 666}, {337, 694}, {350, 705},
+    {360, 721}, {339, 777}, {317, 900}, {288, 997}, {266, 1031}, {255, 1039}, {238, 1044}, {226, 1044},
+    {208, 1038}, {191, 1025}, {178, 1009}, {155, 962}, {141, 901}, {135, 847}, {138, 744}, {146, 638},
+};
+static const Vector2 gcLine6[15] = {
+    {361, 399}, {393, 410}, {425, 426}, {439, 453}, {451, 486}, {441, 522}, {426, 553}, {398, 569},
+    {364, 583}, {344, 577}, {300, 556}, {282, 521}, {272, 490}, {285, 454}, {299, 426},
+};
+static const Vector2 gcLine7[10] = {
+    {882, 645}, {895, 648}, {949, 674}, {973, 733}, {949, 795}, {887, 823}, {878, 822}, {822, 798},
+    {794, 736}, {822, 671},
+};
+static const Vector2 gcLine8[24] = {
+    {498, 654}, {539, 655}, {545, 668}, {545, 705}, {589, 706}, {594, 708}, {597, 714}, {596, 755},
+    {587, 759}, {546, 759}, {545, 797}, {542, 806}, {536, 809}, {495, 808}, {490, 800}, {489, 759},
+    {442, 759}, {435, 756}, {432, 749}, {432, 718}, {437, 708}, {490, 704}, {490, 664}, {493, 657},
+};
+static const Vector2 gcLine9[16] = {
+    {1032, 424}, {1057, 426}, {1082, 439}, {1096, 455}, {1106, 486}, {1103, 507}, {1093, 528}, {1075, 544},
+    {1046, 554}, {1021, 551}, {997, 538}, {984, 523}, {974, 498}, {976, 475}, {986, 453}, {1007, 433},
+};
+static const Vector2 gcLine10[15] = {
+    {1145, 399}, {1163, 404}, {1180, 418}, {1196, 452}, {1196, 473}, {1187, 498}, {1176, 511}, {1161, 517},
+    {1149, 515}, {1139, 507}, {1133, 489}, {1132, 462}, {1117, 432}, {1120, 417}, {1125, 409},
+};
+static const Vector2 gcLine11[16] = {
+    {1005, 331}, {1031, 334}, {1049, 346}, {1055, 359}, {1055, 371}, {1050, 382}, {1037, 391}, {1005, 394},
+    {972, 410}, {952, 406}, {945, 399}, {941, 389}, {942, 374}, {949, 360}, {972, 341}, {988, 334},
+};
+static const Vector2 gcLine12[14] = {
+    {909, 508}, {927, 509}, {945, 519}, {953, 530}, {958, 550}, {949, 575}, {936, 586}, {919, 591},
+    {902, 589}, {889, 582}, {880, 572}, {873, 552}, {876, 536}, {885, 521},
+};
+static const Vector2 gcLine13[13] = {
+    {1022, 242}, {1059, 243}, {1095, 256}, {1117, 271}, {1131, 285}, {1143, 305}, {1138, 311}, {1095, 294},
+    {1075, 289}, {1041, 286}, {1030, 277}, {994, 260}, {993, 250},
+};
+static const Vector2 gcLine14[13] = {
+    {350, 240}, {365, 241}, {393, 250}, {395, 260}, {358, 277}, {347, 286}, {309, 293}, {264, 311},
+    {258, 307}, {264, 291}, {273, 278}, {291, 260}, {318, 246},
+};
+static const Vector2 gcLine15[15] = {
+    {695, 460}, {707, 461}, {717, 466}, {727, 478}, {730, 489}, {730, 497}, {723, 513}, {714, 520},
+    {701, 524}, {687, 522}, {679, 517}, {673, 511}, {667, 497}, {668, 484}, {676, 470},
+};
+static const struct { const Vector2 *p; int n; } gcLineAll[] = {{ gcLine1, (int)(sizeof gcLine1 / sizeof gcLine1[0]) }, { gcLine2, (int)(sizeof gcLine2 / sizeof gcLine2[0]) }, { gcLine3, (int)(sizeof gcLine3 / sizeof gcLine3[0]) }, { gcLine4, (int)(sizeof gcLine4 / sizeof gcLine4[0]) }, { gcLine5, (int)(sizeof gcLine5 / sizeof gcLine5[0]) }, { gcLine6, (int)(sizeof gcLine6 / sizeof gcLine6[0]) }, { gcLine7, (int)(sizeof gcLine7 / sizeof gcLine7[0]) }, { gcLine8, (int)(sizeof gcLine8 / sizeof gcLine8[0]) }, { gcLine9, (int)(sizeof gcLine9 / sizeof gcLine9[0]) }, { gcLine10, (int)(sizeof gcLine10 / sizeof gcLine10[0]) }, { gcLine11, (int)(sizeof gcLine11 / sizeof gcLine11[0]) }, { gcLine12, (int)(sizeof gcLine12 / sizeof gcLine12[0]) }, { gcLine13, (int)(sizeof gcLine13 / sizeof gcLine13[0]) }, { gcLine14, (int)(sizeof gcLine14 / sizeof gcLine14[0]) }, { gcLine15, (int)(sizeof gcLine15 / sizeof gcLine15[0]) } };
 
-
-/* GameCube: the original reference line art (white on transparent) is drawn as a
- * texture into the same box the procedural outline used, with press/highlight
+/* GameCube: the line art above is drawn with raylib primitives, like the NES and SNES
+ * controllers, with press/highlight
  * fills, D-pad arrows, and moving stick rings on top, aligned to the picture.
  * (x, y) is the box's top-left, w its width; lit[b] fills that control white. */
 #define PADGC_W 1141.0f
@@ -1158,43 +1235,24 @@ static const Vector2 gcUnderR[58] = {
 };
 
 
-static Texture2D gcLinesTex;
-static bool gcLinesTried;
-
-/* Load a line-art picture once (white on transparent) with mipmaps, so it stays crisp at any size. */
-static void PadUi_LoadLines(Texture2D *tex, bool *tried, const char *path) {
-    Image img;
-    if (*tried) return;
-    *tried = true;
-    img = LoadImage(GetDataPath(path));
-    if (!img.data) return;
-    *tex = LoadTextureFromImage(img);
-    UnloadImage(img);
-    if (tex->id) {
-        GenTextureMipmaps(tex);
-        SetTextureFilter(*tex, TEXTURE_FILTER_TRILINEAR);
-    }
-}
-
 static void DrawGamecubeController(float x, float y, float w, const bool lit[PAD_MAX_BTN], Color c) {
     float s = w / PADGC_W;
-    float h = w * (PADGC_H / PADGC_W);
     PadView v = { x + (70.0f - PADGC_OX) * s, y + (165.0f - PADGC_OY) * s, s };
     float th = fmaxf(1.5f, 1.3f * w / 340.0f);
     float thM = th * 0.8f, thL = fmaxf(1.0f, th * 0.55f);
     Vector2 buf[256];
 
-    PadUi_LoadLines(&gcLinesTex, &gcLinesTried, "assets/ui/gamecube-lines.png");
-    if (gcLinesTex.id) {
-        DrawTexturePro(gcLinesTex,
-                       (Rectangle){ 0, 0, (float)gcLinesTex.width, (float)gcLinesTex.height },
-                       (Rectangle){ x, y, w, h },
-                       (Vector2){ 0, 0 }, 0.0f, c);
+    /* The line art: centre lines of the reference picture's strokes, drawn as closed outlines. */
+    for (int i = 0; i < (int)(sizeof gcLineAll / sizeof gcLineAll[0]); i++) {
+        int n = gcLineAll[i].n;
+        for (int j = 0; j < n; j++) buf[j] = PadV(v, gcLineAll[i].p[j].x, gcLineAll[i].p[j].y);
+        PadLoop(buf, n, th, c);
     }
+
     /* True circle around the left-stick octagon (deliberate; the image's non-circular well was removed). */
     PadCircle(PadV(v, 362.0f, 490.6f), 120.6f * s, 10.0f * s, c);
 
-    /* Shoulder, face-button and Start fills when pressed or blinking. The outlines are in the image. */
+    /* Shoulder, face-button and Start fills when pressed or blinking. The outlines are the line art above. */
     if (lit[GC_BTN_L] || lit[GC_BTN_LA])
         PadGcFillBetween(v, gcTabL, (int)(sizeof gcTabL / sizeof gcTabL[0]),
                          gcUnderL, (int)(sizeof gcUnderL / sizeof gcUnderL[0]), c);
@@ -1260,6 +1318,107 @@ static void DrawGamecubeController(float x, float y, float w, const bool lit[PAD
     }
 }
 
+/* Mega Drive six-button pad line art, traced from the reference picture assets/ui/megadrive-lines.png
+ * (its centre lines, picture pixels), drawn with raylib primitives like the NES and SNES controllers.
+ * Mega Drive is not an installed system now, so no screen calls it yet. */
+#define PADMD_W 1121.0f
+#define PADMD_H 616.0f
+
+static const Vector2 mdLine1[61] = {
+    {343, 45}, {351, 44}, {387, 73}, {403, 79}, {487, 66}, {545, 62}, {626, 64}, {731, 79},
+    {746, 73}, {779, 45}, {785, 45}, {824, 57}, {866, 75}, {939, 118}, {993, 163}, {1031, 207},
+    {1065, 260}, {1080, 291}, {1096, 336}, {1107, 392}, {1106, 448}, {1092, 499}, {1070, 540}, {1041, 571},
+    {1006, 591}, {970, 601}, {925, 601}, {882, 589}, {840, 564}, {834, 556}, {791, 531}, {713, 500},
+    {657, 487}, {620, 482}, {528, 480}, {450, 489}, {378, 508}, {318, 534}, {288, 551}, {283, 559},
+    {244, 583}, {207, 598}, {179, 602}, {138, 598}, {112, 589}, {83, 572}, {62, 553}, {39, 520},
+    {22, 479}, {14, 442}, {12, 397}, {16, 364}, {24, 330}, {44, 277}, {67, 236}, {93, 200},
+    {132, 159}, {162, 134}, {204, 105}, {251, 79}, {300, 58},
+};
+static const Vector2 mdLine2[32] = {
+    {804, 115}, {835, 115}, {871, 123}, {896, 132}, {942, 158}, {963, 174}, {994, 205}, {1014, 233},
+    {1032, 271}, {1041, 305}, {1043, 343}, {1040, 366}, {1029, 400}, {1012, 430}, {993, 452}, {962, 475},
+    {938, 486}, {896, 497}, {854, 499}, {800, 490}, {754, 473}, {713, 448}, {682, 420}, {656, 385},
+    {641, 353}, {631, 311}, {632, 279}, {644, 236}, {665, 196}, {698, 159}, {727, 138}, {776, 119},
+};
+static const Vector2 mdLine3[32] = {
+    {309, 118}, {349, 120}, {384, 131}, {418, 152}, {441, 178}, {460, 213}, {471, 253}, {473, 296},
+    {464, 342}, {449, 377}, {423, 414}, {403, 434}, {361, 463}, {325, 479}, {278, 491}, {239, 493},
+    {198, 486}, {166, 473}, {138, 454}, {117, 432}, {102, 408}, {90, 376}, {84, 343}, {85, 323},
+    {92, 291}, {102, 264}, {123, 228}, {146, 200}, {173, 175}, {214, 148}, {240, 136}, {272, 125},
+};
+static const Vector2 mdLine4[32] = {
+    {297, 157}, {329, 161}, {357, 170}, {380, 182}, {406, 204}, {423, 228}, {436, 261}, {440, 292},
+    {439, 311}, {429, 349}, {418, 372}, {399, 399}, {379, 418}, {355, 434}, {318, 449}, {284, 454},
+    {260, 453}, {235, 448}, {206, 436}, {186, 423}, {167, 405}, {153, 385}, {142, 361}, {134, 331},
+    {133, 304}, {137, 282}, {149, 248}, {164, 223}, {182, 202}, {209, 182}, {232, 171}, {264, 161},
+};
+static const Vector2 mdLine5[28] = {
+    {284, 189}, {304, 190}, {330, 197}, {366, 218}, {382, 236}, {394, 256}, {402, 279}, {405, 299},
+    {404, 323}, {398, 346}, {389, 365}, {374, 386}, {354, 403}, {335, 414}, {313, 422}, {291, 425},
+    {266, 423}, {246, 417}, {209, 394}, {195, 378}, {183, 357}, {171, 311}, {179, 268}, {192, 242},
+    {205, 225}, {218, 213}, {243, 199}, {263, 192},
+};
+static const Vector2 mdLine6[26] = {
+    {267, 202}, {308, 201}, {315, 205}, {315, 256}, {321, 271}, {382, 273}, {388, 275}, {392, 281},
+    {390, 328}, {328, 330}, {318, 336}, {315, 406}, {310, 411}, {268, 411}, {263, 408}, {262, 342},
+    {256, 332}, {191, 330}, {185, 322}, {185, 284}, {188, 276}, {200, 273}, {253, 273}, {258, 270},
+    {262, 262}, {262, 207},
+};
+static const Vector2 mdLine7[16] = {
+    {538, 13}, {592, 12}, {671, 19}, {760, 38}, {769, 41}, {773, 49}, {752, 68}, {729, 79},
+    {647, 66}, {592, 62}, {505, 64}, {405, 79}, {381, 68}, {357, 47}, {361, 41}, {444, 22},
+};
+static const Vector2 mdLine8[15] = {
+    {744, 339}, {758, 339}, {777, 347}, {790, 362}, {795, 375}, {795, 392}, {786, 412}, {771, 424},
+    {755, 429}, {739, 428}, {722, 422}, {714, 415}, {703, 386}, {713, 357}, {726, 345},
+};
+static const Vector2 mdLine9[16] = {
+    {851, 292}, {867, 292}, {889, 302}, {898, 313}, {905, 332}, {904, 346}, {895, 365}, {883, 375},
+    {862, 382}, {849, 381}, {830, 372}, {820, 361}, {812, 338}, {816, 321}, {824, 307}, {835, 298},
+};
+static const Vector2 mdLine10[16] = {
+    {967, 258}, {978, 257}, {1002, 267}, {1013, 280}, {1019, 296}, {1018, 312}, {1010, 329}, {997, 340},
+    {976, 347}, {963, 346}, {943, 336}, {935, 327}, {927, 304}, {932, 284}, {940, 272}, {950, 264},
+};
+static const Vector2 mdLine11[13] = {
+    {531, 480}, {618, 482}, {700, 497}, {775, 524}, {826, 552},
+    {756, 531}, {684, 511}, {626, 502}, {565, 498}, {488, 502},
+    {420, 513}, {360, 530}, {296, 552},
+};
+static const Vector2 mdLine12[16] = {
+    {810, 191}, {820, 191}, {839, 199}, {849, 211}, {855, 228}, {854, 239}, {846, 256}, {832, 267},
+    {818, 271}, {805, 270}, {790, 263}, {781, 254}, {774, 236}, {776, 219}, {783, 206}, {796, 195},
+};
+static const Vector2 mdLine13[16] = {
+    {714, 240}, {727, 241}, {742, 248}, {752, 260}, {757, 273}, {757, 287}, {751, 302}, {738, 314},
+    {725, 319}, {710, 319}, {689, 308}, {682, 298}, {677, 282}, {682, 262}, {688, 253}, {696, 246},
+};
+static const Vector2 mdLine14[13] = {
+    {911, 164}, {938, 173}, {951, 195}, {951, 211}, {945, 225}, {932, 236}, {921, 240}, {906, 240},
+    {887, 230}, {880, 220}, {875, 202}, {885, 178}, {902, 166},
+};
+static const Vector2 mdLine15[10] = {
+    {596, 254}, {606, 258}, {611, 268}, {609, 281}, {599, 288}, {526, 289}, {513, 284}, {507, 272},
+    {512, 260}, {522, 254},
+};
+static const Vector2 mdLine16[9] = {
+    {287, 286}, {297, 288}, {303, 294}, {306, 303}, {303, 312}, {291, 320}, {276, 315}, {271, 303},
+    {274, 294},
+};
+static const struct { const Vector2 *p; int n; } mdLineAll[] = {{ mdLine1, (int)(sizeof mdLine1 / sizeof mdLine1[0]) }, { mdLine2, (int)(sizeof mdLine2 / sizeof mdLine2[0]) }, { mdLine3, (int)(sizeof mdLine3 / sizeof mdLine3[0]) }, { mdLine4, (int)(sizeof mdLine4 / sizeof mdLine4[0]) }, { mdLine5, (int)(sizeof mdLine5 / sizeof mdLine5[0]) }, { mdLine6, (int)(sizeof mdLine6 / sizeof mdLine6[0]) }, { mdLine7, (int)(sizeof mdLine7 / sizeof mdLine7[0]) }, { mdLine8, (int)(sizeof mdLine8 / sizeof mdLine8[0]) }, { mdLine9, (int)(sizeof mdLine9 / sizeof mdLine9[0]) }, { mdLine10, (int)(sizeof mdLine10 / sizeof mdLine10[0]) }, { mdLine11, (int)(sizeof mdLine11 / sizeof mdLine11[0]) }, { mdLine12, (int)(sizeof mdLine12 / sizeof mdLine12[0]) }, { mdLine13, (int)(sizeof mdLine13 / sizeof mdLine13[0]) }, { mdLine14, (int)(sizeof mdLine14 / sizeof mdLine14[0]) }, { mdLine15, (int)(sizeof mdLine15 / sizeof mdLine15[0]) }, { mdLine16, (int)(sizeof mdLine16 / sizeof mdLine16[0]) } };
+
+static void __attribute__((unused)) DrawMegaDriveController(float x, float y, float w, Color c) {
+    float s = w / PADMD_W;
+    PadView v = { x + 70.0f * s, y + 165.0f * s, s };   /* picture pixel (0, 0) at (x, y) */
+    float th = fmaxf(1.5f, 1.3f * w / 340.0f);
+    Vector2 buf[128];
+    for (int i = 0; i < (int)(sizeof mdLineAll / sizeof mdLineAll[0]); i++) {
+        int n = mdLineAll[i].n;
+        for (int j = 0; j < n; j++) buf[j] = PadV(v, mdLineAll[i].p[j].x, mdLineAll[i].p[j].y);
+        PadLoop(buf, n, th, c);
+    }
+}
+
 /* The prompt's name of the step-th button of the open system. */
 static StrId PadUi_Label(int step) {
     static const StrId nes[NES_BTN_COUNT] = { S_PC_UP, S_PC_DOWN, S_PC_LEFT, S_PC_RIGHT, S_PC_SELECT, S_PC_START, S_PC_B, S_PC_A };
@@ -1287,8 +1446,6 @@ static unsigned padRTKey = 0xffffffffu;
 static bool padLit[PAD_MAX_BTN];
 
 static void PadUi_Unload(void) {
-    if (gcLinesTex.id) { UnloadTexture(gcLinesTex); gcLinesTex = (Texture2D){ 0 }; }
-    gcLinesTried = false;
     if (padRT.id) { UnloadRenderTexture(padRT); padRT = (RenderTexture2D){ 0 }; }
     padRTW = 0;
     padRTH = 0;
