@@ -115,3 +115,16 @@ systems/*/build
 /tools/gcrecomp/gcrecomp
 /tools/gcrecomp/nobuild
 /tools/gcrecomp/nobuild.old
+
+*.old
+
+# System modules and recompilers (separate nso-dev repos)
+systems/nes/
+systems/snes/
+systems/n64/
+systems/gamecube/
+tools/nesrecomp/
+tools/snesrecomp/
+tools/n64recomp/
+tools/gcrecomp/
+tools/spcrecomp/
