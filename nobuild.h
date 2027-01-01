@@ -233,7 +233,7 @@ Cstr_Array cstr_array_append(Cstr_Array cstrs, Cstr cstr)
         .count = cstrs.count + 1
     };
     result.elems = malloc(sizeof(result.elems[0]) * result.count);
-    memcpy(result.elems, cstrs.elems, cstrs.count * sizeof(result.elems[0]));
+    if (cstrs.count) memcpy(result.elems, cstrs.elems, cstrs.count * sizeof(result.elems[0]));
     result.elems[cstrs.count] = cstr;
     return result;
 }

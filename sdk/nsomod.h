@@ -94,6 +94,13 @@ typedef struct NsomodSnapshot {
 typedef const NsomodSnapshot *(*nsomod_snapshot_fn)(void);
 
 
+/* Optional: true once the game has been completed (its ending / credits reached), for Completionist
+ * mode (src/modes.h). NSO polls it while the game runs and remembers the completion. A port using
+ * sdk/nsomod_glue.h can define GLUE_COMPLETED and glue_completed() instead. Missing: the game never
+ * reports completion. */
+#define NSOMOD_COMPLETED_ENTRY "nsomod_completed"
+typedef bool (*nsomod_completed_fn)(void);
+
 /* Optional: CVars for the per-port settings page (src/portset.h, src/embed.h). */
 #define NSOMOD_CVAR_ENTRY "nsomod_cvar"
 #define NSOMOD_CVAR_VERSION 1

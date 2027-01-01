@@ -28,7 +28,12 @@
  *   GLUE_APU_HOOK(fn)         install fn(uint16_t addr, uint8_t value) as the core's sound
  *                             register write observer
  *   static void glue_probe(NsomodProbe *out);  fill ram, palette and channel (writes are the glue's)
+ *
+ * Optional, Completionist mode (the nsomod_completed export, see sdk/nsomod.h):
+ *   GLUE_COMPLETED            defined: export nsomod_completed
+ *   static bool glue_completed(void);  true once the game reached its ending
  */
+
 #ifndef NSOMOD_GLUE_H
 #define NSOMOD_GLUE_H
 
@@ -151,6 +156,14 @@ GLUE_EXPORT const NsomodSnapshot *nsomod_snapshot(void)
     };
     return &snap;
 }
+
+#ifdef GLUE_COMPLETED
+bool glue_completed(void);
+GLUE_EXPORT bool nsomod_completed(void)
+{
+    return glue_completed();
+}
+#endif
 
 #ifdef GLUE_PROBE
 bool glue_probe(NsomodProbe *out);
