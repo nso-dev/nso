@@ -1328,7 +1328,8 @@ static struct {
 } live;
 static bool liveParking = false;   /* fade/close will park after the screen is fully black */
 static bool liveClosing = false;   /* Close Game: Live_Close after the exit fade parks it */
-static int liveConfirm = 0;        /* 0 off, 1 open */
+static int liveConfirm = 0;        /* 0 off, 1 launch another game, 2 enter another system */
+static int liveConfirmSystem = -1;
 static int liveConfirmSel = 0;     /* 0 Yes, 1 No */
 static int liveConfirmGame = -1;   /* grid index to launch after Yes */
 static float liveConfirmT = 0.0f;
@@ -1572,12 +1573,34 @@ static void Live_Resume(void)
     Live_Clear();
 }
 
-static void Live_ConfirmInput(bool gpUp, bool gpDown, bool gpConfirm, bool gpBack)
+static void HomeAnim_Press(void);
+static void StartEnterMosaic(void);
+
+static void Live_ConfirmInput(bool gpLeft, bool gpRight, bool gpConfirm, bool gpBack)
 {
     if (liveConfirm == 0) return;
-    if (IsKeyPressed(KEY_UP) || gpUp || IsKeyPressed(KEY_DOWN) || gpDown) {
-        liveConfirmSel = 1 - liveConfirmSel;
-        Sfx_Play(SFX_NAVIGATE);
+    int previous = liveConfirmSel;
+    if (IsKeyPressed(KEY_LEFT) || gpLeft) liveConfirmSel = 1;
+    else if (IsKeyPressed(KEY_RIGHT) || gpRight) liveConfirmSel = 0;
+    if (previous != liveConfirmSel) Sfx_Play(SFX_NAVIGATE);
+    if (liveConfirm == 2) {
+        if (IsKeyPressed(KEY_B) || IsKeyPressed(KEY_BACKSPACE) || gpBack) {
+            liveConfirm = 0;
+            liveConfirmT = 0.0f;
+            Sfx_Play(SFX_CLICK);
+        } else if (IsKeyPressed(KEY_A) || gpConfirm) {
+            int target = liveConfirmSystem;
+            Sfx_Play(SFX_CLICK);
+            liveConfirm = 0;
+            liveConfirmT = 0.0f;
+            if (liveConfirmSel == 0 && target >= 0 && target < systemCount) {
+                Live_Close();
+                currentSystem = target;
+                HomeAnim_Press();
+                StartEnterMosaic();
+            }
+        }
+        return;
     }
     if (IsKeyPressed(KEY_B) || IsKeyPressed(KEY_BACKSPACE) || gpBack) {
         liveConfirm = 0;
@@ -1620,36 +1643,73 @@ static void Live_ConfirmStep(void)
     else liveConfirmT = fmaxf(0.0f, liveConfirmT - st * DETAILS_FADE_OUT_STEP);
 }
 
+static void DrawUserAvatar(Vector2 c, float radius);
+static void Ctl_DrawRing(Rectangle r, float rad, float k, float alpha);
+
 static void Live_ConfirmDraw(Font font)
 {
     float t = liveConfirmT;
     if (t <= 0.0f) return;
     float e = t * t * (3.0f - 2.0f * t);
     int sw = GetScreenWidth(), sh = GetScreenHeight();
-    /* over the blurred grid: the pause menu's dark veil */
+    float k = fminf((float)sw / 1500.0f, (float)sh / 850.0f);
+    float w = 842.0f * k, h = 432.0f * k;
+    float x = ((float)sw - w) * 0.5f, y = ((float)sh - h) * 0.5f;
+    const Color panel = { 64, 64, 64, 255 };
+    const Color divider = { 91, 91, 91, 255 };
+    const Color blue = { 137, 190, 239, 255 };
+
     DrawRectangle(0, 0, sw, sh, Fade(BLACK, 0.45f * e));
-    const Color panel = { 240, 245, 244, 255 }, selInk = { 246, 80, 59, 255 };
-    float k = fminf((float)sw / 1920.0f, (float)sh / 1080.0f);
-    float fs = fmaxf(22.0f, roundf(36.0f * k));
-    float rowH = fmaxf(40.0f, roundf(56.0f * k));
-    float boxW = fminf((float)sw * 0.55f, 720.0f * k);
-    float boxH = rowH * 3.4f;
-    float bx = ((float)sw - boxW) * 0.5f;
-    float by = ((float)sh - boxH) * 0.5f;
-    char title[192];
-    snprintf(title, sizeof(title), T(S_LIVE_CLOSE), live.title[0] ? live.title : "?");
-    float tw = MeasureTextEx(font, title, fs, 0.0f).x;
-    DrawTextEx(font, title, (Vector2){ bx + (boxW - tw) * 0.5f, by }, fs, 0.0f, Fade(WHITE, e));
-    const char *labels[2] = { T(S_LIVE_YES), T(S_LIVE_NO) };
+    DrawRectangleRounded((Rectangle){ x, y, w, h }, 24.0f / 432.0f, 16, panel);
+
+    float side = 218.0f * k;
+    Rectangle tile = { x + 74.0f * k, y + 59.0f * k, side, side };
+    if (live.sys >= 0 && live.sys < systemCount)
+        DrawSystemTileBody(systems[live.sys].platform, tile, side * MENU_CARD_ROUNDNESS * 0.5f);
+    DrawUserAvatar((Vector2){ tile.x + side * 0.5f, tile.y + side - 7.0f * k }, 35.0f * k);
+
+    char message[256];
+    snprintf(message, sizeof(message), "%s", T(S_LIVE_CLOSE));
+    char *second = strchr(message, '\n');
+    if (second) *second++ = '\0';
+    float fs = 38.0f * k, textX = x + 347.0f * k;
+    float maxW = x + w - 35.0f * k - textX;
+    float width = MeasureTextEx(font, message, fs, 0.0f).x;
+    if (second) width = fmaxf(width, MeasureTextEx(font, second, fs, 0.0f).x);
+    if (width > maxW) fs *= maxW / width;
+    float scale = fs / (float)font.baseSize;
+    float offset = (float)GetGlyphInfo(font, 'C').offsetY * scale;
+    Color ink = { 225, 225, 225, 255 };
+    DrawTextEx(font, message, (Vector2){ textX, y + 135.0f * k - offset }, fs, 0.0f, ink);
+    if (second)
+        DrawTextEx(font, second, (Vector2){ textX, y + 173.0f * k - offset }, fs, 0.0f, ink);
+
+    float bottom = y + 342.0f * k, buttonH = y + h - bottom;
+    Rectangle focus = { x + (liveConfirmSel == 1 ? 0.0f : w * 0.5f - 4.0f * k),
+                        bottom - 3.0f * k, w * 0.5f + 4.0f * k, buttonH + 3.0f * k };
+    DrawRectangleRounded(focus, 0.13f, 12, (Color){ 77, 78, 80, 255 });
+    DrawRectangleRec((Rectangle){ x, bottom, w, fmaxf(1.0f, 1.3f * k) }, divider);
+    DrawRectangleRec((Rectangle){ x + w * 0.5f, bottom, fmaxf(1.0f, 1.3f * k), buttonH }, divider);
+
+    const char *labels[2] = { T(S_PWR_CANCEL), T(S_LIVE_YES) };
+    GlyphInfo glyph = GetGlyphInfo(font, 'C');
+    Rectangle atlas = GetGlyphAtlasRec(font, 'C');
+    float bfs = 40.0f * k;
     for (int i = 0; i < 2; i++) {
-        float ry = by + rowH * (1.2f + (float)i);
-        bool sel = (i == liveConfirmSel);
-        if (sel) DrawRectangleRec((Rectangle){ bx, ry, boxW, rowH }, Fade(panel, e));
-        Color ink = Fade(sel ? selInk : WHITE, e);
-        float lw = MeasureTextEx(font, labels[i], fs, 0.0f).x;
-        DrawTextEx(font, labels[i], (Vector2){ bx + (boxW - lw) * 0.5f, ry + (rowH - fs) * 0.5f },
-                   fs, 0.0f, ink);
+        Vector2 m = MeasureTextEx(font, labels[i], bfs, 0.0f);
+        float cy = bottom + buttonH * 0.5f;
+        float ty = cy - ((float)glyph.offsetY + fabsf(atlas.height) * 0.5f) * bfs / (float)font.baseSize;
+        DrawTextEx(font, labels[i], (Vector2){ x + w * (0.25f + 0.5f * (float)i) - m.x * 0.5f, ty },
+                   bfs, 0.0f, blue);
     }
+    float gap = 4.0f * k;
+    for (int i = 3; i >= 1; i--) {
+        float g = (float)i * 2.0f * k;
+        DrawRectangleRoundedLinesEx((Rectangle){ focus.x - g, focus.y - g, focus.width + 2*g, focus.height + 2*g },
+                                    0.16f, 12, 2.0f * k, Fade(blue, 0.08f));
+    }
+    Ctl_DrawRing((Rectangle){ focus.x + gap, focus.y + gap, focus.width - 2*gap, focus.height - 2*gap },
+                 3.0f * k, 0.8f * k, 1.0f);
 }
 
 /* Leave mosaic → systems: reverse of enter (info out → shrink → slide; no delay). */
@@ -3256,6 +3316,17 @@ static void HandleSystemsInput(const NavInput *in, bool canNavigate, bool overla
 {
     bool gpLeft = in->left, gpRight = in->right, gpUp = in->up, gpDown = in->down;
     bool gpConfirm = in->confirm, gpBack = in->back;
+    if (liveConfirm == 2) {
+        if (!live.parked) {
+            liveConfirm = 0;
+            liveConfirmT = 0.0f;
+            return;
+        }
+        if (canNavigate && !overlayConsumedConfirm) {
+            Live_ConfirmInput(gpLeft, gpRight, gpConfirm, gpBack);
+        }
+        return;
+    }
     /* KEY_END leaves NSO only from this menu (not in-game). */
     if (canNavigate && !Home_XFadeActive() && !Home_InGame()
         && IsKeyPressed(KEY_END)) {
@@ -3369,6 +3440,12 @@ static void HandleSystemsInput(const NavInput *in, bool canNavigate, bool overla
             powerDialogOpen = true;
             powerDialogRow = 2;   /* Cancel */
             Sfx_Play(SFX_CLICK);
+        } else if (menuBarFocus < 0 && ok && HomeCount() > 0 && live.parked && currentSystem != live.sys) {
+            liveConfirm = 2;
+            liveConfirmSel = 0;
+            liveConfirmSystem = currentSystem;
+            liveConfirmT = 1.0f;
+            Sfx_Play(SFX_CLICK);
         } else if (menuBarFocus < 0 && ok && HomeCount() > 0) {
             HomeAnim_Press();
             Sfx_Play(SFX_CLICK);   /* the selection; the system's jingle follows the transition */
@@ -3412,7 +3489,7 @@ static void HandleMosaicInput(const NavInput *in, bool canNavigate, bool overlay
         return;
     }
     if (liveConfirm != 0) {
-        Live_ConfirmInput(gpUp, gpDown, gpConfirm, gpBack);
+        Live_ConfirmInput(gpLeft || IsKeyPressed(KEY_UP), gpRight || IsKeyPressed(KEY_DOWN), gpConfirm, gpBack);
         return;
     }
     if (Live_Busy()) return;
@@ -3562,6 +3639,7 @@ static void DrawScreen(Font font, Color Mosaicbg, bool gridHold, bool gameOwnsSc
                               Fade(BLACK, introOpacity));
             }
         }
+        if (liveConfirm == 2) Live_ConfirmDraw(font);
     } else if (currentState == SPLASH) {
         DrawEnterTransition();
     } else if (currentState == EMBED) {
