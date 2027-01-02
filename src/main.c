@@ -1644,10 +1644,25 @@ static void Live_ConfirmStep(void)
 static void DrawUserAvatar(Vector2 c, float radius);
 static void Ctl_DrawRing(Rectangle r, float rad, float k, float alpha);
 
+/* The games grid unloads system-card art; keep the running system's card
+ * available only while the confirmation is visible. */
+static PlatformEntry liveConfirmArt;
+static const PlatformEntry *liveConfirmArtSource;
+
+static void Live_ConfirmArtUnload(void)
+{
+    if (!liveConfirmArtSource) return;
+    Nso_PlatformUnload(&liveConfirmArt);
+    liveConfirmArt = (PlatformEntry){ 0 };
+    liveConfirmArtSource = NULL;
+}
+
 static void Live_ConfirmDraw(Font font)
 {
     float t = liveConfirmT;
-    if (t <= 0.0f) return;
+    if (t <= 0.0f || !live.parked || live.sys < 0 || live.sys >= systemCount) return;
+    PlatformEntry *platform = systems[live.sys].platform;
+    if (!platform) return;
     float e = t * t * (3.0f - 2.0f * t);
     int sw = GetScreenWidth(), sh = GetScreenHeight();
     float k = fminf((float)sw / 1500.0f, (float)sh / 850.0f);
@@ -1662,25 +1677,32 @@ static void Live_ConfirmDraw(Font font)
 
     float side = 218.0f * k;
     Rectangle tile = { x + 74.0f * k, y + 59.0f * k, side, side };
-    if (live.sys >= 0 && live.sys < systemCount)
-        DrawSystemTileBody(systems[live.sys].platform, tile, side * MENU_CARD_ROUNDNESS * 0.5f);
+    const PlatformEntry *art = platform;
+    if (!platform->texture.id) {
+        if (liveConfirmArtSource != platform) {
+            Live_ConfirmArtUnload();
+            liveConfirmArt = *platform;
+            liveConfirmArtSource = platform;
+            Nso_PlatformInit(&liveConfirmArt);
+        }
+        art = &liveConfirmArt;
+    }
+    DrawSystemTileBody(art, tile, side * MENU_CARD_ROUNDNESS * 0.5f);
     DrawUserAvatar((Vector2){ tile.x + side * 0.5f, tile.y + side - 7.0f * k }, 35.0f * k);
 
     char message[256];
-    snprintf(message, sizeof(message), "%s", T(S_LIVE_CLOSE));
-    char *second = strchr(message, '\n');
-    if (second) *second++ = '\0';
+    const char *name = platform->name ? platform->name : "";
+    snprintf(message, sizeof(message), T(S_LIVE_CLOSE), name);
     float fs = 38.0f * k, textX = x + 347.0f * k;
     float maxW = x + w - 35.0f * k - textX;
     float width = MeasureTextEx(font, message, fs, 0.0f).x;
-    if (second) width = fmaxf(width, MeasureTextEx(font, second, fs, 0.0f).x);
     if (width > maxW) fs *= maxW / width;
     float scale = fs / (float)font.baseSize;
-    float offset = (float)GetGlyphInfo(font, 'C').offsetY * scale;
+    GlyphInfo titleGlyph = GetGlyphInfo(font, 'C');
+    Rectangle titleAtlas = GetGlyphAtlasRec(font, 'C');
+    float titleY = y + 171.0f * k - ((float)titleGlyph.offsetY + fabsf(titleAtlas.height) * 0.5f) * scale;
     Color ink = { 225, 225, 225, 255 };
-    DrawTextEx(font, message, (Vector2){ textX, y + 135.0f * k - offset }, fs, 0.0f, ink);
-    if (second)
-        DrawTextEx(font, second, (Vector2){ textX, y + 173.0f * k - offset }, fs, 0.0f, ink);
+    DrawTextEx(font, message, (Vector2){ textX, titleY }, fs, 0.0f, ink);
 
     float bottom = y + 342.0f * k, buttonH = y + h - bottom;
     Rectangle focus = { x + (liveConfirmSel == 1 ? 0.0f : w * 0.5f - 4.0f * k),
@@ -3835,6 +3857,7 @@ static void App_Shutdown(Font font)
     CrtGeom_Unload();
     SortPanel_Unload();
     SidebarIcons_Unload();
+    Live_ConfirmArtUnload();
     UnloadSystems();
     Theme_Unload();
     Music_Close();
@@ -4375,6 +4398,11 @@ int main(int argc, char **argv) {
         }
         frontendIdleBlanked = false;
 #endif
+
+        if (liveConfirmArtSource &&
+            !(live.parked && ((currentState == SYSTEMS && liveConfirm == 2) ||
+                             (currentState == MOSAIC && (liveConfirm == 1 || liveConfirmT > 0.0f)))))
+            Live_ConfirmArtUnload();
 
         BeginDrawing();
         Theme_Update();
