@@ -105,6 +105,28 @@ static Image LoadBoxartImage(const char *path) {
     return img;
 }
 
+static Texture2D Boxart_LoadTexture(const char *path)
+{
+    Image img = LoadBoxartImage(path);
+    Texture2D t = { 0 };
+    if (img.data) {
+        t = LoadTextureFromImage(img);
+        UnloadImage(img);
+        if (t.id) SetTextureFilter(t, TEXTURE_FILTER_BILINEAR);
+    }
+    return t;
+}
+
+static Rectangle Boxart_DrawFitted(Texture2D t, Rectangle box, int align)
+{
+    if (!t.id || t.width <= 0 || t.height <= 0) return (Rectangle){ box.x, box.y, 0, 0 };
+    float scale = fminf(box.width / (float)t.width, box.height / (float)t.height);
+    float w = (float)t.width * scale, h = (float)t.height * scale;
+    Rectangle dst = { box.x + (box.width - w) * (float)align * 0.5f, box.y + (box.height - h) * 0.5f, w, h };
+    DrawTexturePro(t, (Rectangle){ 0, 0, (float)t.width, (float)t.height }, dst, (Vector2){ 0 }, 0.0f, WHITE);
+    return dst;
+}
+
 void UnloadBoxart(int gameIdx) {
     if (gameIdx < 0 || gameIdx >= MAX_GAMES) return;
 

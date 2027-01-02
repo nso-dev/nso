@@ -1644,25 +1644,34 @@ static void Live_ConfirmStep(void)
 static void DrawUserAvatar(Vector2 c, float radius);
 static void Ctl_DrawRing(Rectangle r, float rad, float k, float alpha);
 
-/* The games grid unloads system-card art; keep the running system's card
- * available only while the confirmation is visible. */
-static PlatformEntry liveConfirmArt;
-static const PlatformEntry *liveConfirmArtSource;
+/* Home unloads the game-list covers; hold the running game's cover only
+ * while the confirmation is visible. */
+static Texture2D liveConfirmArt;
+static bool liveConfirmArtSource;
+
+static void DrawMissingCover(Texture2D tex, Rectangle r, Color tint, const GameEntry *g);
 
 static void Live_ConfirmArtUnload(void)
 {
     if (!liveConfirmArtSource) return;
-    Nso_PlatformUnload(&liveConfirmArt);
-    liveConfirmArt = (PlatformEntry){ 0 };
-    liveConfirmArtSource = NULL;
+    if (liveConfirmArt.id) UnloadTexture(liveConfirmArt);
+    liveConfirmArt = (Texture2D){ 0 };
+    liveConfirmArtSource = false;
 }
 
 static void Live_ConfirmDraw(Font font)
 {
     float t = liveConfirmT;
     if (t <= 0.0f || !live.parked || live.sys < 0 || live.sys >= systemCount) return;
-    PlatformEntry *platform = systems[live.sys].platform;
-    if (!platform) return;
+    const System *sys = &systems[live.sys];
+    const GameEntry *game = (live.game >= 0 && live.game < *sys->gameCount) ? &sys->games[live.game] : NULL;
+    if (!game || !game->title || strncmp(game->title, live.title, sizeof(live.title) - 1) != 0) {
+        game = NULL;
+        for (int i = 0; i < *sys->gameCount; i++) {
+            const GameEntry *g = &sys->games[i];
+            if (g->title && strncmp(g->title, live.title, sizeof(live.title) - 1) == 0) { game = g; break; }
+        }
+    }
     float e = t * t * (3.0f - 2.0f * t);
     int sw = GetScreenWidth(), sh = GetScreenHeight();
     float k = fminf((float)sw / 1500.0f, (float)sh / 850.0f);
@@ -1677,32 +1686,50 @@ static void Live_ConfirmDraw(Font font)
 
     float side = 218.0f * k;
     Rectangle tile = { x + 74.0f * k, y + 59.0f * k, side, side };
-    const PlatformEntry *art = platform;
-    if (!platform->texture.id) {
-        if (liveConfirmArtSource != platform) {
-            Live_ConfirmArtUnload();
-            liveConfirmArt = *platform;
-            liveConfirmArtSource = platform;
-            Nso_PlatformInit(&liveConfirmArt);
-        }
-        art = &liveConfirmArt;
+    if (!liveConfirmArtSource) {
+        liveConfirmArtSource = true;
+        if (game && game->boxartPath && game->boxartPath[0])
+            liveConfirmArt = Boxart_LoadTexture(GetDataPath(game->boxartPath));
     }
-    DrawSystemTileBody(art, tile, side * MENU_CARD_ROUNDNESS * 0.5f);
-    DrawUserAvatar((Vector2){ tile.x + side * 0.5f, tile.y + side - 7.0f * k }, 35.0f * k);
+    Rectangle cover = Boxart_DrawFitted(liveConfirmArt, tile, 1);
+    if (!liveConfirmArt.id) {
+        cover = tile;
+        DrawMissingCover(liveConfirmArt, cover, WHITE, game);
+    }
+    DrawUserAvatar((Vector2){ cover.x + cover.width * 0.5f, cover.y + cover.height - 7.0f * k }, 35.0f * k);
 
     char message[256];
-    const char *name = platform->name ? platform->name : "";
+    const char *name = game && game->title ? game->title : live.title;
     snprintf(message, sizeof(message), T(S_LIVE_CLOSE), name);
     float fs = 38.0f * k, textX = x + 347.0f * k;
     float maxW = x + w - 35.0f * k - textX;
+    char *second = NULL;
+    if (MeasureTextEx(font, message, fs, 0.0f).x > maxW) {
+        char *best = NULL;
+        float bestWidth = 1.0e30f;
+        for (char *p = message; *p; p++) {
+            if (*p != ' ') continue;
+            *p = 0;
+            float lw = fmaxf(MeasureTextEx(font, message, fs, 0.0f).x,
+                             MeasureTextEx(font, p + 1, fs, 0.0f).x);
+            *p = ' ';
+            if (lw < bestWidth) { bestWidth = lw; best = p; }
+        }
+        if (best) { *best = 0; second = best + 1; }
+    }
     float width = MeasureTextEx(font, message, fs, 0.0f).x;
+    if (second) width = fmaxf(width, MeasureTextEx(font, second, fs, 0.0f).x);
     if (width > maxW) fs *= maxW / width;
     float scale = fs / (float)font.baseSize;
     GlyphInfo titleGlyph = GetGlyphInfo(font, 'C');
     Rectangle titleAtlas = GetGlyphAtlasRec(font, 'C');
-    float titleY = y + 171.0f * k - ((float)titleGlyph.offsetY + fabsf(titleAtlas.height) * 0.5f) * scale;
+    float lineH = 46.0f * k;
+    float titleY = y + 171.0f * k - (second ? lineH * 0.5f : 0.0f)
+                   - ((float)titleGlyph.offsetY + fabsf(titleAtlas.height) * 0.5f) * scale;
     Color ink = { 225, 225, 225, 255 };
     DrawTextEx(font, message, (Vector2){ textX, titleY }, fs, 0.0f, ink);
+    if (second)
+        DrawTextEx(font, second, (Vector2){ textX, titleY + lineH }, fs, 0.0f, ink);
 
     float bottom = y + 342.0f * k, buttonH = y + h - bottom;
     Rectangle focus = { x + (liveConfirmSel == 1 ? 0.0f : w * 0.5f - 4.0f * k),

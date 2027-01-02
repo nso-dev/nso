@@ -1391,12 +1391,7 @@ static Texture2D Music_Cover(int slot, const MusicGameDef *gd)
             char path[2304];
             if (rel) snprintf(path, sizeof path, "%s/%s", GetBaseDirectory(), rel);
             else snprintf(path, sizeof path, "%s/%s/%s.png", GetBaseDirectory(), gd->dir, GetFileName(gd->dir));
-            Image img = LoadBoxartImage(path);
-            if (img.data) {
-                musicCovers[slot].tex = LoadTextureFromImage(img);
-                UnloadImage(img);
-                if (musicCovers[slot].tex.id) SetTextureFilter(musicCovers[slot].tex, TEXTURE_FILTER_BILINEAR);
-            }
+            musicCovers[slot].tex = Boxart_LoadTexture(path);
         }
     }
     return musicCovers[slot].tex;
@@ -1404,13 +1399,7 @@ static Texture2D Music_Cover(int slot, const MusicGameDef *gd)
 
 static Rectangle Music_DrawCover(int slot, const MusicGameDef *gd, Rectangle box, int align)
 {
-    Texture2D t = Music_Cover(slot, gd);
-    if (!t.id || t.width <= 0 || t.height <= 0) return (Rectangle){ box.x, box.y, 0, 0 };
-    float scale = fminf(box.width / (float)t.width, box.height / (float)t.height);
-    float w = (float)t.width * scale, h = (float)t.height * scale;
-    Rectangle dst = { box.x + (box.width - w) * (float)align * 0.5f, box.y + (box.height - h) * 0.5f, w, h };
-    DrawTexturePro(t, (Rectangle){ 0, 0, (float)t.width, (float)t.height }, dst, (Vector2){ 0 }, 0.0f, WHITE);
-    return dst;
+    return Boxart_DrawFitted(Music_Cover(slot, gd), box, align);
 }
 
 static void Music_Icon(int control, Vector2 p, float k)
