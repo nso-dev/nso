@@ -3342,7 +3342,10 @@ static void HandleSystemsInput(const NavInput *in, bool canNavigate, bool overla
             liveConfirmT = 0.0f;
             return;
         }
-        if (canNavigate && !overlayConsumedConfirm) {
+        /* This dialog is itself an overlay, which disables background
+         * navigation (canNavigate); it still needs its own input. */
+        if (!overlayConsumedConfirm && !isLaunching && !Live_Busy()
+            && !GameExitActive() && !GameEnterActive()) {
             Live_ConfirmInput(gpLeft, gpRight, gpConfirm, gpBack);
         }
         return;
