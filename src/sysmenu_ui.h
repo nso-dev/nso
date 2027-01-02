@@ -492,27 +492,61 @@ static void DrawPlayingAvatar(Vector2 c, float radius)
     DrawCircleSector((Vector2){ c.x, c.y + radius * 0.62f }, radius * 0.52f, 180.0f, 360.0f, 32, body);
 }
 
-/* "Playing" badge on the main-menu tile of the system whose game is parked (running, suspended) in the
- * background, after the Switch home: a round avatar with a thin white ring at the bottom-left corner,
- * overlapping the tile's lower-left edge, and a black fully rounded pill with white "Playing" that
- * reaches about 85% of the tile width. */
+static const Color USER_BADGE_DARK = { 18, 18, 18, 255 };
+
+static void DrawUserAvatar(Vector2 c, float radius)
+{
+    for (int i = 4; i >= 1; i--) {
+        float spread = radius * 0.025f * (float)i;
+        DrawCircleV((Vector2){ c.x + radius * 0.025f, c.y + radius * 0.035f },
+                    radius + spread, (Color){ 0, 0, 0, 10 });
+    }
+    DrawCircleV(c, radius, WHITE);
+    DrawCircleV(c, radius * 0.895f, USER_BADGE_DARK);
+    DrawPlayingAvatar(c, radius * 0.755f);
+}
+
+/* "Playing" badge on the main-menu tile of the system whose game is parked.
+ * Proportions measured from the Switch 2 home: separate avatar and pill,
+ * inset from the tile's lower-left corner. */
 static void DrawPlayingBadge(Rectangle tile)
 {
     Font f = slotFont.texture.id != 0 ? slotFont : GetFontDefault();
     const char *text = "Playing";
-    float d = tile.width * 0.16f, ar = d * 0.5f;
-    Vector2 ac = { tile.x + d * 0.30f, tile.y + tile.height - d * 0.10f };
-    float pillH = d * 0.74f;
-    float pillL = ac.x + ar * 0.25f, pillR = tile.x + tile.width * 0.85f;
+    float k = tile.width;
+    float d = k * (66.0f / 305.0f), ar = d * 0.5f;
+    float margin = k * (17.0f / 305.0f);
+    Vector2 ac = { tile.x + margin + ar, tile.y + tile.height - margin - ar };
+    float pillH = k * (64.0f / 305.0f);
+    float pillL = ac.x + ar + k * (3.0f / 305.0f);
+    float pillR = tile.x + tile.width - margin;
     Rectangle pill = { pillL, ac.y - pillH * 0.5f, pillR - pillL, pillH };
-    DrawRectangleRounded(pill, 1.0f, 20, BLACK);
+    float border = k * (3.0f / 305.0f);
 
-    float textL = ac.x + ar, fs = pillH * 0.58f;
+    for (int i = 4; i >= 1; i--) {
+        float spread = k * 0.0012f * (float)i;
+        DrawRectangleRounded((Rectangle){ pill.x - spread, pill.y - spread + k * 0.002f,
+                                           pill.width + 2.0f * spread, pill.height + 2.0f * spread },
+                             1.0f, 24, (Color){ 0, 0, 0, 8 });
+    }
+    DrawRectangleRounded(pill, 1.0f, 32, WHITE);
+    DrawRectangleRounded((Rectangle){ pill.x + border, pill.y + border,
+                                       pill.width - 2.0f * border, pill.height - 2.0f * border },
+                         1.0f, 32, USER_BADGE_DARK);
+
+    float fs = k * (40.0f / 305.0f);
     Vector2 m = MeasureTextEx(f, text, fs, 0.0f);
-    DrawTextEx(f, text, (Vector2){ textL + (pillR - textL - m.x) * 0.5f, pill.y + (pillH - m.y) * 0.5f }, fs, 0.0f, WHITE);
+    if (m.x > pill.width - 4.0f * border) {
+        fs *= (pill.width - 4.0f * border) / m.x;
+        m = MeasureTextEx(f, text, fs, 0.0f);
+    }
+    GlyphInfo glyph = GetGlyphInfo(f, 'P');
+    Rectangle atlas = GetGlyphAtlasRec(f, 'P');
+    float textY = ac.y - (float)(glyph.offsetY + fabsf(atlas.height) * 0.5f) * fs / (float)f.baseSize;
+    if (f.texture.id == GetFontDefault().texture.id) textY = ac.y - m.y * 0.5f;
+    DrawTextEx(f, text, (Vector2){ pill.x + (pill.width - m.x) * 0.5f, textY }, fs, 0.0f, WHITE);
 
-    DrawPlayingAvatar(ac, ar);
-    DrawRing(ac, ar - fmaxf(1.5f, d * 0.045f), ar, 0.0f, 360.0f, 48, WHITE);
+    DrawUserAvatar(ac, ar);
 }
 
 static void DrawSystemMenu(float offsetX) {
