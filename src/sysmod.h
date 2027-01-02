@@ -13,12 +13,19 @@
 static const NsomodSystemDesc *sysMods[SYSMOD_MAX];
 static int sysModCount;
 static void *sysModHandles[SYSMOD_MAX];
+static const NsomodControllerDesc *sysModControllers[SYSMOD_MAX];
 
 /* SysMod_LoadAll() is in main.c, after the systems[] discovery. */
 
 static const NsomodSystemDesc *SysMod_Find(const char *id) {
     for (int i = 0; i < sysModCount; i++)
         if (sysMods[i]->id && !strcmp(sysMods[i]->id, id)) return sysMods[i];
+    return NULL;
+}
+
+static const NsomodControllerDesc *SysMod_Controller(const char *id) {
+    for (int i = 0; id && i < sysModCount; i++)
+        if (sysMods[i]->id && !strcmp(sysMods[i]->id, id)) return sysModControllers[i];
     return NULL;
 }
 

@@ -64,7 +64,7 @@ static inline bool GameIsNesModule(const GameEntry *game)
 }
 static inline bool GameHasPadOverride(const GameEntry *game)
 {
-    return GameIsNesModule(game);
+    return game && game->embeddedModule && game->dir && game->dir[0];
 }
 /* The per-game CRT Effect switch in the Suspend Menu: every NES module game. */
 static inline bool GameHasCrtSwitch(const GameEntry *game)

@@ -892,7 +892,7 @@ static NsomodFrame Embed_CallFrame(const NsomodInput *in)
 {
     static unsigned turboFrame;
     NsomodInput t;
-    if (embedPadMap && embedPadKind == 0 && (embedPadMap->turbo[0] || embedPadMap->turbo[1])) {
+    if (embedPadMap && (embedPadKind == 0 || embedPadKind == 1) && (embedPadMap->turbo[0] || embedPadMap->turbo[1])) {
         t = *in;
         t.a = PadMap_TurboPress(t.a, embedPadMap->turbo[0], turboFrame);
         t.b = PadMap_TurboPress(t.b, embedPadMap->turbo[1], turboFrame);

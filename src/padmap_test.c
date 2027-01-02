@@ -419,11 +419,29 @@ int main(void)
         unlink(path);
         rmdir(dir);
     }
-    /* per-game legends, else NULL (the plain button name) */
-    CHECK(!strcmp(PadMap_Legend("nes", "super-mario-bros", NES_BTN_A), "Jump"));
-    CHECK(!strcmp(PadMap_Legend("nes", "super-mario-bros", NES_BTN_B), "Run / Fireball"));
-    CHECK(PadMap_Legend("nes", "zelda", NES_BTN_A) == NULL && PadMap_Legend("snes", "super-mario-bros", NES_BTN_A) == NULL);
-    CHECK(PadMap_Legend("nes", "super-mario-bros", NES_BTN_COUNT) == NULL && PadMap_Legend(NULL, NULL, 0) == NULL);
+    /* SNES game mapping: all shoulder and face buttons, save, load and reset */
+    {
+        char path[] = "/tmp/nso-snes-map-XXXXXX";
+        int fd = mkstemp(path);
+        CHECK(fd >= 0);
+        if (fd >= 0) close(fd);
+        PadSysMap base, game, loaded;
+        PadMap_Defaults(&PADSYS_SNES, &base);
+        game = base;
+        game.b[SNES_BTN_L].key = KEY_Q;
+        PadMap_Unbind(&game.b[SNES_BTN_R]);
+        CHECK(PadMap_SaveAs(&PADSYS_SNES, "snes.game.test", &game, path));
+        char *text = Cfg_ReadAll(path);
+        CHECK(PadMap_LoadGame(&PADSYS_SNES, "snes.game.test", &base, &loaded, text));
+        CHECK(loaded.b[SNES_BTN_L].key == KEY_Q && PadMap_Unbound(&loaded.b[SNES_BTN_R]));
+        CHECK(loaded.b[SNES_BTN_X].pad == base.b[SNES_BTN_X].pad);
+        free(text);
+        CHECK(PadMap_ClearAs(&PADSYS_SNES, "snes.game.test", path));
+        text = Cfg_ReadAll(path);
+        CHECK(!PadMap_LoadGame(&PADSYS_SNES, "snes.game.test", &base, &loaded, text));
+        free(text);
+        unlink(path);
+    }
 
     if (fails) { fprintf(stderr, "%d failure(s)\n", fails); return 1; }
     puts("padmap_test: ok");

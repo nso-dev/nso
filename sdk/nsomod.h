@@ -313,6 +313,69 @@ typedef struct NsomodSystemDesc {
 #define NSOMOD_SYSTEM_ENTRY "nsomod_system"
 typedef const NsomodSystemDesc *(*nsomod_system_fn)(void);
 
+/* ---- Controller mapping screen data -------------------------------------------------------------
+ * Each system describes its controller as shapes in its own reference units, and the buttons the
+ * Suspend Menu > Controller screen offers. NSO draws and edits them with one shared screen.
+ * Buttons: left column, then right column, top to bottom; each column is two groups. */
+#define NSOMOD_PAD_MAX 22
+typedef enum {
+    NSOMOD_ART_RRECT,       /* rounded rectangle x0,y0 - x1,y1, corner radius r */
+    NSOMOD_ART_RECT,
+    NSOMOD_ART_PILL,        /* rounded rectangle, filled when lit */
+    NSOMOD_ART_FILL_PILL,   /* only the fill, when lit */
+    NSOMOD_ART_CIRCLE,      /* centre x0,y0, radius r */
+    NSOMOD_ART_FILL_CIRCLE, /* only the fill, when lit */
+    NSOMOD_ART_LOOP,
+    NSOMOD_ART_BAND,        /* open path p; when lit, filled down to under[] */
+    NSOMOD_ART_ARROW,       /* centre x0,y0; direction x1 */
+    NSOMOD_ART_CAPSULE,     /* x0,y0 - x1,y1, radius r */
+    NSOMOD_ART_ROUND_POLY,  /* rounded polygon; radii per point, or all r when radii is NULL */
+    NSOMOD_ART_ROUND_CONVEX
+} NsomodPadArtKind;
+
+typedef struct NsomodPadShape {
+    NsomodPadArtKind kind;
+    int btn;                          /* index in NsomodControllerDesc.names, -1: never lit */
+    int weight;                       /* 0: outer line, 1: detail, 2: hairline */
+    float x0, y0, x1, y1, r;
+    const NsomodVec2 *p;
+    int n;
+    const NsomodVec2 *under;
+    const float *radii;
+} NsomodPadShape;
+
+typedef struct NsomodPadButton {
+    int btn;
+    float x, y;                       /* where the leader line meets the controller */
+} NsomodPadButton;
+
+typedef struct NsomodPadGame {
+    const char *game;                 /* installed folder systems/<id>/games/<game> */
+    const char *repo;                 /* source folder systems/<id>/repos/<repo> */
+} NsomodPadGame;
+
+typedef struct NsomodControllerDesc {
+    const char *const *names;         /* every button's config name, in PadSys order */
+    int name_count;
+    const NsomodPadButton *buttons;   /* the buttons shown on the mapping screen */
+    int button_count;
+    const NsomodPadShape *shapes;
+    int shape_count;
+    float x, y, width, height;        /* the drawing's box */
+    float game_width;                 /* width on the mapping screen, as a fraction of the screen */
+    float top, bottom;                /* the leader rows sit above top and below bottom */
+    bool turbo;                       /* A and B offer Turbo */
+    const char *legend_file;          /* systems/<id>/repos/<game>/<legend_file> */
+    const NsomodPadGame *aliases;
+    int alias_count;
+} NsomodControllerDesc;
+
+/* Optional export, so older system modules keep loading. */
+#define NSOMOD_CONTROLLER_ENTRY "nsomod_controller"
+typedef const NsomodControllerDesc *(*nsomod_controller_fn)(void);
+
+
+
 #ifdef __cplusplus
 }
 #endif

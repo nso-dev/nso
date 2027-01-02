@@ -70,16 +70,21 @@ static const char *GameSlug(const GameEntry *game, char *slug, size_t cap) {
     return slug;
 }
 
-/* The NES map the game plays with (padui.h gamePad): its own (Suspend Menu > Controller, the game's config
- * file, nes.game.<slug>.map.*) over the system's. The NES modules; none for the others. */
+
+/* The map the game plays with (padui.h gamePad): its own (Suspend Menu > Controller, the game's
+ * config/nso.cfg, <sys>.game.<slug>.map.*) over the system's, for systems that supply a controller. */
 static void Pad_GameBegin(const GameEntry *game) {
     char slug[128], cfg[2112];
     gamePadPrefix[0] = '\0';
-    if (!SysIsNes(currentSystem) || !GameHasPadOverride(game)) return;
-    snprintf(gamePadPrefix, sizeof(gamePadPrefix), "nes.game.%s", GameSlug(game, slug, sizeof(slug)));
+    const char *id = systems[currentSystem].platform->id;
+    PadGame_LoadLegends(id, game);
+    if (!SysMod_Controller(id) || !GameHasPadOverride(game)) return;
+    gamePadKind = PadUi_KindOf(currentSystem);
+    const PadSys *ps = Pad_System(gamePadKind);
+    snprintf(gamePadPrefix, sizeof(gamePadPrefix), "%s.game.%s", id, GameSlug(game, slug, sizeof(slug)));
     snprintf(cfg, sizeof(cfg), "%s/config/nso.cfg", GetDataPath(game->dir));
     char *text = Cfg_ReadAll(cfg);
-    PadMap_LoadGame(&PADSYS_NES, gamePadPrefix, &nesPad, &gamePad, text);
+    PadMap_LoadGame(ps, gamePadPrefix, Pad_SystemMap(gamePadKind), &gamePad, text);
     free(text);
 }
 

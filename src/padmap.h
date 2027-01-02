@@ -315,26 +315,12 @@ static inline bool PadMap_JsParse(const char *s, int *kind, int *idx)
 static inline void PadMap_Unbind(PadBind *b) { *b = (PadBind){ 0, -1, PAD_JS_NONE, 0 }; }
 static inline bool PadMap_Unbound(const PadBind *b) { return !b->key && b->pad < 0 && b->jsKind == PAD_JS_NONE; }
 
-/* Per-game action legends of the Suspend Menu's controller screen, keyed by system id and game slug
- * (gamelaunch.h GameSlug); NULL: the plain button name. */
-typedef struct { const char *sys, *slug; const char *act[NES_BTN_COUNT]; } PadLegend;
-static const PadLegend PADMAP_LEGENDS[] = {
-    { "nes", "super-mario-bros", { "Climb", "Crouch / Enter Pipe", "Move Left", "Move Right",
-                                   "Select Mode", "Pause", "Run / Fireball", "Jump" } },
-};
-
-static inline const char *PadMap_Legend(const char *sys, const char *slug, int btn)
-{
-    if (!sys || !slug || btn < 0 || btn >= NES_BTN_COUNT) return NULL;
-    for (size_t i = 0; i < sizeof(PADMAP_LEGENDS) / sizeof(PADMAP_LEGENDS[0]); i++)
-        if (!strcmp(PADMAP_LEGENDS[i].sys, sys) && !strcmp(PADMAP_LEGENDS[i].slug, slug)) return PADMAP_LEGENDS[i].act[btn];
-    return NULL;
-}
-
-/* NES turbo (a game's A / B fire rapidly): the slot of button i (0 = A, 1 = B), -1 for any other button. */
+/* Turbo (a game's A / B fire rapidly): the slot of button i (0 = A, 1 = B), -1 for any other button.
+ * Whether a system's mapping screen offers it is in its controller descriptor. */
 static inline int PadMap_TurboSlot(const PadSys *sys, int i)
 {
-    return sys == &PADSYS_NES && i == NES_BTN_A ? 0 : sys == &PADSYS_NES && i == NES_BTN_B ? 1 : -1;
+    if (!sys || i < 0) return -1;
+    return i == sys->btnA ? 0 : i == sys->btnB ? 1 : -1;
 }
 
 /* A turbo button on frame `frame` of the game: held, it is pressed for PADMAP_TURBO_FRAMES frames, released for as many. */

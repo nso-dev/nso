@@ -1121,6 +1121,8 @@ static void SysMod_LoadAll(void) {
         const NsomodSystemDesc *d = get ? get() : NULL;
         if (!d || d->version != NSOMOD_SYSTEM_VERSION) { dlclose(h); continue; }
         sysModHandles[sysModCount] = h;
+        nsomod_controller_fn controller = (nsomod_controller_fn)dlsym(h, NSOMOD_CONTROLLER_ENTRY);
+        sysModControllers[sysModCount] = controller ? controller() : NULL;
         sysMods[sysModCount++] = d;
     }
     Theme_LoadDefs();
@@ -2164,25 +2166,18 @@ static void Lang_ConfigPath(char *dst, size_t n) {
 #include "music_ui.h"
 #include "modes_ui.h"
 
-/* The map of a system (padmap.h) is the games' buttons; NSO's own menus do not read it (one input on
- * every screen: the nav pad, ctl_ui.h). */
-static const PadSys *MenuPad_System(int sys, const PadSysMap **map)
-{
-    const PadSys *ps = NULL;
-    const PadSysMap *m = NULL;
-    if (SysIsNes(sys)) { ps = &PADSYS_NES; m = &nesPad; }
-    if (map) *map = m;
-    return ps;
-}
-
 /* The games NSO runs itself read this map (embed.h); their menus do not. */
 static void Embed_UseMenuPadMap(void)
 {
-    const PadSysMap *own;
-    const PadSys *ps = MenuPad_System(currentSystem, &own);
-    int kind = 0;
-    if (own == &nesPad) own = Pad_GameMap();   /* the running NES game's own map, when it has one */
-    Embed_SetPadMap(ps && own ? Ctl_GameMap(ps, own) : NULL, kind);
+    int kind = PadUi_KindOf(currentSystem);
+    const PadSys *ps = Pad_System(kind);
+    const PadSysMap *map = NULL;
+    if (SysMod_Controller(systems[currentSystem].platform->id)) {
+        const PadSysMap *own = gamePadPrefix[0] && gamePadKind == kind ? &gamePad : Pad_SystemMap(kind);
+        /* SNES keeps its built-in controls until the player saves a mapping. */
+        if (kind == 0 || (gamePadPrefix[0] && own->custom)) map = Ctl_GameMap(ps, own);
+    }
+    Embed_SetPadMap(map, kind);
 }
 
 /* Suspend Menu > Controller (NES games with their own map): padgame_ui.h's screen edits the game's map; B goes
@@ -4142,7 +4137,7 @@ int main(int argc, char **argv) {
                         Rewind_Reset();   /* the window must be showing when its frame is captured */
                         Embed_UseMenuPadMap();   /* the hosted game's controller map drives this menu too */
                         if (Embed_StartExternal(menuDir, childWindow, runningGame->externalSlots)) {
-                            Embed_SetPadItem(SysIsNes(currentSystem) && GameHasPadOverride(runningGame));
+                            Embed_SetPadItem(SysMod_Controller(systems[currentSystem].platform->id) && GameHasPadOverride(runningGame));
                             currentState = EMBED;
                             RestoreWindow();
                         }

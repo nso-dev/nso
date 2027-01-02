@@ -47,6 +47,8 @@ static NesPadMap nesPad, snesPad, n64Pad, gcPad;    /* the map of each system (p
  * nesPad. gamePadPrefix "" = the running game has none (gamelaunch.h Pad_GameBegin). */
 static PadSysMap gamePad;
 static char gamePadPrefix[192];
+/* The running game's mapping (Suspend Menu > Controller). */
+static int gamePadKind = 0;
 static const char *padPrefix = NULL;   /* the open screen's config prefix: NULL = the system's map */
 static const PadSys *padSys = &PADSYS_NES;   /* the system whose screen is open */
 static PadSysMap *padMapP = &nesPad;
@@ -171,13 +173,20 @@ static void PadUi_Open(int kind) {
     JsPad_Open();
 }
 
-/* The NES map the running game plays with: its own, else the system's. */
-static const PadSysMap *Pad_GameMap(void) { return gamePadPrefix[0] ? &gamePad : &nesPad; }
+/* The system's map of a PadUi kind: 0 NES, 1 SNES, 2 N64, 3 GameCube. */
+static PadSysMap *Pad_SystemMap(int kind) {
+    PadSysMap *const maps[] = { &nesPad, &snesPad, &n64Pad, &gcPad };
+    return maps[kind >= 0 && kind < 4 ? kind : 0];
+}
+static const PadSys *Pad_System(int kind) {
+    static const PadSys *const list[] = { &PADSYS_NES, &PADSYS_SNES, &PADSYS_N64, &PADSYS_GC };
+    return list[kind >= 0 && kind < 4 ? kind : 0];
+}
 
-/* The screen for the running NES game's own map (Suspend Menu): a mapping saves only that game's keys; holding
+/* The screen for the running game's own map (Suspend Menu): a mapping saves only that game's keys; holding
  * ZR drops them, so the game follows the system's map again. */
 static void PadUi_OpenGame(void) {
-    PadUi_Open(0);
+    PadUi_Open(gamePadKind);
     if (!gamePadPrefix[0]) return;
     padMapP = &gamePad;
     padPrefix = gamePadPrefix;
@@ -408,7 +417,7 @@ static void PadUi_ResetTick(void) {
             char cfg[2112];
             Sfx_Play(SFX_CLICK);
             Lang_ConfigPath(cfg, sizeof(cfg));
-            if (padPrefix) *padMapP = nesPad;   /* a game's own map: back to the system's */
+            if (padPrefix) *padMapP = *Pad_SystemMap(gamePadKind);   /* a game's own map: back to the system's */
             else PadMap_Defaults(padSys, padMapP);
             if (!PadMap_ClearAs(padSys, padPrefix, cfg)) fprintf(stderr, "NSO: cannot save %s\n", cfg);
             padResetHeld = 0.0f;
@@ -443,7 +452,8 @@ static void PadUi_Input(bool up, bool down, bool ok, bool back, bool left) {
 static const char *PadUi_BarText(void) {
     if (!padOpen) return NULL;
     if (padPrefix) {   /* a game's map (padgame_ui.h) */
-        bool turbo = padFocus == NES_BTN_A || padFocus == NES_BTN_B;
+        const NsomodControllerDesc *controller = SysMod_Controller(padSys->id);
+        bool turbo = controller && controller->turbo && PadMap_TurboSlot(padSys, padFocus) >= 0;
         return padListen ? T(S_PC_BAR_MAP) : T(turbo ? S_PG_BAR_TURBO : S_PG_BAR);
     }
     return padListen ? T(S_PC_BAR_MAP) : T(S_PC_BAR);
@@ -498,23 +508,6 @@ static void PadLoop(const Vector2 *p, int n, float th, Color c) {
     }
 }
 
-/* The D-pad's plus shape: arm half-width hw, half-length hl, arm ends cut by ch. */
-static int PadCross(PadView v, float cx, float cy, float hw, float hl, float ch, Vector2 *out) {
-    float px[12] = { -hw, hw, hw, hl, hl, hw, hw, -hw, -hw, -hl, -hl, -hw };
-    float py[12] = { -hl, -hl, -hw, -hw, hw, hw, hl, hl, hw, hw, -hw, -hw };
-    static const bool end[12] = { 1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0 };
-    int n = 0;
-    for (int i = 0; i < 12; i++) {
-        if (!end[i]) { out[n++] = PadV(v, cx + px[i], cy + py[i]); continue; }
-        int pi = (i + 11) % 12, ni = (i + 1) % 12;
-        float dx1 = px[pi] - px[i], dy1 = py[pi] - py[i], dx2 = px[ni] - px[i], dy2 = py[ni] - py[i];
-        float l1 = sqrtf(dx1 * dx1 + dy1 * dy1), l2 = sqrtf(dx2 * dx2 + dy2 * dy2);
-        out[n++] = PadV(v, cx + px[i] + dx1 / l1 * ch, cy + py[i] + dy1 / l1 * ch);
-        out[n++] = PadV(v, cx + px[i] + dx2 / l2 * ch, cy + py[i] + dy2 / l2 * ch);
-    }
-    return n;
-}
-
 /* dir 0 up, 1 down, 2 left, 3 right. Filled white when fill is set, then the outline. */
 static void PadArrow(PadView v, float cx, float cy, int dir, float th, bool fill, Color c) {
     static const float dx[4] = { 0, 0, -1, 1 }, dy[4] = { -1, 1, 0, 0 };
@@ -529,61 +522,6 @@ static void PadArrow(PadView v, float cx, float cy, int dir, float th, bool fill
     };
     if (fill) for (int i = 1; i + 1 < 5; i++) PadTri(p[0], p[i], p[i + 1], c);
     PadLoop(p, 5, th, c);
-}
-
-/* The NES controller in white line art in a box of width w at (x, y); lit[b] fills that
- * button white. */
-static void DrawNesController(float x, float y, float w, const bool lit[NES_BTN_COUNT], Color c) {
-    PadView v = { x, y, w / 340.0f };
-    float th = fmaxf(1.5f, 1.3f * v.s);
-    const float dcx = 131.0f, dcy = 253.0f;
-    Vector2 cross[20];
-    int n;
-
-    /* body */
-    PadRRect(v, 71, 166, 408, 313, 7, th, c);
-    {
-        Rectangle in = PadR(v, 80, 190, 399, 302);
-        DrawRectangleLinesEx(in, th, c);
-    }
-    PadRRect(v, 180, 190, 277, 206, 2, th, c);
-    PadRRect(v, 180, 210, 277, 226, 2, th, c);
-    PadRRect(v, 180, 231, 277, 247, 2, th, c);
-    PadRRect(v, 180, 292, 277, 302, 2, th, c);
-    PadRRect(v, 180, 252, 277, 286, 3, th, c);
-    PadRRect(v, 185, 256, 272, 282, 3, th, c);
-
-    /* Select and Start: the pills */
-    {
-        Rectangle sp = PadR(v, 193, 264, 220, 276), tp = PadR(v, 237, 264, 265, 276);
-        if (lit[NES_BTN_SELECT]) DrawRectangleRounded(sp, 1.0f, 24, c);
-        if (lit[NES_BTN_START]) DrawRectangleRounded(tp, 1.0f, 24, c);
-        DrawRectangleRoundedLinesEx(sp, 1.0f, 24, th, c);
-        DrawRectangleRoundedLinesEx(tp, 1.0f, 24, th, c);
-    }
-
-    /* D-pad: only the arrow fills when lit, as on the other pads */
-    n = PadCross(v, dcx, dcy, 14.0f, 34.0f, 3.0f, cross);
-    PadLoop(cross, n, th, c);
-    n = PadCross(v, dcx, dcy, 10.0f, 29.0f, 2.5f, cross);
-    PadLoop(cross, n, th, c);
-    PadCircle(PadV(v, dcx, dcy), 6.5f * v.s, th, c);
-    PadArrow(v, dcx, dcy, 0, th, lit[NES_BTN_UP], c);
-    PadArrow(v, dcx, dcy, 1, th, lit[NES_BTN_DOWN], c);
-    PadArrow(v, dcx, dcy, 2, th, lit[NES_BTN_LEFT], c);
-    PadArrow(v, dcx, dcy, 3, th, lit[NES_BTN_RIGHT], c);
-
-    /* B and A */
-    PadRRect(v, 290, 250, 327, 288, 3, th, c);
-    PadRRect(v, 334, 250, 371, 288, 3, th, c);
-    {
-        Vector2 bc = PadV(v, 308.5f, 269.0f), ac = PadV(v, 352.5f, 269.0f);
-        float r = 14.5f * v.s;
-        if (lit[NES_BTN_B]) DrawCircleV(bc, r, c);
-        if (lit[NES_BTN_A]) DrawCircleV(ac, r, c);
-        PadCircle(bc, r, th, c);
-        PadCircle(ac, r, th, c);
-    }
 }
 
 /* A slanted capsule from a to b (radius r, screen units): outline, filled white when on. */
@@ -669,151 +607,54 @@ static int PadBend(Vector2 *path, int m, Vector2 a, Vector2 q, Vector2 b) {
     return m;
 }
 
-/* The SNES body's upper edge at x (reference units): the lobes' arcs, flat between them. */
-static float PadSnesTopY(float x) {
-    const float R = 185.0f, cy = 342.0f;
-    float cx = x < 210.0f ? 210.0f : (x > 716.0f ? 716.0f : x);
-    float dx = x - cx;
-    return cy - sqrtf(fmaxf(0.0f, R * R - dx * dx));
-}
-
-/* A shoulder tab: the open outline ref[0..n) (reference units, ends on the body's edge), its outline
- * line, and when lit the strip between it and the body's edge filled white. */
-static void PadSnesTab(PadView v, const Vector2 *ref, int n, bool lit, float th, Color c) {
-    Vector2 sc[64];
-    for (int i = 0; i < n; i++) sc[i] = PadV(v, ref[i].x, ref[i].y);
-    if (lit)
-        for (int i = 0; i + 1 < n; i++) {
-            Vector2 ia = PadV(v, ref[i].x, PadSnesTopY(ref[i].x)), ib = PadV(v, ref[i + 1].x, PadSnesTopY(ref[i + 1].x));
-            PadTri(sc[i], sc[i + 1], ib, c);
-            PadTri(sc[i], ib, ia, c);
-        }
-    PadPoly(sc, n, th, c);
-}
-
-/* The width of the SNES drawing's box and its height, in the reference picture's units. */
-#define PADSNES_W 876.0f
-#define PADSNES_H 382.0f
-
-static float PadMirrorX(float x) { return 926.0f - x; }   /* the pad is symmetric about x = 463 */
-
-/* The SNES controller (Switch Online pad: ZL / ZR too) in white line art after the reference picture
- * (the top view, the box 25..901 x 146..528): the raised shoulder tabs on its upper edge (L and R at the
- * lobes, the smaller ZL and ZR inboard of them), the D-pad in its ring, Select / Start as slanted pills
- * and the four face buttons in two capsule wells. (x, y) is the top-left of the box, w its width;
- * lit[b] fills that button white. Line weights: the outer lines weigh the same as the NES
- * controller's (1.3 per 340 px of width), the inner ones are lighter, as in the reference. */
-static void DrawSnesController(float x, float y, float w, const bool lit[PAD_MAX_BTN], Color c) {
-    float s = w / PADSNES_W;
-    PadView v = { x + 45.0f * s, y + 19.0f * s, s };   /* PadV(rx, ry) = (x + (rx - 25) s, y + (ry - 146) s) */
-    float th = fmaxf(1.5f, 1.3f * w / 340.0f);          /* the NES outer line */
-    float thM = th * 0.8f, thL = fmaxf(1.0f, th * 0.55f);   /* details, hairlines */
+/* Draw the controller art supplied by a system module. (x, y) is the top-left of its box. */
+static void PadUi_DrawArt(const NsomodControllerDesc *art, float x, float y, float w, const bool *lit, Color c) {
+    if (!art) return;
+    float s = w / art->width;
+    PadView v = { x + (70.0f - art->x) * s, y + (165.0f - art->y) * s, s };
+    float th = fmaxf(1.5f, 1.3f * w / 340.0f);
     Vector2 pts[300];
-    int n = 0;
-    const float lcx = 210.0f, rcx = 716.0f, cy = 342.0f, R = 185.0f;
-    const float aA = 123.6f * DEG2RAD;   /* where the lobe's circle meets the bottom edge's corner */
-
-    /* body: two lobes joined by the band; the bottom edge between them is flat with rounded corners */
-    for (int i = 0; i <= 90; i++) {   /* right lobe, from the top clockwise to below */
-        float t = -PI * 0.5f + (aA + PI * 0.5f) * (float)i / 90.0f;
-        pts[n++] = PadV(v, rcx + cosf(t) * R, cy + sinf(t) * R);
-    }
-    {
-        Vector2 A = { rcx + cosf(aA) * R, cy + sinf(aA) * R }, Pc = { 596.0f, 482.0f }, B = { 574.0f, 482.0f };
-        for (int i = 1; i <= 12; i++) {   /* round the corner into the flat bottom */
-            float u = (float)i / 12.0f;
-            pts[n++] = PadV(v, (1 - u) * (1 - u) * A.x + 2 * u * (1 - u) * Pc.x + u * u * B.x,
-                               (1 - u) * (1 - u) * A.y + 2 * u * (1 - u) * Pc.y + u * u * B.y);
+    for (int i = 0; i < art->shape_count; i++) {
+        const NsomodPadShape *d = &art->shapes[i];
+        bool on = d->btn >= 0 && d->btn < PAD_MAX_BTN && lit[d->btn];
+        float t = d->weight == 1 ? th * 0.8f : d->weight == 2 ? fmaxf(1.0f, th * 0.55f) : th;
+        Rectangle r = PadR(v, d->x0, d->y0, d->x1, d->y1);
+        Vector2 a = PadV(v, d->x0, d->y0), b = PadV(v, d->x1, d->y1);
+        int n = d->n;
+        if (n < 0 || n > (int)(sizeof pts / sizeof pts[0])) continue;
+        for (int j = 0; j < n; j++) pts[j] = PadV(v, d->p[j].x, d->p[j].y);
+        switch (d->kind) {
+            case NSOMOD_ART_RRECT: PadRRect(v, d->x0, d->y0, d->x1, d->y1, d->r, t, c); break;
+            case NSOMOD_ART_RECT: DrawRectangleLinesEx(r, t, c); break;
+            case NSOMOD_ART_PILL:
+            case NSOMOD_ART_FILL_PILL:
+                if (on) DrawRectangleRounded(r, 1.0f, 24, c);
+                if (d->kind == NSOMOD_ART_PILL) DrawRectangleRoundedLinesEx(r, 1.0f, 24, t, c);
+                break;
+            case NSOMOD_ART_CIRCLE: PadCircle(a, d->r * s, t, c); break;
+            case NSOMOD_ART_FILL_CIRCLE: if (on) DrawCircleV(a, d->r * s, c); break;
+            case NSOMOD_ART_LOOP: PadLoop(pts, n, t, c); break;
+            case NSOMOD_ART_BAND:
+                if (on && d->under)
+                    for (int j = 0; j + 1 < n; j++) {
+                        Vector2 ia = PadV(v, d->under[j].x, d->under[j].y);
+                        Vector2 ib = PadV(v, d->under[j + 1].x, d->under[j + 1].y);
+                        PadTri(pts[j], pts[j + 1], ib, c);
+                        PadTri(pts[j], ib, ia, c);
+                    }
+                PadPoly(pts, n, t, c);
+                break;
+            case NSOMOD_ART_ARROW: PadArrow(v, d->x0, d->y0, (int)d->x1, t, on, c); break;
+            case NSOMOD_ART_CAPSULE: PadCapsule(a, b, d->r * s, t, on, c); break;
+            case NSOMOD_ART_ROUND_POLY: {
+                float radii[12];
+                if (n > 12 || !d->radii) break;
+                for (int j = 0; j < n; j++) radii[j] = d->radii[j] * s;
+                PadRoundPoly(pts, radii, n, t, c);
+                break;
+            }
+            case NSOMOD_ART_ROUND_CONVEX: PadRoundPolyG(pts, n, d->r * s, t, on, c); break;
         }
-        for (int i = 11; i >= 0; i--) {   /* and out of it on the left (the mirror image) */
-            float u = (float)i / 12.0f;
-            pts[n++] = PadV(v, PadMirrorX((1 - u) * (1 - u) * A.x + 2 * u * (1 - u) * Pc.x + u * u * B.x),
-                               (1 - u) * (1 - u) * A.y + 2 * u * (1 - u) * Pc.y + u * u * B.y);
-        }
-    }
-    for (int i = 1; i <= 90; i++) {   /* left lobe, from below up to the top */
-        float t0 = PI - aA, t = t0 + (1.5f * PI - t0) * (float)i / 90.0f;
-        pts[n++] = PadV(v, lcx + cosf(t) * R, cy + sinf(t) * R);
-    }
-    PadLoop(pts, n, th, c);
-
-    /* shoulder tabs on the upper edge: a short flat stretch with the curve of the lobe, rounded at both
-     * ends, which drop to the body */
-    for (int side = 0; side < 2; side++) {
-        const float Ro = R + 11.0f, th0 = 245.0f * DEG2RAD, rl = 8.0f, rr = 6.0f;
-        Vector2 path[64];
-        int m = 0;
-        float x0 = lcx + cosf(th0) * Ro, yc = cy + sinf(th0) * Ro, thA = th0 + rl / Ro;
-        path[m++] = (Vector2){ x0, PadSnesTopY(x0) };
-        m = PadBend(path, m, (Vector2){ x0, yc + rl }, (Vector2){ x0, yc }, (Vector2){ lcx + cosf(thA) * Ro, cy + sinf(thA) * Ro });
-        for (int i = 1; i <= 20; i++) {
-            float tt = thA + (1.5f * PI - thA) * (float)i / 20.0f;
-            path[m++] = (Vector2){ lcx + cosf(tt) * Ro, cy + sinf(tt) * Ro };
-        }
-        m = PadBend(path, m, (Vector2){ 315.0f - rr, cy - Ro }, (Vector2){ 315.0f, cy - Ro }, (Vector2){ 315.0f, cy - Ro + rr });
-        path[m++] = (Vector2){ 315.0f, PadSnesTopY(315.0f) };
-        if (side) for (int i = 0; i < m; i++) path[i].x = PadMirrorX(path[i].x);
-        PadSnesTab(v, path, m, lit[side ? SNES_BTN_R : SNES_BTN_L], th, c);
-    }
-
-    /* ZL / ZR: smaller tabs on the flat top edge between the L and R tabs, inboard of them, rounded the same */
-    for (int side = 0; side < 2; side++) {
-        const float xa = 351.0f, xb = 413.0f, top = cy - R - 11.0f, edge = cy - R, rz = 6.0f;
-        Vector2 path[32];
-        int m = 0;
-        path[m++] = (Vector2){ xa, edge };
-        m = PadBend(path, m, (Vector2){ xa, top + rz }, (Vector2){ xa, top }, (Vector2){ xa + rz, top });
-        m = PadBend(path, m, (Vector2){ xb - rz, top }, (Vector2){ xb, top }, (Vector2){ xb, top + rz });
-        path[m++] = (Vector2){ xb, edge };
-        if (side) for (int i = 0; i < m; i++) path[i].x = PadMirrorX(path[i].x);
-        PadSnesTab(v, path, m, lit[side ? SNES_BTN_ZR : SNES_BTN_ZL], th, c);
-    }
-
-    /* D-pad: its ring, then the plus-shaped pad with small rounded corners; a rounded triangle in each arm, pointing outward (filled when lit) */
-    PadCircle(PadV(v, 210, 342), 105.0f * s, thL, c);
-    {
-        const float hw = 27.0f, hl = 73.0f, cx = 214.5f, cyy = 342.5f;
-        static const float px[12] = { -1, 1, 1, 2, 2, 1, 1, -1, -1, -2, -2, -1 }, py[12] = { -2, -2, -1, -1, 1, 1, 2, 2, 1, 1, -1, -1 };
-        float rad[12];
-        Vector2 cr[12];
-        for (int i = 0; i < 12; i++) {
-            float ax = px[i], ay = py[i];
-            cr[i] = PadV(v, cx + (fabsf(ax) == 2 ? (ax > 0 ? hl : -hl) : (ax > 0 ? hw : -hw)),
-                            cyy + (fabsf(ay) == 2 ? (ay > 0 ? hl : -hl) : (ay > 0 ? hw : -hw)));
-            rad[i] = ((fabsf(ax) == 2 || fabsf(ay) == 2) ? 5.0f : 2.5f) * s;
-        }
-        PadRoundPoly(cr, rad, 12, thM, c);
-    }
-    for (int d = 0; d < 4; d++) {   /* the direction marks: Up, Down, Left, Right */
-        static const int dx[4] = { 0, 0, -1, 1 }, dy[4] = { -1, 1, 0, 0 };
-        const float apex = 61.5f, base = 41.5f, half = 12.0f, cx = 214.5f, cyy = 342.5f;
-        float ux = (float)dx[d], uy = (float)dy[d];
-        Vector2 tri[3] = {
-            PadV(v, cx + ux * apex, cyy + uy * apex),
-            PadV(v, cx + ux * base - uy * half, cyy + uy * base + ux * half),
-            PadV(v, cx + ux * base + uy * half, cyy + uy * base - ux * half) };
-        PadRoundPolyG(tri, 3, 3.0f * s, thM, lit[d], c);
-    }
-
-    /* Select and Start: slanted pills */
-    PadCapsule(PadV(v, 363, 387), PadV(v, 403, 351), 10.0f * s, thM, lit[SNES_BTN_SELECT], c);
-    PadCapsule(PadV(v, 460, 387), PadV(v, 500, 351), 10.0f * s, thM, lit[SNES_BTN_START], c);
-
-    /* the face: its ring, two capsule wells (Y with X, B with A), the four buttons with a ring each */
-    PadCircle(PadV(v, rcx, cy), 161.5f * s, thL, c);
-    {
-        Vector2 xc = PadV(v, 716.5f, 277.5f), ac = PadV(v, 792.5f, 341.0f), bc = PadV(v, 716.5f, 405.0f), yc = PadV(v, 640.5f, 341.0f);
-        float r = 35.5f * s;
-        PadCapsule(yc, xc, 43.0f * s, thL, false, c);
-        PadCapsule(bc, ac, 43.0f * s, thL, false, c);
-        if (lit[SNES_BTN_X]) DrawCircleV(xc, r, c);
-        if (lit[SNES_BTN_A]) DrawCircleV(ac, r, c);
-        if (lit[SNES_BTN_B]) DrawCircleV(bc, r, c);
-        if (lit[SNES_BTN_Y]) DrawCircleV(yc, r, c);
-        PadCircle(xc, r, thM, c);
-        PadCircle(ac, r, thM, c);
-        PadCircle(bc, r, thM, c);
-        PadCircle(yc, r, thM, c);
     }
 }
 
@@ -1345,9 +1186,6 @@ static void __attribute__((unused)) DrawMegaDriveController(float x, float y, fl
 
 /* The prompt's name of the step-th button of the open system. */
 static StrId PadUi_Label(int step) {
-    static const StrId nes[NES_BTN_COUNT] = { S_PC_UP, S_PC_DOWN, S_PC_LEFT, S_PC_RIGHT, S_PC_SELECT, S_PC_START, S_PC_B, S_PC_A };
-    static const StrId snes[SNES_BTN_COUNT] = { S_PC_UP, S_PC_DOWN, S_PC_LEFT, S_PC_RIGHT, S_PC_SELECT, S_PC_START,
-                                                S_PC_Y, S_PC_B, S_PC_X, S_PC_A, S_PC_L, S_PC_R, S_PC_ZL, S_PC_ZR };
     static const StrId n64[N64_BTN_COUNT] = { S_PC_DP_UP, S_PC_DP_DOWN, S_PC_DP_LEFT, S_PC_DP_RIGHT, S_PC_ST_UP, S_PC_ST_DOWN,
                                               S_PC_ST_LEFT, S_PC_ST_RIGHT, S_PC_START, S_PC_A, S_PC_B, S_PC_Z, S_PC_L, S_PC_R,
                                               S_PC_C_UP, S_PC_C_DOWN, S_PC_C_LEFT, S_PC_C_RIGHT };
@@ -1355,8 +1193,19 @@ static StrId PadUi_Label(int step) {
                                             S_PC_ST_LEFT, S_PC_ST_RIGHT, S_PC_START, S_PC_A, S_PC_B, S_PC_X, S_PC_Y, S_PC_Z,
                                             S_PC_L, S_PC_R, S_PC_L_ANALOG, S_PC_R_ANALOG,
                                             S_PC_CS_UP, S_PC_CS_DOWN, S_PC_CS_LEFT, S_PC_CS_RIGHT };
-    return padSys == &PADSYS_GC ? gc[step] : padSys == &PADSYS_N64 ? n64[step]
-         : padSys == &PADSYS_SNES ? snes[step] : nes[step];
+    if (padSys == &PADSYS_GC) return gc[step];
+    if (padSys == &PADSYS_N64) return n64[step];
+    static const struct { const char *name; StrId label; } labels[] = {
+        { "up", S_PC_UP }, { "down", S_PC_DOWN }, { "left", S_PC_LEFT }, { "right", S_PC_RIGHT },
+        { "select", S_PC_SELECT }, { "start", S_PC_START }, { "a", S_PC_A }, { "b", S_PC_B },
+        { "x", S_PC_X }, { "y", S_PC_Y }, { "l", S_PC_L }, { "r", S_PC_R }, { "zl", S_PC_ZL }, { "zr", S_PC_ZR },
+    };
+    const NsomodControllerDesc *controller = SysMod_Controller(padSys->id);
+    const char *name = controller && step >= 0 && step < controller->name_count ? controller->names[step]
+                     : step >= 0 && step < padSys->count ? padSys->names[step] : "";
+    for (size_t i = 0; i < sizeof labels / sizeof labels[0]; i++)
+        if (!strcmp(name, labels[i].name)) return labels[i].label;
+    return S_PC_A;
 }
 
 /* The drawing is rendered PADUI_SS times larger into a transparent texture, mipmapped and drawn down
@@ -1380,9 +1229,10 @@ static void PadUi_Unload(void) {
 static void PadUi_Geom(float *bw, float *boxH, float *bx, float *cy) {
     float sw = (float)GetScreenWidth(), sh = (float)GetScreenHeight();
     float full = sw * 0.387f;   /* the NES / SNES width; the N64's box is narrower (it is tall), same centre */
+    const NsomodControllerDesc *controller = SysMod_Controller(padSys->id);
     *bw = padSys == &PADSYS_N64 ? sw * 0.30f : full;
     if (padSys == &PADSYS_N64) *boxH = PADN64_H * *bw / PADN64_W;
-    else if (padSys == &PADSYS_SNES) *boxH = PADSNES_H * *bw / PADSNES_W;
+    else if (controller) *boxH = controller->height * *bw / controller->width;
     else if (padSys == &PADSYS_GC) *boxH = PADGC_H * *bw / PADGC_W;
     else *boxH = 149.0f * *bw / 340.0f;
     *bx = sw * 0.485f + (full - *bw) * 0.5f;
@@ -1392,13 +1242,12 @@ static void PadUi_Geom(float *bw, float *boxH, float *bx, float *cy) {
 /* Before the page is drawn (outside its translation): which buttons are lit, and the texture. */
 static void PadUi_Prepare(void) {
     float bw, boxH, bx, cy;
-    bool snes;
     unsigned key = 0;
     int W, H;
     if (!padOpen) {   /* the page is leaving: it keeps showing the current system's pad, nothing lit */
         PadUi_Select(PadUi_KindOf(currentSystem));
     }
-    snes = padSys == &PADSYS_SNES;
+    const NsomodControllerDesc *controller = SysMod_Controller(padSys->id);
     PadUi_Geom(&bw, &boxH, &bx, &cy);
     for (int i = 0; i < PAD_MAX_BTN; i++) padLit[i] = false;
     if (padOpen && padListen) padLit[padStep] = ((int)(GetTime() * PADUI_BLINK_HZ * 2.0) & 1) == 0;   /* blinks */
@@ -1406,7 +1255,7 @@ static void PadUi_Prepare(void) {
     /* Only a button's own bindings light it. The controls that hold to remap / go back (the pad's A / B,
      * the A / B keys) are NSO's, not the game's: with a remapped pad they are other buttons' controls. */
     for (int i = 0; i < PAD_MAX_BTN; i++) if (padLit[i]) key |= 1u << i;
-    key |= (unsigned)(padSys == &PADSYS_GC ? 3 : padSys == &PADSYS_N64 ? 2 : snes ? 1 : 0) << 24;
+    key |= (unsigned)(padSys == &PADSYS_GC ? 3 : padSys == &PADSYS_N64 ? 2 : padSys == &PADSYS_SNES ? 1 : 0) << 24;
     W = (int)ceilf(bw) + 2 * (int)PADUI_MARGIN;
     H = (int)ceilf(boxH) + 2 * (int)PADUI_MARGIN;
     if (!padRT.id || W != padRTW || H != padRTH) {
@@ -1425,11 +1274,7 @@ static void PadUi_Prepare(void) {
                           fmaxf(1.5f, 1.3f * (float)GetScreenWidth() * 0.387f * PADUI_SS / 340.0f), padLit, WHITE);
     else if (padSys == &PADSYS_GC)
         DrawGamecubeController(PADUI_MARGIN * PADUI_SS, PADUI_MARGIN * PADUI_SS, bw * PADUI_SS, padLit, WHITE);
-    else if (snes) DrawSnesController(PADUI_MARGIN * PADUI_SS, PADUI_MARGIN * PADUI_SS, bw * PADUI_SS, padLit, WHITE);
-    else {   /* the NES body's top-left is the reference (71, 166), the origin (70, 165) */
-        float sc = bw * PADUI_SS / 340.0f;
-        DrawNesController(PADUI_MARGIN * PADUI_SS - sc, PADUI_MARGIN * PADUI_SS - sc, bw * PADUI_SS, padLit, WHITE);
-    }
+    else PadUi_DrawArt(controller, PADUI_MARGIN * PADUI_SS, PADUI_MARGIN * PADUI_SS, bw * PADUI_SS, padLit, WHITE);
     EndTextureMode();
     GenTextureMipmaps(&padRT.texture);
     SetTextureFilter(padRT.texture, TEXTURE_FILTER_TRILINEAR);
