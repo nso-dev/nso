@@ -1327,7 +1327,6 @@ static struct {
     bool slots;
 } live;
 static bool liveParking = false;   /* fade/close will park after the screen is fully black */
-static bool liveClosing = false;   /* Close Game: Live_Close after the exit fade parks it */
 static int liveConfirm = 0;        /* 0 off, 1 launch another game, 2 enter another system */
 static int liveConfirmSystem = -1;
 static int liveConfirmSel = 0;     /* 0 Yes, 1 No */
@@ -1382,7 +1381,6 @@ static void Live_Clear(void)
     live.window = 0;
     live.slots = false;
     liveParking = false;
-    liveClosing = false;
 }
 
 /* Capture identity while the overlay/module is still up; finish after the card anim. */
@@ -3644,7 +3642,7 @@ static void DrawScreen(Font font, Color Mosaicbg, bool gridHold, bool gameOwnsSc
         DrawEnterTransition();
     } else if (currentState == EMBED) {
         const char *const text[EMBED_TXT_COUNT] = { T(S_EMB_CONTINUE), T(S_EMB_LOAD), T(S_EMB_SAVE),
-            T(S_EMB_RESTART), T(S_EMB_CRT), T(Embed_PortsetTitle()), T(S_PC_ENTRY), T(S_EMB_QUIT), T(S_EMB_CLOSE), T(S_EMB_SLOT), T(S_EMB_NODATA), T(S_EMB_DATE),
+            T(S_EMB_RESTART), T(S_EMB_CRT), T(Embed_PortsetTitle()), T(S_PC_ENTRY), T(S_EMB_QUIT), T(S_EMB_SLOT), T(S_EMB_NODATA), T(S_EMB_DATE),
             T(S_EMB_LOADING),
             T(S_CRT_GAMMA), T(S_CRT_MGAMMA), T(S_CRT_OVERSCAN), T(S_CRT_SAT), T(S_CRT_CURV), T(S_CRT_DIST),
             T(S_CRT_ANGLE), T(S_CRT_ASPECT), T(S_CRT_CORNER), T(S_CRT_CSMOOTH), T(S_CRT_HALATION),
@@ -4284,8 +4282,7 @@ int main(int argc, char **argv) {
             const int externalResult = Embed_ExternalResult();
             if (externalResult != EMBED_EXTERNAL_NONE) {
                 if (externalResult == EMBED_EXTERNAL_QUIT) {
-                    /* To Game Selection (or Close Game): fade to black first; park only when covered. */
-                    liveClosing = Embed_IsClosing();
+                    /* To Game Selection: fade to black first; park only when covered. */
                     Live_BeginPark();
                     GameExit_Begin();
                 } else {
@@ -4303,15 +4300,13 @@ int main(int argc, char **argv) {
                 }
                 overlayConsumedConfirm = true;
             } else {
-                /* In-process module: fade to black, then park (or close) behind the grid. */
-                liveClosing = Embed_IsClosing();
+                /* In-process module: fade to black, then park behind the grid. */
                 Live_BeginPark();
                 GameExit_Begin();
                 overlayConsumedConfirm = true;   /* the Quit press must not relaunch */
             }
         } else if (currentState == EMBED && Embed_IsLeaving() && !GameExitActive()) {
-            /* Start the black fade on the Quit/Close press, over the still-open menu. */
-            liveClosing = Embed_IsClosing();
+            /* Start the black fade on the To Game Selection press, over the still-open menu. */
             Live_BeginPark();
             GameExit_Begin();
             overlayConsumedConfirm = true;

@@ -50,7 +50,7 @@ S_MANAGE_REPOS, S_MANAGE_NO_REPOS,
     S_PC_PRESS, S_PC_SKIP, S_PC_BAR, S_PC_BAR_MAP,
     /* Suspend Menu > Controller (padgame_ui.h) */ S_PG_TITLE, S_PG_SELECT, S_PG_PRESS, S_PG_BAR, S_PG_BAR_TURBO, S_PG_TURBO,
     /* embedded game pause menu (embed.h) */
-    S_EMB_CONTINUE, S_EMB_LOAD, S_EMB_SAVE, S_EMB_RESTART, S_EMB_QUIT, S_EMB_CLOSE,
+    S_EMB_CONTINUE, S_EMB_LOAD, S_EMB_SAVE, S_EMB_RESTART, S_EMB_QUIT,
     S_EMB_SLOT, S_EMB_NODATA, S_EMB_DATE, S_EMB_LOADING,
     /* CRT Effect fine settings: the pause menu's item and its sub-screen (embed.h); the twelve labels
      * follow crtparams.h's CRTP_* order */
@@ -353,7 +353,6 @@ const char *const nso_strings[LANG_COUNT][S_COUNT] = {
         [S_EMB_SAVE] = "Create Suspend Point",
         [S_EMB_RESTART] = "Reset Game",
         [S_EMB_QUIT] = "To Game Selection",
-        [S_EMB_CLOSE] = "Close Game",
         [S_EMB_SLOT] = "Save slot %d",
         [S_EMB_NODATA] = "No data.",
         [S_EMB_DATE] = "%m/%d/%Y - %H:%M",
@@ -745,7 +744,6 @@ const char *const nso_strings[LANG_COUNT][S_COUNT] = {
         [S_EMB_SAVE] = "Criar ponto de suspensão",
         [S_EMB_RESTART] = "Reiniciar jogo",
         [S_EMB_QUIT] = "Voltar à seleção de jogos",
-        [S_EMB_CLOSE] = "Fechar jogo",
         [S_EMB_SLOT] = "Espaço %d",
         [S_EMB_NODATA] = "Sem dados.",
         [S_EMB_DATE] = "%d/%m/%Y - %H:%M",

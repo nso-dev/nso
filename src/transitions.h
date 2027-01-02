@@ -59,7 +59,6 @@ static void GameExit_Step(float dt)
             if (live.window) Embed_UnmapWindow(live.window);
             if (liveParking) Live_FinishPark();
             else Embed_Stop();
-            if (liveClosing) Live_Close();
             currentState = MOSAIC;
         }
         if (GameExit_GameGone() && CoverLoader_VisibleReady())

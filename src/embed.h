@@ -33,7 +33,7 @@ enum { EMBED_SCREEN_43 = 0, EMBED_SCREEN_PIXEL = 1, EMBED_SCREEN_CRT = 2 };
 /* crtgeom: shaders/crtgeom.glsl; scale: NES Integer Scaling, 0 = off (pixel decides), 1 = Original, 2 = 2x, 4 = 4x */
 typedef struct { bool pixel; bool scanlines; bool fill43; bool crtgeom; int scale; } EmbedScreen;
 enum { EMBED_MENU_CONTINUE = 0, EMBED_MENU_LOAD, EMBED_MENU_SAVE, EMBED_MENU_RESTART, EMBED_MENU_CRT,
-       EMBED_MENU_PORTSET, EMBED_MENU_PAD, EMBED_MENU_QUIT, EMBED_MENU_CLOSE, EMBED_MENU_COUNT };
+       EMBED_MENU_PORTSET, EMBED_MENU_PAD, EMBED_MENU_QUIT, EMBED_MENU_COUNT };
 /* Embed_Draw texts: the items, then the slot label ("%d"), empty slot, date (strftime), loading, and the
  * CRT Effect sub-screen's twelve slider labels (crtparams.h order), its reset row, and the switch's On / Off
  * values and "next launch" note. */
@@ -388,10 +388,8 @@ void Embed_Park(void);
 void Embed_Unpark(void);
 /* Write an action for a parked external child (menuDir from Embed_StateDir before Stop). */
 bool Embed_WriteMenuAction(const char *menuDir, const char *action, int slot);
-/* True once To Game Selection or Close Game was chosen, including while the menu is still closing. */
+/* True once To Game Selection was chosen, including while the menu is still closing. */
 bool Embed_IsLeaving(void);
-/* True once Close Game was chosen, including while the menu is still closing. */
-bool Embed_IsClosing(void);
 /* Override-redirect black window raised above a hosted child, opacity 0..1.
  * With no compositor the window is mapped only at full opacity, so a GL fade stays visible. */
 void Embed_ExitOverlaySet(float opacity);
@@ -516,7 +514,6 @@ void Embed_Unpark(void) {}
 bool Embed_WriteMenuAction(const char *menuDir, const char *action, int slot)
 { (void)menuDir; (void)action; (void)slot; return false; }
 bool Embed_IsLeaving(void) { return false; }
-bool Embed_IsClosing(void) { return false; }
 Rectangle Embed_Dest(EmbedScreen screen, float sw, float sh, int fw, int fh)
 { return Embed_DestForScreen(screen, sw, sh, fw, fh); }
 void Embed_ExitOverlaySet(float opacity) { (void)opacity; }
@@ -626,7 +623,6 @@ static struct {
     RenderTexture2D blurA, blurB;
     bool blurReady;
     bool quitting;   /* To Game Selection: false once the menu exit ends */
-    bool closing;    /* Close Game: false once the menu exit ends */
     bool parked;     /* left running behind the grid; audio paused, no ticks */
     char stateDir[1100];                   /* "" = no suspend points */
     const uint8_t *last;                   /* last frame (thumbnail), module-owned */
@@ -966,7 +962,7 @@ bool Embed_RewindHandoffReady(void)
         && Embed_RewindHandoffOk(embed.menuOpen, embed.slotsFocus, embed.crtOpen || embed.crtT > 0.0f
                                  || embed.portsetOpen || embed.portsetT > 0.0f
                                  || embed.padOpen || embed.padT > 0.0f,
-                                 embed.quitting || embed.closing || embed.externalRestartRequested,
+                                 embed.quitting || embed.externalRestartRequested,
                                  embed.loadSlot != 0, embed.loadThreadStarted || embed.blackT > 0.0f);
 }
 
@@ -1144,8 +1140,7 @@ void Embed_Unload(void)
 
 bool Embed_IsActive(void) { return embed.active; }
 
-bool Embed_IsLeaving(void) { return embed.active && (embed.quitting || embed.closing); }
-bool Embed_IsClosing(void) { return embed.active && embed.closing; }
+bool Embed_IsLeaving(void) { return embed.active && embed.quitting; }
 bool Embed_NeedsFastExit(void) { return embedPersistentSeen; }
 bool Embed_IsParked(void) { return embed.active && embed.parked; }
 bool Embed_IsExternal(void) { return embed.active && embed.external; }
@@ -1166,7 +1161,6 @@ void Embed_Park(void)
     embed.padOpen = false;
     embed.padT = 0.0f;
     embed.quitting = false;
-    embed.closing = false;
     embed.externalResumeRequested = false;
     embed.externalRestartRequested = false;
     embed.externalLoadRequested = embed.externalLoadPending = embed.externalLoaded = false;
@@ -2503,8 +2497,8 @@ static bool Embed_MenuExit(float st)
     embed.acc = 0.0; embed.dtPend = 0.0;
     if (embed.menuT <= 0.0f && embed.loadSlot) { Embed_LoadSlot(embed.loadSlot - 1); embed.loadSlot = 0; }
     if (embed.menuT <= 0.0f && embed.external) {
-        if (embed.quitting || embed.closing) {
-            /* Keep the child paused; main parks it, and closes it when closing. */
+        if (embed.quitting) {
+            /* Keep the child paused; main parks it. */
             embed.externalResult = EMBED_EXTERNAL_QUIT;
             return false;
         }
@@ -2525,7 +2519,7 @@ static bool Embed_MenuExit(float st)
             return false;
         }
     }
-    if (embed.menuT <= 0.0f && (embed.quitting || embed.closing)) return false;
+    if (embed.menuT <= 0.0f && embed.quitting) return false;
     if (embed.menuT <= 0.0f && embed.audio && embed.blackT <= 0.0f && !embed.loadThreadStarted) {
         if (embed.rewindHandoff) {   /* the rewind screen follows: nothing the menu paused may play out */
             StopAudioStream(embed.stream);
@@ -2594,7 +2588,6 @@ static bool Embed_MenuInput(float dt, bool gp, bool toggle)
     } else if (ok) {
         Sfx_Play(SFX_CLICK);
         if (embed.menuSel == EMBED_MENU_QUIT) embed.quitting = true;
-        if (embed.menuSel == EMBED_MENU_CLOSE) embed.closing = true;
         if (embed.menuSel == EMBED_MENU_RESTART) {
             if (embed.external) embed.externalRestartRequested = true;
             else if (!Embed_Reload()) return false;
