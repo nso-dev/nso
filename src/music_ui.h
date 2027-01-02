@@ -163,7 +163,7 @@ static void Music_UnloadModule(void)
     }
     if (musicUi.bootSnap) { free(musicUi.bootSnap); musicUi.bootSnap = NULL; }
     if (musicUi.api && musicUi.api->shutdown) musicUi.api->shutdown();
-    if (musicUi.so) dlclose(musicUi.so);
+    if (musicUi.so) SysMod_CloseModule(musicUi.so);
     musicUi.so = NULL;
     musicUi.api = NULL;
     musicUi.snap = NULL;
@@ -636,14 +636,14 @@ static bool Music_LoadCatalogModule(int catIdx)
     void *dl = dlopen(soPath, RTLD_NOW | RTLD_LOCAL);
     if (!dl) { TraceLog(LOG_WARNING, "NSO music: dlopen %s: %s", soPath, dlerror()); return false; }
     nsomod_get_api_fn getApi = (nsomod_get_api_fn)dlsym(dl, NSOMOD_ENTRY);
-    if (!getApi) { dlclose(dl); return false; }
+    if (!getApi) { SysMod_CloseModule(dl); return false; }
     const NsomodApi *api = AudioAdapter_Bind(&musicAudioAdapter, dl, getApi(), Music_AudioPull);
-    if (!api || !api->init || !api->frame || !api->audio_pull) { dlclose(dl); return false; }
+    if (!api || !api->init || !api->frame || !api->audio_pull) { SysMod_CloseModule(dl); return false; }
 
     char saveDir[2304];
     snprintf(saveDir, sizeof saveDir, "%s/%s/saves", GetBaseDirectory(), gd->dir);
     NsomodConfig cfg = { .data_path = saveDir, .sample_rate = MUSIC_SAMPLE_RATE };
-    if (!api->init(&cfg)) { dlclose(dl); return false; }
+    if (!api->init(&cfg)) { SysMod_CloseModule(dl); return false; }
 
     nsomod_snapshot_fn getSnap = (nsomod_snapshot_fn)dlsym(dl, NSOMOD_SNAPSHOT_ENTRY);
     const NsomodSnapshot *snap = getSnap ? getSnap() : NULL;
@@ -661,7 +661,7 @@ static bool Music_LoadCatalogModule(int catIdx)
     if (!IsAudioStreamValid(st)) {
         free(bootSnap);
         if (api->shutdown) api->shutdown();
-        dlclose(dl);
+        SysMod_CloseModule(dl);
         return false;
     }
 

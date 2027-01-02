@@ -989,7 +989,7 @@ static void Embed_DiscardRetainedModule(void)
     const NsomodApi *api = get ? get() : NULL;
     if (api && api->keep_loaded) embedPersistentSeen = true;
     if (api && api->keep_loaded && api->shutdown) api->shutdown();
-    dlclose(embedRetainedSo);
+    SysMod_CloseModule(embedRetainedSo);
     embedRetainedSo = NULL;
     embedRetainedPath[0] = '\0';
 }
@@ -1026,7 +1026,7 @@ bool Embed_Start(const char *modulePath, const char *dataPath, const char *state
     if (!embed.api || embed.api->version < NSOMOD_API_VERSION_MIN || embed.api->version > NSOMOD_API_VERSION
         || !Embed_RaylibVersionOk(embed.raylibVersion) || embed.api->fb_w <= 0 || embed.api->fb_h <= 0
         || (embed.api->channels != 1 && embed.api->channels != 2) || !embed.api->init(&embed.cfg)) {
-        if (embed.so && !embed.reusedRetainedSo) dlclose(embed.so);
+        if (embed.so && !embed.reusedRetainedSo) SysMod_CloseModule(embed.so);
         free(embed.ring);
         memset(&embed, 0, sizeof(embed));
         return false;
@@ -1036,7 +1036,7 @@ bool Embed_Start(const char *modulePath, const char *dataPath, const char *state
     if (stateLoad && stateLoad[0] && !embed.api->state_load) {
         embed.api->shutdown();
         embed.moduleInitialized = false;
-        if (!embed.reusedRetainedSo) dlclose(embed.so);
+        if (!embed.reusedRetainedSo) SysMod_CloseModule(embed.so);
         free(embed.ring);
         memset(&embed, 0, sizeof(embed));
         return false;
@@ -1105,7 +1105,7 @@ void Embed_Stop(void)
         } else {
             if (embed.moduleInitialized && embed.api) embed.api->shutdown();
             embed.moduleInitialized = false;
-            dlclose(embed.so);
+            SysMod_CloseModule(embed.so);
             if (embed.so == embedRetainedSo) {
                 embedRetainedSo = NULL;
                 embedRetainedPath[0] = '\0';
@@ -1375,7 +1375,7 @@ static bool Embed_Reload(void)
         embedRetainedSo = NULL;
         embedRetainedPath[0] = '\0';
     }
-    dlclose(oldSo);
+    SysMod_CloseModule(oldSo);
 
     embed.so = dlopen(embed.module, RTLD_NOW | RTLD_LOCAL);
     nsomod_get_api_fn get = embed.so ? (nsomod_get_api_fn)dlsym(embed.so, NSOMOD_ENTRY) : NULL;
@@ -1386,7 +1386,7 @@ static bool Embed_Reload(void)
     if (!api || api->version < NSOMOD_API_VERSION_MIN || api->version > NSOMOD_API_VERSION
         || !Embed_RaylibVersionOk(embed.raylibVersion) || api->fb_w != embed.nativeW
         || api->fb_h != embed.nativeH || api->channels != embed.channels || !api->init) {
-        if (embed.so) dlclose(embed.so);
+        if (embed.so) SysMod_CloseModule(embed.so);
         embed.so = NULL;
         embed.api = NULL;
         return false;

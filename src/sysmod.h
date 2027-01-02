@@ -22,6 +22,22 @@ static const NsomodSystemDesc *SysMod_Find(const char *id) {
     return NULL;
 }
 
+#define NSOMOD_MODULES_UNLOADED_ENTRY "nsomod_modules_unloaded"
+
+typedef void (*nsomod_modules_unloaded_fn)(void);
+
+/* Close a game module and let the shared system cores drop references to
+ * anything that was actually unloaded. */
+static void SysMod_CloseModule(void *so)
+{
+    dlclose(so);
+    for (int i = 0; i < sysModCount; i++) {
+        nsomod_modules_unloaded_fn cleanup =
+            (nsomod_modules_unloaded_fn)dlsym(sysModHandles[i], NSOMOD_MODULES_UNLOADED_ENTRY);
+        if (cleanup) cleanup();
+    }
+}
+
 /* The audio adapter of the system that provides one (NES), or NULL. */
 static const NsomodSystemDesc *SysMod_AudioAdapter(void) {
     for (int i = 0; i < sysModCount; i++)
